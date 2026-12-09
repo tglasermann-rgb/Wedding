@@ -40,7 +40,7 @@ export function WebsiteDemo() {
       <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-stone-200 transition-colors duration-500" style={{ background: v.bg, color: v.fg, fontFamily: fontStack(tpl.bodyFont) }}>
         <div className="flex items-center gap-1.5 border-b px-4 py-2.5" style={{ borderColor: v.muted }}>
           <span className="size-2.5 rounded-full bg-[#ff5f57]" /><span className="size-2.5 rounded-full bg-[#febc2e]" /><span className="size-2.5 rounded-full bg-[#28c840]" />
-          <span className="ml-3 truncate rounded-md px-3 py-0.5 font-sans text-[11px] opacity-70" style={{ background: v.muted }}>getcelebra.com/anna-and-david</span>
+          <span className="ml-3 truncate rounded-md px-3 py-0.5 font-sans text-[11px] opacity-70" style={{ background: v.muted }}>celebrate.host/anna-and-david</span>
         </div>
         <div className="px-6 py-8 text-center sm:px-10">
           <p className="text-[11px] font-semibold uppercase tracking-[0.25em]" style={{ color: v.accent }}>{tpl.tagline}</p>
@@ -145,7 +145,7 @@ export function InviteDemo() {
     setTyping(true);
     setTimeout(() => {
       setTyping(false);
-      setMsgs((m) => [...m, { from: "host", text: text === "Yes" ? "Wonderful! 🎉 We've saved 2 seats for you. Here's your page for meals and details: getcelebra.com/r/martha" : text === "Maybe" ? "No problem! We'll send a gentle reminder in a week. 💛" : "We'll miss you! Thanks for letting us know. 💛" }]);
+      setMsgs((m) => [...m, { from: "host", text: text === "Yes" ? "Wonderful! 🎉 We've saved 2 seats for you. Here's your page for meals and details: celebrate.host/r/martha" : text === "Maybe" ? "No problem! We'll send a gentle reminder in a week. 💛" : "We'll miss you! Thanks for letting us know. 💛" }]);
     }, 1100);
   }
 

@@ -6,6 +6,6 @@ export const LEGAL = {
   product: "Celebrate",
   /** Legal name of the operator once incorporated, e.g. "Celebrate LLC". */
   operator: "Celebrate",
-  contactEmail: "hello@getcelebra.com",
+  contactEmail: "hello@celebrate.host",
   effectiveDate: "December 9, 2026",
 } as const;

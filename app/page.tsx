@@ -4,7 +4,7 @@ import { HeroPhone, RotatingOccasion } from "@/components/home/hero";
 import { FeatureExplorer } from "@/components/home/feature-explorer";
 import { Reveal } from "@/components/home/reveal";
 
-const CONTACT = "hello@getcelebra.com";
+const CONTACT = "hello@celebrate.host";
 
 const MARQUEE = ["Weddings", "Bar Mitzvahs", "Bat Mitzvahs", "Quinceañeras", "Brit Milahs", "Anniversaries", "Birthdays", "Baby showers", "Engagement parties", "Graduations"];
 

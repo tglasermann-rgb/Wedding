@@ -18,7 +18,7 @@ Route A, "The Table": a circle of people seen from above. Nine dots gather into 
 | Olive | `#6B7F5A` | Attending / success |
 | Linen | `#FAF5EF` | Page background |
 
-Domain: **getcelebra.com** (the brand name stays Celebrate). Contact: `hello@getcelebra.com`, sender: `invitations@getcelebra.com`.
+Domain: **celebrate.host** (the brand name stays Celebrate). Contact: `hello@celebrate.host`, sender: `invitations@celebrate.host`.
 
 Type: **Bricolage Grotesque** for headings (`font-display`), **Figtree** for text and UI (`font-sans`). Voice: warm, calm, hospitable.
 
