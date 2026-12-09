@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { daysUntil, fmtDate, loadConsole, relTime } from "@/lib/admin/data";
 import { EVENT_TYPES } from "@/lib/event-types";
 import { Icon } from "@/components/icons";
+import { EmailTest } from "./email-test";
 import { Countdown, Metric, Panel, StatusPill, typeDot } from "@/components/admin/kit";
 
 const REPLY = { yes: ["said yes", "bg-olive"], no: ["can't make it", "bg-stone-400"], maybe: ["said maybe", "bg-marigold"] } as const;
@@ -41,9 +42,12 @@ export default async function AdminOverview() {
           <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{greeting}.</h1>
           <p className="mt-1 text-stone-500">Here&rsquo;s everything happening across Celebrate.</p>
         </div>
-        <Link href="/admin/events" className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 text-sm font-medium ring-1 ring-stone-200 hover:ring-stone-400">
-          All events <Icon name="chevron" width={16} height={16} />
-        </Link>
+        <div className="flex items-start gap-2">
+          <EmailTest />
+          <Link href="/admin/events" className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 text-sm font-medium ring-1 ring-stone-200 hover:ring-stone-400">
+            All events <Icon name="chevron" width={16} height={16} />
+          </Link>
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
