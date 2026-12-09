@@ -11,13 +11,14 @@ import { AudienceFields } from "./audience-fields";
 import { Composer } from "./composer";
 import { cancelCampaign, createAutomation, createCampaign, deleteTemplate, retryFailed, saveTemplate, toggleAutomation } from "./actions";
 
-export default async function MessagesPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ status?: string; channel?: string }> }) {
+export default async function MessagesPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ status?: string; channel?: string; show?: string }> }) {
   const { eventId } = await params;
   const filter = await searchParams;
   const { supabase, canEdit, event } = await requireEvent(eventId);
+  const shown = Math.min(Math.max(Number(filter.show) || 25, 25), 500);
   let mq = supabase.from("messages")
     .select("id,channel,to_address,status,error,queued_at,sent_at,delivered_at,opened_at,clicked_at,replied_at,guest:guests(first_name,last_name),campaign:campaigns(name),automation:automations(name)")
-    .eq("event_id", eventId).order("queued_at", { ascending: false }).limit(300);
+    .eq("event_id", eventId).order("queued_at", { ascending: false }).limit(shown + 1);
   if (filter.status) mq = mq.eq("status", filter.status);
   if (filter.channel) mq = mq.eq("channel", filter.channel);
   const [sessions, { data: templates }, { data: campaigns }, { data: automations }, { data: messages }] = await Promise.all([
@@ -42,6 +43,9 @@ export default async function MessagesPage({ params, searchParams }: { params: P
   };
   const tpls = (templates ?? []) as TemplateRow[];
   const providers = { email: env.sender() ? "Sender" : "test mode (console)", whatsapp: env.whatsapp() ? "Cloud API" : "not configured" };
+  const hasMore = (messages ?? []).length > shown;
+  const rows = (messages ?? []).slice(0, shown);
+  const short = (d: string | null) => (d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
   const fmt = (d: string | null) => (d ? new Date(d).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" }) : "");
 
   return (
@@ -163,27 +167,31 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         }
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-sm">
-            <thead className="text-left text-xs uppercase text-stone-500"><tr><th className="py-2">Guest</th><th>Channel</th><th>To</th><th>Source</th><th>Status</th><th>Sent</th><th>Delivered</th><th>Opened/read</th><th>Replied</th></tr></thead>
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs uppercase text-stone-500"><tr><th className="py-2">Guest</th><th>Channel</th><th>Source</th><th>Status</th><th className="text-right">Last update</th></tr></thead>
             <tbody className="divide-y divide-stone-100">
-              {(messages ?? []).map((m) => {
+              {rows.map((m) => {
                 const g = m.guest as unknown as { first_name: string; last_name: string | null } | null;
                 const origin = (m.campaign as unknown as { name: string } | null)?.name ?? (m.automation as unknown as { name: string } | null)?.name ?? "";
+                const last = m.replied_at ?? m.opened_at ?? m.delivered_at ?? m.sent_at ?? m.queued_at;
                 return (
-                  <tr key={m.id}>
-                    <td className="py-1.5">{g?.first_name} {g?.last_name}</td>
-                    <td>{m.channel === "email" ? "Email" : "WhatsApp"}</td>
-                    <td className="text-xs text-stone-500">{m.to_address}</td>
-                    <td className="text-xs">{origin}</td>
-                    <td><Badge tone={m.status}>{STATUS_LABELS[m.status as MessageStatus]}</Badge>{m.error && <div className="text-xs text-red-700">{m.error}</div>}</td>
-                    <td className="text-xs">{fmt(m.sent_at)}</td><td className="text-xs">{fmt(m.delivered_at)}</td>
-                    <td className="text-xs">{fmt(m.opened_at)}</td><td className="text-xs">{fmt(m.replied_at)}</td>
+                  <tr key={m.id} className="align-top">
+                    <td className="py-2"><div className="font-medium">{g?.first_name} {g?.last_name}</div><div className="text-xs text-stone-500">{m.to_address}</div></td>
+                    <td className="py-2 whitespace-nowrap">{m.channel === "email" ? "Email" : "WhatsApp"}</td>
+                    <td className="py-2 text-xs text-stone-600">{origin}</td>
+                    <td className="py-2"><Badge tone={m.status}>{STATUS_LABELS[m.status as MessageStatus]}</Badge>{m.error && <div className="mt-0.5 text-xs text-red-700">{m.error}</div>}</td>
+                    <td className="py-2 whitespace-nowrap text-right text-xs text-stone-500">{short(last)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          {(messages ?? []).length === 0 && <p className="py-6 text-center text-sm text-stone-500">No messages yet.</p>}
+          {rows.length === 0 && <p className="py-6 text-center text-sm text-stone-500">No messages yet.</p>}
+          {hasMore && (
+            <div className="pt-4 text-center">
+              <a className="text-sm font-medium text-marigold-dark underline" href={`?${new URLSearchParams({ ...(filter.channel ? { channel: filter.channel } : {}), ...(filter.status ? { status: filter.status } : {}), show: String(shown + 50) })}`}>Show more</a>
+            </div>
+          )}
         </div>
       </Card>
     </div>

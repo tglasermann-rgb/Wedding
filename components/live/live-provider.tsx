@@ -50,7 +50,19 @@ export function LiveProvider({ eventId, children }: { eventId: string; children:
       const { data } = await sb.from("guests").select("first_name,last_name").eq("id", guestId).maybeSingle();
       return fullName(data);
     };
-    const channel = sb.channel(`event-live-${eventId}`)
+    // Realtime applies row-level security, so the socket must carry the signed-in
+    // user's token. Without it the channel joins as anonymous and every change is filtered out.
+    let channel: ReturnType<typeof sb.channel> | null = null;
+    let cancelled = false;
+    const { data: authSub } = sb.auth.onAuthStateChange((_e, session) => {
+      if (session?.access_token) sb.realtime.setAuth(session.access_token);
+    });
+    const start = async () => {
+      const { data } = await sb.auth.getSession();
+      if (cancelled) return;
+      if (data.session?.access_token) await sb.realtime.setAuth(data.session.access_token);
+      if (cancelled) return;
+      channel = sb.channel(`event-live-${eventId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "rsvp_responses", filter: `event_id=eq.${eventId}` }, async (p) => {
         const r = p.new as { guest_id?: string; status?: RsvpStatus; channel?: string | null; responded_at?: string | null };
         if (!r?.guest_id || !r.responded_at || r.status === "pending") return;
@@ -67,7 +79,13 @@ export function LiveProvider({ eventId, children }: { eventId: string; children:
         push({ id: `ph-${ph.id}`, kind: "photo", at: ph.created_at, name: ph.uploader_name || "A guest" });
       })
       .subscribe();
-    return () => { sb.removeChannel(channel); };
+    };
+    start();
+    return () => {
+      cancelled = true;
+      authSub.subscription.unsubscribe();
+      if (channel) sb.removeChannel(channel);
+    };
   }, [eventId, push]);
 
   const enableNotify = useCallback(() => {
