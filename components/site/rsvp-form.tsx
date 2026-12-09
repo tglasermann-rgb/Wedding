@@ -29,6 +29,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
         }),
         plusOnes: plusOnes.filter((p) => p.firstName.trim()).map((p) => ({ firstName: p.firstName.trim(), lastName: p.lastName.trim() || undefined })),
         answers: Object.entries(answers).map(([k, value]) => { const [questionId, guestId] = k.split(":"); return { questionId, guestId, value }; }),
+        dietary: [],
         meals: Object.entries(meals).filter(([, v]) => v).map(([guestId, value]) => ({ guestId, value })),
       });
       setResult(r);
