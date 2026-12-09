@@ -33,7 +33,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
             <Field label="RSVP deadline"><Input type="date" name="rsvp_deadline" defaultValue={event.rsvp_deadline ?? ""} /></Field>
             <Field label="Final head count due" hint="When the caterer needs your number"><Input type="date" name="final_count_due" defaultValue={event.final_count_due ?? ""} /></Field>
           </div>
-          <Field label="Meal choices" hint="comma-separated; guests pick one when they RSVP. Leave empty to not ask."><Input name="meal_options" defaultValue={(event.meal_options ?? []).join(", ")} /></Field>
           <Field label="Time zone" hint="e.g. America/New_York, America/Los_Angeles, Asia/Jerusalem"><Input name="timezone" defaultValue={event.timezone} /></Field>
           <SubmitButton>Save</SubmitButton>
         </ActionForm>
@@ -78,7 +77,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
           <Field label="Options" hint="comma-separated; leave empty for a free-text answer"><Input name="options" placeholder="Yes, No" /></Field>
           <SubmitButton size="sm" variant="secondary">Add</SubmitButton>
         </ActionForm>
-        <p className="mt-2 text-xs text-stone-500">Meal choice (see Event details) and dietary restrictions are always asked.</p>
+        <p className="mt-2 text-xs text-stone-500">Allergies and dietary restrictions are always asked.</p>
       </Card>
 
       <Card title="Access">

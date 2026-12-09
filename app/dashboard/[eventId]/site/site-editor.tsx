@@ -298,6 +298,70 @@ function TemplateThumb({ t, names, image }: { t: Template; names: string; image:
           </div>
         </div>
       );
+    case "riviera":
+      return (
+        <div className="flex aspect-[4/3] flex-col" style={base}>
+          <div className="h-2.5 shrink-0" style={{ background: `radial-gradient(circle at 5px 5px, #efc53f 0 1.6px, ${p.accent} 2px 3.6px, transparent 4px) 0 0 / 10px 10px, ${p.bg}`, borderBlock: `1px solid ${p.accent}` }} />
+          <div className="grid flex-1 grid-cols-[1.2fr_1fr] items-center gap-1.5 px-2.5">
+            <div className="min-w-0">
+              <div className="text-[11px] leading-none" style={{ color: p.accent, fontFamily: fontStack("Italianno") }}>We&rsquo;re getting married</div>
+              {parts.map((x, i) => <div key={i} className="truncate text-[14px] leading-[1.05]">{i === 1 && <span style={{ color: p.accent, fontFamily: fontStack("Italianno") }}>&amp; </span>}{x}</div>)}
+            </div>
+            <div className="h-[80%] rounded-t-full p-[3px]" style={{ background: p.accent }}>
+              <div className="h-full w-full rounded-t-full" style={photo ?? { background: p.muted }} />
+            </div>
+          </div>
+          <div className="h-2.5 shrink-0" style={{ background: `radial-gradient(circle at 5px 5px, #efc53f 0 1.6px, ${p.accent} 2px 3.6px, transparent 4px) 0 0 / 10px 10px, ${p.bg}`, borderBlock: `1px solid ${p.accent}` }} />
+        </div>
+      );
+    case "vintage":
+      return (
+        <div className="flex aspect-[4/3] items-center justify-center p-2" style={{ ...base, background: p.muted }}>
+          <div className="flex h-full w-[78%] flex-col items-center justify-center gap-1 outline outline-1 outline-offset-[-4px]" style={{ background: p.bg, outlineColor: p.accent }}>
+            <div className="h-9 w-7 rounded-[50%] p-[2px]" style={{ border: `1px solid ${p.accent}` }}>
+              <div className="h-full w-full rounded-[50%]" style={photo ? { ...photo, filter: "sepia(.3)" } : { background: p.muted }} />
+            </div>
+            <div className="max-w-full truncate px-1 text-[12px] italic leading-none">{short}</div>
+            <div className="text-[7px] leading-none" style={{ color: p.accent }}>~ ❦ ~</div>
+          </div>
+        </div>
+      );
+    case "boho":
+      return (
+        <div className="relative flex aspect-[4/3] flex-col items-center justify-end overflow-hidden pb-2" style={base}>
+          <div className="absolute top-2 h-14 w-14 rounded-full" style={{ background: `${p.accent}22` }} />
+          <div className="relative h-12 w-9">
+            <div className="absolute -inset-x-2 -top-2 bottom-1/2 rounded-t-full" style={{ border: `3px solid ${p.accent}`, borderBottom: 0 }} />
+            <div className="absolute -inset-x-1 -top-1 bottom-1/2 rounded-t-full" style={{ border: `2px solid ${p.accent}88`, borderBottom: 0 }} />
+            <div className="absolute inset-0 rounded-t-full border-2" style={{ borderColor: p.bg, ...(photo ?? { background: p.muted }) }} />
+          </div>
+          <div className="relative mt-1 max-w-full truncate px-2 text-[13px] leading-none">{parts[0]}{parts[1] && <><span style={{ color: p.accent, fontFamily: fontStack("Sacramento") }}> &amp; </span>{parts[1]}</>}</div>
+        </div>
+      );
+    case "romantic":
+      return (
+        <div className="relative flex aspect-[4/3] items-center overflow-hidden px-2" style={base}>
+          <div className="absolute -left-3 -top-3 h-9 w-9 rounded-full" style={{ background: `radial-gradient(circle, ${p.accent}bb 0 22%, ${p.accent}55 23% 48%, ${p.accent}22 49% 70%, transparent 71%)` }} />
+          <div className="absolute -bottom-3 -right-2 h-10 w-10 rounded-full" style={{ background: `radial-gradient(circle, ${p.accent}bb 0 22%, ${p.accent}55 23% 48%, ${p.accent}22 49% 70%, transparent 71%)` }} />
+          <div className="relative ml-auto mr-2 h-[74%] w-[38%] rounded-t-[3rem]" style={photo ?? { background: p.muted }}>
+            <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-t-[3rem] border" style={{ borderColor: p.accent }} />
+          </div>
+          <div className="absolute left-2 right-[30%] top-1/2 -translate-y-1/2 text-[20px] leading-[.85]" style={{ fontFamily: fontStack("Allura") }}>
+            <div className="truncate">{parts[0]}</div>
+            {parts[1] && <div className="truncate pl-3"><span style={{ color: p.accent }}>&amp;</span> {parts[1]}</div>}
+          </div>
+        </div>
+      );
+    case "tropical":
+      return (
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden text-center" style={{ ...base, ...(photo ?? { background: `linear-gradient(180deg, ${p.muted}, ${p.bg})` }), color: photo ? "#fff" : p.fg }}>
+          {photo ? <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, #0006, ${p.accent}55, #0006)` }} />
+            : <div className="absolute h-20 w-20 rounded-full" style={{ background: "radial-gradient(circle, #f6c77a99, #f6c77a33 45%, transparent 70%)" }} />}
+          <svg viewBox="0 0 40 40" className="absolute -left-2 -top-2 h-12 w-12" aria-hidden><path d="M2 38 Q10 12 38 4" stroke={photo ? "#06201acc" : `${p.accent}88`} strokeWidth="1.5" fill="none" />{[8, 12, 16, 20, 24, 28].map((x, i) => <path key={i} d={`M${x} ${36 - i * 5.4} l${8 - i * .4} ${-2 - i * .3} M${x} ${36 - i * 5.4} l${-2 + i * .2} ${-9 + i * .6}`} stroke={photo ? "#06201acc" : `${p.accent}88`} strokeWidth="2.2" strokeLinecap="round" />)}</svg>
+          <div className="relative max-w-full truncate px-3 text-[12px] uppercase tracking-[.14em]">{short}</div>
+          <svg viewBox="0 0 100 12" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-3 w-full" aria-hidden><path d="M0 6 C15 0 30 0 50 6 S85 12 100 5 V12 H0Z" fill={p.bg} /></svg>
+        </div>
+      );
   }
 }
 

@@ -39,13 +39,25 @@ export interface AudienceResult {
   skippedNoContact: GuestWithContext[];
 }
 
+/**
+ * One message per invitation: every household that has at least one guest matching the audience gets a single
+ * message, sent to the invitation's contact (the first person in it with an email / phone for that channel).
+ * Invitations with no contact for the channel are reported once, by their first matching guest.
+ */
 export function resolveAudience(guests: GuestWithContext[], a: Audience, channel: MessageChannel): AudienceResult {
   const recipients: AudienceResult["recipients"] = [];
   const skippedNoContact: GuestWithContext[] = [];
+  const contactOf = new Map<string, { guest: GuestWithContext; to: string }>();
   for (const g of guests) {
-    if (!matchesAudience(g, a)) continue;
     const to = contactFor(g, channel);
-    if (to) recipients.push({ guest: g, to });
+    if (to && !contactOf.has(g.household_id)) contactOf.set(g.household_id, { guest: g, to });
+  }
+  const done = new Set<string>();
+  for (const g of guests) {
+    if (done.has(g.household_id) || !matchesAudience(g, a)) continue;
+    done.add(g.household_id);
+    const c = contactOf.get(g.household_id);
+    if (c) recipients.push(c);
     else skippedNoContact.push(g);
   }
   return { recipients, skippedNoContact };

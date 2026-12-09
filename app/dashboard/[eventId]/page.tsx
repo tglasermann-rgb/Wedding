@@ -61,10 +61,6 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   const seated = new Set((seats ?? []).map((x) => x.guest_id));
   const unseatedAttending = attending.filter((g) => !seated.has(g.id)).length;
   const chairs = (tables ?? []).reduce((a, t) => a + t.capacity, 0);
-  const meals = new Map<string, number>();
-  for (const g of attending) meals.set(g.meal ?? "No meal yet", (meals.get(g.meal ?? "No meal yet") ?? 0) + 1);
-  const mealRows = [...meals].sort((a, b) => (a[0] === "No meal yet" ? 1 : b[0] === "No meal yet" ? -1 : b[1] - a[1]));
-  const maxMeal = Math.max(1, ...mealRows.map((m) => m[1]));
   const openTasks = (tasks ?? []) as TaskRow[];
   const overdueTasks = openTasks.filter((t) => t.due_date && t.due_date < now.day);
   const items = (timeline ?? []) as TimelineItemRow[];
@@ -80,8 +76,6 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   else if (waiting) needs.push({ text: `${waiting} guests haven't replied yet`, href: `${base}/messages` });
   if (attending.length && unseatedAttending) needs.push({ text: `${unseatedAttending} attending guests don't have a seat`, href: `${base}/seating` });
   if (chairs && chairs < s.byStatus.yes) needs.push({ text: `${s.byStatus.yes - chairs} more chairs needed than tables you've placed`, href: `${base}/seating`, tone: "red" });
-  const noMeal = attending.filter((g) => !g.meal).length;
-  if (event.meal_options?.length && noMeal) needs.push({ text: `${noMeal} attending guests haven't chosen a meal`, href: `${base}/guests` });
   if (s.noContact) needs.push({ text: `${s.noContact} guests have no email or phone`, href: `${base}/guests` });
   if (failed) needs.push({ text: `${failed} messages couldn't be delivered`, href: `${base}/messages`, tone: "red" });
   if (!items.length) needs.push({ text: "Build your day-of timeline", href: `${base}/timeline` });
@@ -168,19 +162,6 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
 
       <div className="grid gap-6 lg:grid-cols-3">
         <ActivityFeed initial={activity} />
-        <Card title="Meals" href={`${base}/guests`} cta="By guest">
-          {mealRows.length === 0 ? <p className="text-sm text-stone-500">Meal choices appear as guests RSVP.</p> : (
-            <ul className="space-y-2.5">
-              {mealRows.map(([m, n]) => (
-                <li key={m} className="grid grid-cols-[100px_1fr_32px] items-center gap-3 text-sm">
-                  <span className="truncate">{m}</span>
-                  <span className="h-2 rounded-full bg-stone-100"><span className={`block h-2 rounded-full ${m === "No meal yet" ? "bg-stone-300" : "bg-emerald-500"}`} style={{ width: `${(n / maxMeal) * 100}%` }} /></span>
-                  <span className="text-right font-semibold tabular-nums">{n}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
 
         <Card title="Seating" href={`${base}/seating`} cta="Floor plan">
           <div className="flex items-baseline gap-2"><span className="text-4xl font-semibold tabular-nums">{attending.length - unseatedAttending}</span><span className="text-stone-500">of {attending.length} attending seated</span></div>

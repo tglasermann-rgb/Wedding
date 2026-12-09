@@ -103,7 +103,7 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
         invite_link: `${app}/${event.slug}/invite${g.household?.token ? `?i=${g.household.token}` : ""}`,
       });
       const last = (prior ?? []).filter((p) => p.guest_id === g.id && p.body === text).map((p) => p.sent_at as string).sort().pop() ?? null;
-      rows.push({ guestId: g.id, name: [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
+      rows.push({ guestId: g.id, name: g.household?.name || [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
     }
     return { ok: true, rows };
   } catch (e) {

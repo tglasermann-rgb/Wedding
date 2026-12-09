@@ -19,17 +19,23 @@ describe("audience", () => {
     guest({ id: "2", email: "b@x.com", rsvps: [{ session_id: "s1", status: "pending" }] }),
     guest({ id: "3", rsvps: [] }),
     guest({ id: "4", email: "d@x.com", email_opt_out: true }),
-    guest({ id: "5", email: "e@x.com", household: { id: "h2", name: "B", token: "t", side: "novio", tags: ["trabajo"] } }),
+    guest({ id: "5", email: "e@x.com", household_id: "h2", household: { id: "h2", name: "B", token: "t", side: "novio", tags: ["trabajo"] } }),
   ];
   it("aggregates rsvp status", () => {
     expect(guestStatus(guest({ id: "x", rsvps: [{ session_id: "a", status: "no" }, { session_id: "b", status: "maybe" }] }))).toBe("maybe");
     expect(guestStatus(guest({ id: "x", rsvps: [{ session_id: "a", status: "no" }] }))).toBe("no");
     expect(guestStatus(guest({ id: "x" }))).toBe("pending");
   });
-  it("filters by rsvp and reports guests without contact", () => {
+  it("sends one message per invitation, to its contact", () => {
+    // Guests 1–4 share household h1: its contact is guest 1 (the first with an email).
     const r = resolveAudience(gs, { rsvp: ["pending"] }, "email");
-    expect(r.recipients.map((x) => x.guest.id)).toEqual(["2", "5"]);
-    expect(r.skippedNoContact.map((g) => g.id)).toEqual(["3", "4"]);
+    expect(r.recipients.map((x) => [x.guest.id, x.to])).toEqual([["1", "a@x.com"], ["5", "e@x.com"]]);
+    expect(r.skippedNoContact).toEqual([]);
+  });
+  it("reports invitations without a contact once", () => {
+    const r = resolveAudience([guest({ id: "a", household_id: "h9", household: { id: "h9", name: "C", token: "t", side: null, tags: [] } }), guest({ id: "b", household_id: "h9", household: { id: "h9", name: "C", token: "t", side: null, tags: [] } })], {}, "email");
+    expect(r.recipients).toEqual([]);
+    expect(r.skippedNoContact.map((g) => g.id)).toEqual(["a"]);
   });
   it("filters by tag and side", () => {
     expect(resolveAudience(gs, { tags: ["trabajo"] }, "email").recipients.map((x) => x.guest.id)).toEqual(["5"]);
