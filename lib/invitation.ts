@@ -155,6 +155,11 @@ function lum(h: string) {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 export const isDark = (hex: string) => lum(hex) < 0.18;
+/** Near-black or white, whichever reads better on `hex` (WCAG contrast). */
+export function onColor(hex: string) {
+  const l = lum(hex);
+  return (l + 0.05) / (lum("#1a1a1a") + 0.05) >= 1.05 / (l + 0.05) ? "#1a1a1a" : "#ffffff";
+}
 
 /** CSS variables for the card, derived from the design plus the couple's color choices. */
 export function cardVars(inv: ResolvedInvitation): Record<string, string> {
@@ -362,6 +367,6 @@ export function emailColors(inv: ResolvedInvitation) {
     bg: dark ? mixHex(inv.cardColor, "#000000", 0.25) : mixHex(inv.cardColor, inv.accentColor, 0.12),
     fg: dark ? "#f4eee2" : "#2a2622",
     accent: inv.accentColor,
-    onAccent: lum(inv.accentColor) > 0.45 ? "#1a1a1a" : "#ffffff",
+    onAccent: onColor(inv.accentColor),
   };
 }

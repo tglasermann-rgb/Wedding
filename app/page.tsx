@@ -52,6 +52,7 @@ export default function Home() {
             <a href="#try" className="hidden font-medium text-stone-600 hover:text-aubergine md:inline">Try it</a>
             <a href="#how" className="hidden font-medium text-stone-600 hover:text-aubergine md:inline">How it works</a>
             <a href="#faq" className="hidden font-medium text-stone-600 hover:text-aubergine md:inline">FAQ</a>
+            <Link href="/pricing" className="font-medium text-stone-600 hover:text-aubergine">Pricing</Link>
             <Link href="/login" className="font-medium text-stone-600 hover:text-aubergine">Log in</Link>
             <Link href="/start?from=nav" className="hidden rounded-full bg-aubergine px-4 py-2 font-semibold text-linen transition hover:scale-105 sm:inline">Get started</Link>
           </nav>

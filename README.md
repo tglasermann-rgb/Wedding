@@ -81,6 +81,19 @@ Set `SENDER_API_KEY` and a verified sender in `EMAIL_FROM`. Opens and clicks are
 
 Deploy the repo, set the environment variables, and the cron in `vercel.json` will call `/api/cron/dispatch` every 5 minutes with `CRON_SECRET`.
 
+## Billing (Stripe)
+
+Hosts can buy a plan at `/pricing`: monthly subscription, one per event. Plans (`lib/billing/plans.ts`) differ only in guest and message limits and support; every plan has every feature.
+
+1. In Stripe, create a product per plan (Essential, Complete, Destination), each with a **recurring monthly** price. Put the price ids in `STRIPE_PRICE_*`. To change a price, add a new Price in Stripe and swap the id.
+2. Add a webhook endpoint `https://<domain>/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated` and `customer.subscription.deleted`; put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+3. Turn on the customer portal (Settings → Billing → Customer portal) with plan changes between the three prices and cancellation. Turn on Stripe's upcoming-renewal emails (Settings → Billing → Subscriptions and emails) so hosts are reminded before each charge.
+4. Set `STRIPE_SECRET_KEY`. Without it `/pricing` shows the plans and sends people to the contact form.
+
+Flow: the form validates the web address and opens Stripe Checkout. When Stripe confirms payment, the webhook creates the event (active, with the plan's limits), makes the buyer its owner and emails them a one-time login link. Subscription changes keep `event_billing` and the event's status and limits in step: a failed payment (`past_due`) keeps the event running while Stripe retries; a canceled subscription moves it to draft (website stays up, RSVPs and sending pause). The subscription ends on its own a week after the event date (`cancel_at`, no proration: a renewal before that is charged in full); changing the date in Settings moves the end, and with no date it keeps renewing. Only platform admins can change an event's status or limits directly (database trigger). Events set up by hand in `/admin` have no billing row and are unaffected.
+
+Test locally with the Stripe CLI: `stripe listen --forward-to localhost:3000/api/webhooks/stripe` and card `4242 4242 4242 4242`.
+
 ## Tests
 
 ```bash

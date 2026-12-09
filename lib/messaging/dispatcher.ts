@@ -109,7 +109,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
       const html = invite
         ? buildEnvelopeEmailHtml({
             hosts: invite.data.hosts,
-            envelopeUrl: envelopeImageUrl(ctx.event.slug, String(vars.token || "") || null, invHash(invite.inv)),
+            envelopeUrl: envelopeImageUrl(ctx.event.slug, String(vars.token || "") || null, invHash(invite.inv), true),
             inviteUrl: String(vars.invite_link),
             dateText: invite.data.dateText,
             venue: invite.data.venue,
