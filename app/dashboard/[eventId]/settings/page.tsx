@@ -77,7 +77,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
           <Field label="Options" hint="comma-separated; leave empty for a free-text answer"><Input name="options" placeholder="Yes, No" /></Field>
           <SubmitButton size="sm" variant="secondary">Add</SubmitButton>
         </ActionForm>
-        <p className="mt-2 text-xs text-stone-500">Allergies and dietary restrictions are always asked.</p>
       </Card>
 
       <Card title="Access">
