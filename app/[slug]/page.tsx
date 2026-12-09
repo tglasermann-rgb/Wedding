@@ -19,13 +19,13 @@ const loadEvent = cache(async (slug: string) => {
   return { event, site, sessions: (sessions ?? []) as SessionRow[] };
 });
 
-async function loadRsvp(eventId: string, token: string): Promise<RsvpData | null> {
+async function loadRsvp(eventId: string, token: string, mealOptions: string[]): Promise<RsvpData | null> {
   const sb = createAdminClient();
   const { data: hh } = await sb.from("households")
-    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, is_plus_one, created_at, rsvp_responses(session_id,status))")
+    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, meal, is_plus_one, created_at, rsvp_responses(session_id,status))")
     .eq("token", token).eq("event_id", eventId).maybeSingle();
   if (!hh) return null;
-  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; is_plus_one: boolean; created_at: string; rsvp_responses: { session_id: string; status: RsvpStatus }[] }[])
+  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; meal: string | null; is_plus_one: boolean; created_at: string; rsvp_responses: { session_id: string; status: RsvpStatus }[] }[])
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const [{ data: questions }, { data: answers }] = await Promise.all([
     sb.from("rsvp_questions").select("id,label,kind,options").eq("event_id", eventId).order("sort"),
@@ -35,10 +35,11 @@ async function loadRsvp(eventId: string, token: string): Promise<RsvpData | null
     token: hh.token, householdName: hh.name,
     plusOnesLeft: hh.max_plus_ones - guests.filter((g) => g.is_plus_one).length,
     guests: guests.map((g) => ({
-      id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), dietary: g.dietary ?? "",
+      id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), dietary: g.dietary ?? "", meal: g.meal ?? "",
       statuses: Object.fromEntries(g.rsvp_responses.map((r) => [r.session_id, r.status])),
     })),
     questions: (questions ?? []) as RsvpData["questions"],
+    mealOptions: mealOptions ?? [],
     answers: Object.fromEntries((answers ?? []).map((a) => [`${a.question_id}:${a.guest_id}`, a.value ?? ""])),
   };
 }
@@ -79,7 +80,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
     );
   }
 
-  const rsvp = token ? await loadRsvp(d.event.id, token) : null;
+  const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options) : null;
   return (
     <SiteSections
       event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: d.event.timezone, locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}

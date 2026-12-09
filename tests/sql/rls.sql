@@ -37,6 +37,13 @@ select assert((select count(*) from events) = 1, 'Ana sees exactly her event');
 select assert((select count(*) from guests) = 1 and (select first_name from guests) = 'Invitado A', 'Ana sees only her guests');
 insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-00000000000a', 'Nuevo');
 select assert((select count(*) from guests) = 2, 'owner can insert guests');
+insert into tasks (event_id, title) values ('e0000000-0000-0000-0000-00000000000a', 'Book the venue');
+insert into timeline_items (event_id, start_time, title) values ('e0000000-0000-0000-0000-00000000000a', '16:00', 'Ceremony');
+select assert((select count(*) from tasks) = 1, 'owner sees own tasks');
+do $$ begin
+  insert into tasks (event_id, title) values ('e0000000-0000-0000-0000-00000000000b', 'nope');
+  raise exception 'ASSERT FAILED: Ana added a task to another event';
+exception when insufficient_privilege then null; end $$;
 do $$ begin
   insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000b', 'a0000000-0000-0000-0000-00000000000b', 'Intruso');
   raise exception 'ASSERT FAILED: Ana inserted into another event';
@@ -57,6 +64,7 @@ select assert((select first_name from guests where event_id = 'e0000000-0000-000
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select assert((select count(*) from guests) = 1, 'viewer reads own event');
+select assert((select count(*) from tasks) = 0, 'viewer of B cannot see tasks of A');
 do $$ begin
   insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000b', 'a0000000-0000-0000-0000-00000000000b', 'x');
   raise exception 'ASSERT FAILED: viewer inserted';
@@ -65,6 +73,7 @@ exception when insufficient_privilege then null; end $$;
 -- Platform admin sees everything
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
 select assert((select count(*) from events) = 2, 'admin sees all events');
+select assert((select count(*) from tasks) = 1 and (select count(*) from timeline_items) = 1, 'admin sees planner rows');
 insert into events (slug, title) values ('admin-creado', 'Creado por admin');
 reset role;
 

@@ -56,6 +56,7 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
   if (sub.answers.length)
     await sb.from("rsvp_answers").upsert(sub.answers.map((a) => ({ question_id: a.questionId, guest_id: a.guestId, event_id: hh.event_id, value: a.value })));
   for (const d of sub.dietary) await sb.from("guests").update({ dietary: d.value || null }).eq("id", d.guestId).eq("household_id", hh.id);
+  for (const m of sub.meals) await sb.from("guests").update({ meal: m.value || null }).eq("id", m.guestId).eq("household_id", hh.id);
   return { ok: true };
 }
 
