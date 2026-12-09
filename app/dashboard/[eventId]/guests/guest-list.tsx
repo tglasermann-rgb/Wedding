@@ -60,7 +60,7 @@ export function GuestList(p: Props) {
 
   function exportCsv() {
     const data = rows.map((g) => ({
-      first_name: g.first_name, last_name: g.last_name ?? "", invitation: g.household.name, side: g.household.side ?? "",
+      first_name: g.first_name, last_name: g.last_name ?? "", household: g.household.name, side: g.household.side ?? "",
       email: g.email ?? "", phone: g.phone ?? "", status: bucketOf(guestStatus(g)), meal: g.meal ?? "", dietary: g.dietary ?? "",
       tags: [...g.tags, ...g.household.tags].join(", "), needs: g.needs.map(needLabel).join(", "), child: g.is_child ? "yes" : "",
       table: p.tableOf[g.id] ?? "",
@@ -113,7 +113,7 @@ export function GuestList(p: Props) {
           {canEdit && (fc.count
             ? <Button variant="secondary" disabled={pending} onClick={() => start(() => confirmFinalCount(eventId, null))}>Reopen the count</Button>
             : <button disabled={pending} onClick={() => confirm(`Confirm ${buckets.attending} guests as your final count?`) && start(() => confirmFinalCount(eventId, buckets.attending))}
-                className="rounded-full bg-sky-600 py-3 font-semibold text-white hover:bg-sky-700 disabled:opacity-50">Confirm {buckets.attending} guests</button>)}
+                className="rounded-full bg-marigold py-3 font-semibold text-white hover:bg-marigold-dark disabled:opacity-50">Confirm {buckets.attending} guests</button>)}
         </section>
       </div>
 
@@ -147,7 +147,7 @@ export function GuestList(p: Props) {
                     <div className="truncate text-sm text-stone-500">{[g.household.name, g.household.side && `${g.household.side}'s side`, p.tableOf[g.id] && `Table ${p.tableOf[g.id]}`].filter(Boolean).join(" · ")}</div>
                   </div>
                   {g.needs.length > 0 && <span className="hidden rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 sm:inline">{needLabel(g.needs[0])}{g.needs.length > 1 ? ` +${g.needs.length - 1}` : ""}</span>}
-                  {g.meal && <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">{g.meal}</span>}
+                  {g.meal && <span className="rounded-full bg-marigold/15 px-2.5 py-0.5 text-xs font-medium text-marigold-dark">{g.meal}</span>}
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st === "yes" ? "bg-emerald-700 text-white" : st === "no" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
                     {st === "yes" ? "Attending" : st === "no" ? "Declined" : st === "maybe" ? "Maybe" : "Waiting"}
                   </span>
@@ -157,7 +157,7 @@ export function GuestList(p: Props) {
             );
           })}
         </ul>
-        {rows.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{guests.length ? "No guests match." : "No guests yet — add your first invitation."}</p>}
+        {rows.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{guests.length ? "No guests match." : "No guests yet — add your first household."}</p>}
       </section>
 
       {selected && <GuestDrawer {...p} guest={selected} onClose={() => setOpen(null)} />}
@@ -255,7 +255,7 @@ function GuestDrawer({ eventId, guest: g, guests, sessions, mealOptions, constra
             <h3 className="mb-2 text-sm font-semibold">Keep apart from</h3>
             <div className="flex flex-wrap gap-2">
               {mine.filter((c) => c.kind === "apart").map((c) => (
-                <span key={c.id} className="flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1 text-sm text-white">
+                <span key={c.id} className="flex items-center gap-1 rounded-full bg-marigold px-3 py-1 text-sm text-white">
                   {other(c) ? fullName(other(c)!) : "?"}
                   {canEdit && <button onClick={() => start(() => deleteConstraint(eventId, c.id).then(() => router.refresh()))} aria-label="Remove">×</button>}
                 </span>

@@ -22,7 +22,7 @@ function Card({ title, href, cta, children, className = "" }: { title: string; h
     <section className={`rounded-3xl border border-stone-200 bg-white p-6 ${className}`}>
       <header className="mb-4 flex items-center justify-between">
         <h2 className="font-semibold">{title}</h2>
-        {href && <Link href={href} className="flex items-center text-sm font-medium text-sky-700 hover:underline">{cta ?? "Open"}<Icon name="chevron" width={16} height={16} /></Link>}
+        {href && <Link href={href} className="flex items-center text-sm font-medium text-marigold-dark hover:underline">{cta ?? "Open"}<Icon name="chevron" width={16} height={16} /></Link>}
       </header>
       {children}
     </section>
@@ -86,14 +86,14 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
     <div className="mx-auto max-w-6xl space-y-6">
       <header>
         <p className="text-sm text-stone-500">{dateLine}{needs.length > 0 && <> · <span className="font-medium text-red-600">{needs.length} need{needs.length === 1 ? "s" : ""} you</span></>}</p>
-        <h1 className="mt-1 font-serif text-4xl sm:text-5xl">{greeting}, {name}</h1>
+        <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{greeting}, {name}</h1>
       </header>
 
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-800 to-[#6b4a32] p-6 text-white sm:p-8">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-800 to-[#5a3d4f] p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="min-w-0">
             <p className="text-xs font-semibold tracking-[0.2em] text-white/60 uppercase">{days !== null && days < 0 ? "You did it" : "Your big day"}</p>
-            <h2 className="mt-2 font-serif text-4xl sm:text-5xl">{name}</h2>
+            <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">{name}</h2>
             <p className="mt-2 text-white/80">
               {event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : <Link href={`${base}/settings`} className="underline">Set your date</Link>}
               {firstVenue && <> · {firstVenue.venue_name}</>}
@@ -172,7 +172,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
 
         <Card title="Seating" href={`${base}/seating`} cta="Floor plan">
           <div className="flex items-baseline gap-2"><span className="text-4xl font-semibold tabular-nums">{attending.length - unseatedAttending}</span><span className="text-stone-500">of {attending.length} attending seated</span></div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-sky-600" style={{ width: `${((attending.length - unseatedAttending) / Math.max(attending.length, 1)) * 100}%` }} /></div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-marigold" style={{ width: `${((attending.length - unseatedAttending) / Math.max(attending.length, 1)) * 100}%` }} /></div>
           <p className="mt-3 text-sm text-stone-500">{tables?.length ?? 0} tables · {chairs} chairs{chairs ? ` · ${Math.max(0, chairs - s.byStatus.yes)} spare` : ""}</p>
         </Card>
 

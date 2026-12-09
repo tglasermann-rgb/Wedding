@@ -22,7 +22,7 @@ export function TimelineBoard({ eventId, eventDay, timezone, canEdit, items, ven
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-4xl">The day, minute by minute</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight">The day, minute by minute</h1>
           <p className="text-sm text-stone-500">Now, next and golden hour — live on the day. Times are in {timezone.replace("_", " ")}.</p>
         </div>
         {canEdit && <Button onClick={() => setEditing("new")}>+ Add moment</Button>}
@@ -40,7 +40,7 @@ export function TimelineBoard({ eventId, eventDay, timezone, canEdit, items, ven
 
       {days.map((day) => (
         <section key={day} className="overflow-hidden rounded-3xl border border-stone-200 bg-white">
-          {day && <header className="border-b border-stone-100 px-6 py-3 text-sm font-semibold text-stone-600">{fmtDay(day)}{day === now.day && <span className="ml-2 rounded-full bg-sky-600 px-2 py-0.5 text-xs text-white">Today</span>}</header>}
+          {day && <header className="border-b border-stone-100 px-6 py-3 text-sm font-semibold text-stone-600">{fmtDay(day)}{day === now.day && <span className="ml-2 rounded-full bg-marigold px-2 py-0.5 text-xs text-white">Today</span>}</header>}
           <ol className="relative px-4 py-3">
             <span className="absolute top-6 bottom-6 left-[118px] w-px bg-stone-200" />
             {items.filter((i) => (i.day ?? eventDay ?? "") === day).sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time)).map((it) => {
@@ -49,14 +49,14 @@ export function TimelineBoard({ eventId, eventDay, timezone, canEdit, items, ven
               const past = day < now.day || (day === now.day && !isNow && toMinutes(it.start_time) < now.minutes);
               if (editing === it.id) return <li key={it.id} className="py-2"><ItemForm eventId={eventId} eventDay={eventDay} venues={venues} item={it} onDone={() => setEditing(null)} /></li>;
               return (
-                <li key={it.id} className={`relative grid grid-cols-[90px_28px_1fr] gap-2 rounded-2xl px-2 py-3 ${isNow ? "bg-sky-50" : ""} ${past ? "opacity-50" : ""}`}>
-                  <div className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isNow ? "text-sky-700" : ""}`}>{fmtTime(it.start_time)}</div>
-                  <div className="flex justify-center pt-1"><span className={`relative z-10 h-4 w-4 rounded-full border-[3px] bg-white ${isNow ? "border-sky-600 ring-4 ring-sky-100" : isNext ? "border-sky-600" : "border-stone-300"}`} /></div>
+                <li key={it.id} className={`relative grid grid-cols-[90px_28px_1fr] gap-2 rounded-2xl px-2 py-3 ${isNow ? "bg-marigold/15" : ""} ${past ? "opacity-50" : ""}`}>
+                  <div className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isNow ? "text-marigold-dark" : ""}`}>{fmtTime(it.start_time)}</div>
+                  <div className="flex justify-center pt-1"><span className={`relative z-10 h-4 w-4 rounded-full border-[3px] bg-white ${isNow ? "border-marigold ring-4 ring-marigold/25" : isNext ? "border-marigold" : "border-stone-300"}`} /></div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{it.title}</span>
                       {isNow && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium shadow-sm">Now</span>}
-                      {isNext && live.next!.inMinutes <= 120 && <span className="text-sm font-medium text-sky-700">in {live.next!.inMinutes} min</span>}
+                      {isNext && live.next!.inMinutes <= 120 && <span className="text-sm font-medium text-marigold-dark">in {live.next!.inMinutes} min</span>}
                       {it.end_time && <span className="text-xs text-stone-400">until {fmtTime(it.end_time)}</span>}
                       {canEdit && (
                         <span className="ml-auto flex gap-1">
@@ -65,7 +65,7 @@ export function TimelineBoard({ eventId, eventDay, timezone, canEdit, items, ven
                         </span>
                       )}
                     </div>
-                    {isNow && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-200"><div className="h-full rounded-full bg-sky-600" style={{ width: `${Math.round(live.current!.progress * 100)}%` }} /></div>}
+                    {isNow && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-200"><div className="h-full rounded-full bg-marigold" style={{ width: `${Math.round(live.current!.progress * 100)}%` }} /></div>}
                     {it.notes && <p className="mt-1 text-sm text-stone-600">{it.notes}</p>}
                     {(it.location || it.people) && <p className="mt-1 text-xs text-stone-500">{[it.location, it.people && `Who: ${it.people}`].filter(Boolean).join(" · ")}</p>}
                   </div>

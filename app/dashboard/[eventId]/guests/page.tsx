@@ -29,16 +29,16 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
   const addPanel = (
     <div className="grid gap-6 lg:grid-cols-2">
       <div>
-        <h3 className="mb-3 font-semibold">Add an invitation</h3>
+        <h3 className="mb-3 font-semibold">Add a household</h3>
         <ActionForm action={addHousehold.bind(null, eventId)} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Invitation name"><Input name="name" placeholder="The Smith Family" /></Field>
+            <Field label="Household name"><Input name="name" placeholder="The Smith family" /></Field>
             <Field label="Whose side"><Input name="side" placeholder="Emma / Daniel" /></Field>
             <Field label="Tags" hint="comma-separated"><Input name="tags" placeholder="College friends" /></Field>
             <Field label="Plus-ones allowed"><Input name="max_plus_ones" type="number" min={0} defaultValue={0} /></Field>
           </div>
           <Field label="People" hint="One per line: First Last, email, phone, child">
-            <Textarea name="members" required placeholder={"John Smith, john@mail.com, (212) 555-0142\nLucy Smith, child"} />
+            <Textarea name="members" required placeholder={"John Smith, john@mail.com, (415) 555-2671\nLily Smith, child"} />
           </Field>
           <SubmitButton>Add</SubmitButton>
         </ActionForm>

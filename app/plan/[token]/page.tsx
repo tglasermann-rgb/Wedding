@@ -24,7 +24,7 @@ export default async function VendorPlan({ params }: { params: Promise<{ token: 
     <main className="mx-auto max-w-6xl space-y-6 p-6">
       <header>
         <p className="text-xs tracking-widest text-stone-500 uppercase">Floor plan for vendors</p>
-        <h1 className="font-serif text-4xl">{event.hosts ?? event.title}</h1>
+        <h1 className="font-display text-4xl font-bold tracking-tight">{event.hosts ?? event.title}</h1>
         <p className="text-sm text-stone-500">
           {layout.name}{event.event_date ? ` · ${new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}` : ""}
         </p>

@@ -28,7 +28,7 @@ export function TaskBoard({ eventId, canEdit, tasks }: { eventId: string; canEdi
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-4xl">Every task, with a name on it</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight">Every task, with a name on it</h1>
           <p className="text-sm text-stone-500">{doneTasks.length} of {tasks.length} done</p>
         </div>
         {people.length > 0 && (

@@ -18,7 +18,7 @@ export function FloorPlanSvg({ width, height, tables, items, seated, initialsOf 
     <svg viewBox={`${-pad} ${-pad} ${width + pad * 2} ${height + pad * 2}`} className="h-auto w-full" fontFamily="Inter, sans-serif">
       <rect x={0} y={0} width={width} height={height} fill="#fff" />
       {lines}
-      <rect x={0} y={0} width={width} height={height} fill="none" stroke="#1c1917" strokeWidth={4} />
+      <rect x={0} y={0} width={width} height={height} fill="none" stroke="#2e1f3a" strokeWidth={4} />
       <text x={width / 2} y={-14} textAnchor="middle" fontSize={16} fill="#78716c">{Math.round(width / PX_PER_FT)} ft</text>
       <text x={-14} y={height / 2} textAnchor="middle" fontSize={16} fill="#78716c" transform={`rotate(-90 ${-14} ${height / 2})`}>{Math.round(height / PX_PER_FT)} ft</text>
       {items.map((it) => {
@@ -41,15 +41,15 @@ export function FloorPlanSvg({ width, height, tables, items, seated, initialsOf 
           <g key={t.id} transform={`translate(${t.x} ${t.y}) rotate(${t.rotation})`}>
             {seats.map((p, i) => (
               <g key={i}>
-                <circle cx={p.x} cy={p.y} r={SEAT_RADIUS} fill={ini[i] ? "#1c1917" : "#fff"} stroke="#1c1917" strokeWidth={1.5} />
+                <circle cx={p.x} cy={p.y} r={SEAT_RADIUS} fill={ini[i] ? "#2e1f3a" : "#fff"} stroke="#2e1f3a" strokeWidth={1.5} />
                 {ini[i] && <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontSize={9} fontWeight={700} fill="#fff">{ini[i]}</text>}
               </g>
             ))}
             {t.shape === "round"
-              ? <circle r={s.radius} fill="#fff" stroke="#1c1917" strokeWidth={2} />
-              : <rect x={-s.width / 2} y={-s.height / 2} width={s.width} height={s.height} rx={3} fill="#fff" stroke="#1c1917" strokeWidth={2} />}
+              ? <circle r={s.radius} fill="#fff" stroke="#2e1f3a" strokeWidth={2} />
+              : <rect x={-s.width / 2} y={-s.height / 2} width={s.width} height={s.height} rx={3} fill="#fff" stroke="#2e1f3a" strokeWidth={2} />}
             <g transform={`rotate(${-t.rotation})`}>
-              <text textAnchor="middle" y={seated ? -2 : 4} fontSize={t.shape === "round" ? Math.min(22, (s.radius ?? 20) / 1.6) : 12} fontWeight={600} fill="#1c1917">{t.label}</text>
+              <text textAnchor="middle" y={seated ? -2 : 4} fontSize={t.shape === "round" ? Math.min(22, (s.radius ?? 20) / 1.6) : 12} fontWeight={600} fill="#2e1f3a">{t.label}</text>
               {seated && <text textAnchor="middle" y={12} fontSize={9} fill="#78716c">{seated.get(t.id) ?? 0} of {t.capacity}</text>}
             </g>
           </g>

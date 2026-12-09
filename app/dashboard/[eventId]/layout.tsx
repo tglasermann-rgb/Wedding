@@ -3,6 +3,7 @@ import { requireEvent } from "@/lib/auth";
 import { EVENT_TYPES } from "@/lib/event-types";
 import { Badge } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { Logo } from "@/components/brand/logo";
 import { EventNav } from "./nav";
 
 export default async function EventLayout({ children, params }: { children: React.ReactNode; params: Promise<{ eventId: string }> }) {
@@ -17,11 +18,11 @@ export default async function EventLayout({ children, params }: { children: Reac
       <aside className="no-print sticky top-0 z-30 border-b border-stone-200 bg-stone-50/95 backdrop-blur lg:h-screen lg:border-r lg:border-b-0">
         <div className="flex flex-col gap-3 px-4 py-3 lg:h-full lg:py-6">
           <div className="flex items-center justify-between lg:block">
-            <Link href="/dashboard" className="font-serif text-2xl font-semibold">Celebra</Link>
+            <Link href="/dashboard" aria-label="All events"><Logo size={26} /></Link>
             <div className="text-right lg:mt-6 lg:text-left">
-              <div className="truncate font-semibold">{event.hosts ?? event.title}</div>
+              <div className="truncate font-display text-lg font-semibold tracking-tight">{event.hosts ?? event.title}</div>
               <div className="text-xs text-stone-500">{EVENT_TYPES[event.type].label}{date ? ` · ${date}` : ""}</div>
-              {event.status !== "active" && <div className="mt-1"><Badge tone={event.status}>{event.status === "draft" ? "Draft — sending off" : "Archived"}</Badge></div>}
+              {event.status !== "active" && <div className="mt-1"><Badge tone={event.status}>{event.status === "draft" ? "Draft — sending is off" : "Archived"}</Badge></div>}
             </div>
           </div>
           <EventNav eventId={event.id} badges={{ "/tasks": overdue ?? 0 }} />

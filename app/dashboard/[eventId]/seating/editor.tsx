@@ -39,7 +39,7 @@ type Sel = { kind: "table" | "item"; id: string } | null;
 type Filter = "unseated" | "seated" | "all";
 interface Proposal { before: SeatAssignmentRow[]; added: Set<string>; issues: SuggestIssue[] }
 
-const STATUS_COLOR: Record<RsvpStatus, string> = { yes: "#1c1917", maybe: "#d97706", no: "#dc2626", pending: "#a8a29e" };
+const STATUS_COLOR: Record<RsvpStatus, string> = { yes: "#2e1f3a", maybe: "#d97706", no: "#dc2626", pending: "#a8a29e" };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 const snap = (v: number) => Math.round(v / (PX_PER_FT / 2)) * (PX_PER_FT / 2);
 const rot = (p: { x: number; y: number }, deg: number) => {
@@ -339,7 +339,7 @@ export function SeatingEditor(props: EditorProps) {
           <div className="flex gap-2">
             <button onClick={() => setReview((r) => !r)} className="rounded-full bg-white px-4 py-1.5 text-sm font-medium text-stone-900">Review</button>
             <button onClick={undoProposal} className="rounded-full bg-white px-4 py-1.5 text-sm font-medium text-stone-900">Undo</button>
-            <button onClick={keepProposal} className="rounded-full bg-sky-600 px-5 py-1.5 text-sm font-semibold">Keep</button>
+            <button onClick={keepProposal} className="rounded-full bg-marigold px-5 py-1.5 text-sm font-semibold">Keep</button>
           </div>
           {review && (
             <ul className="w-full space-y-1 border-t border-white/15 pt-2 text-sm text-stone-200">
@@ -386,7 +386,7 @@ export function SeatingEditor(props: EditorProps) {
                   ))}
                 </div>
                 <Input placeholder="Search guests, meals, tags…" value={q} onChange={(e) => setQ(e.target.value)} />
-                <p className="text-xs text-stone-500">Drag a guest (or a whole invitation) onto a chair, or tap a guest and then a table.</p>
+                <p className="text-xs text-stone-500">Drag a guest (or a whole household) onto a chair, or tap a guest and then a table.</p>
               </div>
               <div className="flex-1 space-y-2 overflow-auto p-3">
                 {[...groups].map(([hh, gs]) => (
@@ -400,7 +400,7 @@ export function SeatingEditor(props: EditorProps) {
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: STATUS_COLOR[g.status] }}>{initials(g.name)}</span>
                         <span className="min-w-0 flex-1 truncate">{g.name}</span>
                         {g.needs.length > 0 && <span title={g.needs.map(needLabel).join(", ")} className="text-xs">★</span>}
-                        {g.meal && <span className={`rounded-full px-1.5 text-[10px] ${selGuest === g.id ? "bg-white/20" : "bg-sky-50 text-sky-700"}`}>{g.meal}</span>}
+                        {g.meal && <span className={`rounded-full px-1.5 text-[10px] ${selGuest === g.id ? "bg-white/20" : "bg-marigold/15 text-marigold-dark"}`}>{g.meal}</span>}
                         {tableOf.has(g.id) && <span className="text-[10px] opacity-60">T{tl(tableOf.get(g.id)!)}</span>}
                       </div>
                     ))}
@@ -421,7 +421,7 @@ export function SeatingEditor(props: EditorProps) {
               <Layer>
                 <Rect name="floor" x={0} y={0} width={layout.width} height={layout.height} fill="#fff" shadowBlur={12} shadowOpacity={0.08} />
                 {grid}
-                <Rect x={0} y={0} width={layout.width} height={layout.height} stroke="#1c1917" strokeWidth={4} listening={false} />
+                <Rect x={0} y={0} width={layout.width} height={layout.height} stroke="#2e1f3a" strokeWidth={4} listening={false} />
                 <Text text={`${pxToFt(layout.width)} ft`} x={0} y={-28} width={layout.width} align="center" fontSize={16} fill="#78716c" listening={false} />
                 <Text text={`${pxToFt(layout.height)} ft`} x={-28} y={layout.height / 2 + 30} rotation={-90} fontSize={16} fill="#78716c" listening={false} />
 
@@ -433,8 +433,8 @@ export function SeatingEditor(props: EditorProps) {
                     <Group key={it.id} x={it.x} y={it.y} rotation={it.rotation} draggable={canEdit && mode === "layout"} onClick={pick} onTap={pick}
                       onDragEnd={(e) => patchItem(it.id, { x: snap(e.target.x()), y: snap(e.target.y()) })}>
                       {p?.round
-                        ? <Ellipse radiusX={it.w / 2} radiusY={it.h / 2} fill={p.color} stroke={selected ? "#0284c7" : "#57534e"} strokeWidth={selected ? 4 : 2} />
-                        : <Rect width={it.w} height={it.h} offsetX={it.w / 2} offsetY={it.h / 2} fill={p?.color ?? "#f5f5f4"} stroke={selected ? "#0284c7" : "#57534e"} strokeWidth={selected ? 4 : 2} cornerRadius={4} />}
+                        ? <Ellipse radiusX={it.w / 2} radiusY={it.h / 2} fill={p.color} stroke={selected ? "#f29e38" : "#57534e"} strokeWidth={selected ? 4 : 2} />
+                        : <Rect width={it.w} height={it.h} offsetX={it.w / 2} offsetY={it.h / 2} fill={p?.color ?? "#f5f5f4"} stroke={selected ? "#f29e38" : "#57534e"} strokeWidth={selected ? 4 : 2} cornerRadius={4} />}
                       <Text text={it.label} width={Math.max(it.w, 80)} offsetX={Math.max(it.w, 80) / 2} offsetY={8} align="center" fontSize={Math.min(18, Math.max(10, it.h / 2.5))} fill="#292524" rotation={-it.rotation} listening={false} />
                     </Group>
                   );
@@ -447,7 +447,7 @@ export function SeatingEditor(props: EditorProps) {
                   const at = assignments.filter((a) => a.table_id === t.id);
                   const bySeat = seatMap(t, at);
                   const selected = sel?.kind === "table" && sel.id === t.id;
-                  const stroke = overCap.has(t.id) ? "#dc2626" : selected ? "#0284c7" : "#1c1917";
+                  const stroke = overCap.has(t.id) ? "#dc2626" : selected ? "#f29e38" : "#2e1f3a";
                   const clickTable = () => { if (selGuest && mode === "seating") seat([selGuest], t.id); else setSel({ kind: "table", id: t.id }); };
                   return (
                     <Group key={t.id} x={t.x} y={t.y} rotation={t.rotation} draggable={canEdit && mode === "layout"}
@@ -464,8 +464,8 @@ export function SeatingEditor(props: EditorProps) {
                         };
                         return (
                           <Group key={i} x={p.x} y={p.y} rotation={-t.rotation} onClick={clickSeat} onTap={clickSeat}>
-                            <Circle radius={SEAT_RADIUS} fill={g ? (isNew ? "#0284c7" : STATUS_COLOR[g.status]) : "#fff"}
-                              stroke={selGuest && selGuest === gid ? "#f59e0b" : "#1c1917"} strokeWidth={selGuest === gid ? 4 : 1.5} />
+                            <Circle radius={SEAT_RADIUS} fill={g ? (isNew ? "#f29e38" : STATUS_COLOR[g.status]) : "#fff"}
+                              stroke={selGuest && selGuest === gid ? "#f59e0b" : "#2e1f3a"} strokeWidth={selGuest === gid ? 4 : 1.5} />
                             {g && <Text text={initials(g.name)} fontSize={10} fill="#fff" fontStyle="bold" width={SEAT_RADIUS * 2} offsetX={SEAT_RADIUS} offsetY={5} align="center" listening={false} />}
                           </Group>
                         );
@@ -474,7 +474,7 @@ export function SeatingEditor(props: EditorProps) {
                         ? <Circle radius={sz.radius} fill="#fff" stroke={stroke} strokeWidth={selected ? 4 : 2} />
                         : <Rect width={sz.width} height={sz.height} offsetX={sz.width / 2} offsetY={sz.height / 2} fill="#fff" stroke={stroke} strokeWidth={selected ? 4 : 2} cornerRadius={3} />}
                       <Group rotation={-t.rotation} listening={false}>
-                        <Text text={t.label} width={160} offsetX={80} offsetY={t.shape === "round" ? 14 : 6} align="center" fontSize={t.shape === "round" ? Math.min(22, (sz.radius ?? 30) / 1.5) : 12} fontStyle="bold" fill="#1c1917" />
+                        <Text text={t.label} width={160} offsetX={80} offsetY={t.shape === "round" ? 14 : 6} align="center" fontSize={t.shape === "round" ? Math.min(22, (sz.radius ?? 30) / 1.5) : 12} fontStyle="bold" fill="#2e1f3a" />
                         {t.shape === "round" && <Text text={`${at.length} of ${t.capacity}`} width={100} offsetX={50} offsetY={-8} align="center" fontSize={9} fill={overCap.has(t.id) ? "#dc2626" : "#78716c"} />}
                       </Group>
                     </Group>
@@ -497,7 +497,7 @@ export function SeatingEditor(props: EditorProps) {
             <Panel title={guest.name}>
               <p className="text-xs text-stone-500">{guest.household}{guest.side ? ` · ${guest.side}` : ""} · {guest.status === "yes" ? "Attending" : guest.status === "no" ? "Declined" : "Waiting"}</p>
               <div className="mt-2 flex flex-wrap gap-1 text-xs">
-                {guest.meal && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">{guest.meal}</span>}
+                {guest.meal && <span className="rounded-full bg-marigold/15 px-2 py-0.5 text-marigold-dark">{guest.meal}</span>}
                 {guest.tags.map((t) => <span key={t} className="rounded-full bg-stone-100 px-2 py-0.5">{t}</span>)}
                 {guest.needs.map((n) => <span key={n} className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{needLabel(n)}</span>)}
               </div>
@@ -543,7 +543,7 @@ export function SeatingEditor(props: EditorProps) {
                     <li key={gid} className="flex items-center justify-between gap-2 py-1">
                       <span className="w-5 text-xs text-stone-400">{i + 1}</span>
                       <span className="flex-1 truncate">{gn(gid)}</span>
-                      {guestById.get(gid)?.meal && <span className="text-[10px] text-sky-700">{guestById.get(gid)?.meal}</span>}
+                      {guestById.get(gid)?.meal && <span className="text-[10px] text-marigold-dark">{guestById.get(gid)?.meal}</span>}
                       {canEdit && <button className="text-xs text-red-700" onClick={() => unseat(gid)}>✕</button>}
                     </li>
                   ))}

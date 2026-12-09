@@ -17,10 +17,10 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
         const active = href === "" ? path === base : path.startsWith(base + href);
         return (
           <Link key={href} href={base + href}
-            className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200/60"}`}>
+            className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-aubergine text-linen" : "text-stone-600 hover:bg-stone-200/60"}`}>
             <Icon name={icon} width={18} height={18} />
             <span>{label}</span>
-            {!!badges[href] && <span className={`ml-auto rounded-full px-1.5 text-[11px] ${active ? "bg-white/20" : "bg-red-500 text-white"}`}>{badges[href]}</span>}
+            {!!badges[href] && <span className={`ml-auto rounded-full px-1.5 text-[11px] ${active ? "bg-marigold text-aubergine" : "bg-marigold text-aubergine"}`}>{badges[href]}</span>}
           </Link>
         );
       })}
