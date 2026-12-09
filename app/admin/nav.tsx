@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 const TABS = [
   ["/admin", "Overview", "home"],
   ["/admin/events", "Events", "sparkle"],
+  ["/admin/leads", "Leads", "send"],
   ["/admin/users", "Users", "guests"],
 ] as const;
 

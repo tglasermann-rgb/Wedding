@@ -9,13 +9,17 @@ const REPLY = { yes: ["said yes", "bg-olive"], no: ["can't make it", "bg-stone-4
 
 export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
-  const { events, replies, totals } = await loadConsole(supabase);
+  const [{ events, replies, totals }, { count: newLeads }] = await Promise.all([
+    loadConsole(supabase),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new"),
+  ]);
 
   const upcoming = events
     .filter((e) => e.status !== "archived" && e.eventDate && daysUntil(e.eventDate) >= 0 && daysUntil(e.eventDate) <= 60)
     .sort((a, b) => (a.eventDate ?? "").localeCompare(b.eventDate ?? ""));
 
   const attention: { text: string; href: string; tone: "red" | "amber" }[] = [];
+  if (newLeads) attention.push({ text: `${newLeads} new request${newLeads > 1 ? "s" : ""} from the website`, href: "/admin/leads?status=new", tone: "red" });
   for (const e of events) {
     if (e.status === "archived") continue;
     if (e.failed) attention.push({ text: `${e.title}: ${e.failed} message${e.failed > 1 ? "s" : ""} failed`, href: `/admin/events/${e.id}`, tone: "red" });
