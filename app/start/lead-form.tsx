@@ -89,7 +89,9 @@ export function LeadForm({ types, source, initialType }: { types: { value: strin
       >
         {pending ? "Sending…" : "Send my request"}
       </button>
-      <p className="mt-3 text-center text-xs text-stone-500">No payment needed. We only use your details to reply to you.</p>
+      <p className="mt-3 text-center text-xs text-stone-500">
+        No payment needed. We only use your details to reply to you. See our <Link href="/privacy" className="underline">Privacy Policy</Link>.
+      </p>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
 import type { SiteSection } from "@/lib/site/schema";
@@ -392,6 +393,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         <div className="h-font text-3xl">{monogram(names)}</div>
         {event.date && <p className="eyebrow mt-3">{fmtDate(event.date, event.locale, { month: "long", day: "numeric", year: "numeric" })}</p>}
         <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebrate</p>
+        <p className="mt-2 text-[.7rem] opacity-40"><Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link></p>
       </footer>
     </div>
   );

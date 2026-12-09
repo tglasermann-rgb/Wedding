@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,6 +50,7 @@ export default async function SharePhotos({ params }: { params: Promise<{ token:
           </section>
         )}
         <p className="mt-12 text-center text-[11px] uppercase tracking-[0.25em] text-stone-400">Made with Celebrate</p>
+        <p className="mt-2 text-center text-xs text-stone-400">By uploading you agree to our <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
       </div>
     </main>
   );
