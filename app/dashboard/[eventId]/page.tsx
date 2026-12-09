@@ -9,6 +9,7 @@ import { loadActivity } from "@/lib/activity";
 import { setupSteps } from "@/lib/onboarding";
 import { ActivityFeed } from "@/components/live/activity-feed";
 import { SetupGuide } from "./setup-guide";
+import { Greeting } from "./greeting";
 
 function Ring({ days, total }: { days: number; total: number }) {
   const r = 52, c = 2 * Math.PI * r;
@@ -52,7 +53,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   const now = nowIn(event.timezone);
   const days = event.event_date ? daysBetween(now.day, event.event_date) : null;
   const hour = Math.floor(now.minutes / 60);
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const name = event.hosts ?? event.title;
 
   const attending = guests.filter((g) => guestStatus(g) === "yes");
@@ -95,10 +96,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        <p className="text-sm text-stone-500">{dateLine}{needs.length > 0 && <> · <span className="font-medium text-red-600">{needs.length} need{needs.length === 1 ? "s" : ""} you</span></>}</p>
-        <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{greeting}, {name}</h1>
-      </header>
+      <Greeting name={name} initialGreeting={greeting} initialDate={dateLine} needs={needs.length} />
 
       <SetupGuide steps={steps} name={name} />
 
