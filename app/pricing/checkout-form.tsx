@@ -76,7 +76,7 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
           <input name="email" type="email" required maxLength={200} autoComplete="email" placeholder="you@example.com" className={`mt-1.5 ${input}`} />
         </label>
         <label className="block">
-          <span className="text-sm font-semibold text-aubergine">Date <span className="font-normal text-stone-400">(if you know it)</span></span>
+          <span className="text-sm font-semibold text-aubergine">Event date <span className="font-normal text-stone-400">(your plan ends a week after)</span></span>
           <input name="event_date" type="date" className={`mt-1.5 ${input}`} />
         </label>
       </div>
@@ -87,7 +87,7 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
         className="mt-7 w-full rounded-full bg-aubergine px-7 py-4 font-semibold text-linen shadow-lg shadow-aubergine/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60">
         {pending ? "Opening secure checkout…" : `Continue to payment${chosen ? ` · ${chosen.price}` : ""}`}
       </button>
-      <p className="mt-3 text-center text-xs text-stone-500">Monthly, cancel anytime from your dashboard. Your website stays up if you cancel.</p>
+      <p className="mt-3 text-center text-xs text-stone-500">Monthly. Ends on its own a week after your event date, or cancel anytime.</p>
     </form>
   );
 }

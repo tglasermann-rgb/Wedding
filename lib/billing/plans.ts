@@ -122,3 +122,19 @@ export function slugCandidates(slug: string, random = () => Math.random().toStri
   const base = slug.slice(0, 56).replace(/-+$/, "");
   return [slug, ...Array.from({ length: 8 }, (_, i) => `${base}-${i + 2}`), `${base}-${random()}`];
 }
+
+/** Subscriptions end on their own this many days after the event. */
+export const DAYS_AFTER_EVENT = 7;
+
+/**
+ * When the subscription should end: the end of the day (UTC) a week after the event.
+ * A renewal that falls before that is charged in full (no proration, no refund).
+ * No date: keep renewing. Already past: end when the period already paid for ends.
+ */
+export function planEndsAt(eventDate: string | null | undefined, nowMs = Date.now()): number | "max_period_end" | null {
+  if (!eventDate || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return null;
+  const [y, m, d] = eventDate.split("-").map(Number);
+  const end = Date.UTC(y, m - 1, d + DAYS_AFTER_EVENT, 23, 59, 59);
+  if (Number.isNaN(end)) return null;
+  return end > nowMs + 60 * 60_000 ? Math.floor(end / 1000) : "max_period_end";
+}

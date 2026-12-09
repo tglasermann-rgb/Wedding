@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { describe, expect, it } from "vitest";
-import { eventStatusFor, formatMonthly, isReservedSlug, parseCheckoutDetails, planForPrice, PLANS, slugCandidates, slugify } from "@/lib/billing/plans";
+import { eventStatusFor, formatMonthly, isReservedSlug, parseCheckoutDetails, planEndsAt, planForPrice, PLANS, slugCandidates, slugify } from "@/lib/billing/plans";
 
 const form = { plan: "complete", type: "wedding", hosts: "Niki & Tom", email: " Niki@Example.com ", slug: "niki-tom", event_date: "2027-04-01" };
 
@@ -78,5 +78,21 @@ describe("stripe webhook signature", () => {
     const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
     expect(() => stripe.webhooks.constructEvent(payload.replace("sub_1", "sub_2"), header, secret)).toThrow();
     expect(() => stripe.webhooks.constructEvent(payload, header, "whsec_other")).toThrow();
+  });
+});
+
+describe("plan end", () => {
+  const now = Date.UTC(2026, 11, 9);
+  it("ends a week after the event, at the end of that day", () => {
+    expect(planEndsAt("2027-04-01", now)).toBe(Date.UTC(2027, 3, 8, 23, 59, 59) / 1000);
+    expect(planEndsAt("2027-12-28", now)).toBe(Date.UTC(2028, 0, 4, 23, 59, 59) / 1000);
+  });
+  it("keeps renewing without a date", () => {
+    expect(planEndsAt(null, now)).toBeNull();
+    expect(planEndsAt("", now)).toBeNull();
+    expect(planEndsAt("soon", now)).toBeNull();
+  });
+  it("ends with the paid period when the week after the event is already over", () => {
+    expect(planEndsAt("2026-11-01", now)).toBe("max_period_end");
   });
 });

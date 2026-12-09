@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
+import { scheduleSubscriptionEnd } from "@/lib/billing/provision";
 import { stripe } from "@/lib/billing/stripe";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,6 +20,10 @@ export async function updateEvent(eventId: string, _: ActionState, fd: FormData)
   }).safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { error } = await supabase.from("events").update(p.data).eq("id", eventId);
+  // A bought plan ends a week after the event, so moving the date moves the end.
+  if (!error && p.data.event_date !== event.event_date) {
+    await scheduleSubscriptionEnd(eventId, p.data.event_date).catch((e) => console.error("could not move the plan's end", e));
+  }
   revalidatePath(`/dashboard/${eventId}`, "layout");
   revalidatePath(path(eventId));
   revalidatePath(`/${event.slug}`);

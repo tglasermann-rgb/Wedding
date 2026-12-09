@@ -25,7 +25,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
 
   return (
     <div className="space-y-6">
-    <BillingCard supabase={supabase} eventId={eventId} isOwner={role === "owner"} />
+    <BillingCard supabase={supabase} eventId={eventId} isOwner={role === "owner"} hasDate={!!event.event_date} />
     <fieldset disabled={!canEdit} className="grid gap-6 lg:grid-cols-2">
       <Card title="Event details">
         <ActionForm action={updateEvent.bind(null, eventId)} className="space-y-3">

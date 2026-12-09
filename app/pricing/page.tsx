@@ -32,7 +32,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         <h1 className="mx-auto mt-3 max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-aubergine sm:text-5xl">
           Everything for your celebration, <span className="text-marigold">one monthly plan.</span>
         </h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg text-stone-600">Every plan includes every feature. Pick the one that fits your guest list, and cancel whenever you’re done.</p>
+        <p className="mx-auto mt-5 max-w-xl text-lg text-stone-600">Every plan includes every feature. Pick the one that fits your guest list. It ends on its own a week after your event.</p>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-5 px-6 md:grid-cols-3">
@@ -71,8 +71,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <h2 className="font-display text-3xl font-bold text-aubergine">Questions</h2>
           <dl className="mt-6 space-y-5 text-sm">
             {[
-              ["When am I charged?", "Today, and then every month on the same day until you cancel. Most hosts keep it a few months around the event."],
-              ["What happens if I cancel?", "Your website stays up and nothing is deleted. RSVPs and sending invitations pause until you subscribe again."],
+              ["When am I charged?", "Today, and then every month on the same day. Your plan ends on its own a week after your event, so there are no surprise charges later. A month that starts before then is charged in full."],
+              ["What happens when it ends?", "Your website and photos stay up and nothing is deleted. RSVPs and sending invitations pause. You can also cancel earlier, or keep your plan going, from your dashboard."],
               ["Can I change plans?", "Yes, from your dashboard at any time. Stripe prorates the difference."],
               ["Need something bigger or custom?", "Write to us and we’ll set it up with you."],
             ].map(([q, a]) => (

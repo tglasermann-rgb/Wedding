@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { createEventWithDefaults, findOrCreateUser } from "@/lib/events/create";
 import { emailProvider } from "@/lib/messaging/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventStatusFor, parseCheckoutDetails, planForPrice, PLANS, slugCandidates, type PlanId } from "./plans";
+import { eventStatusFor, parseCheckoutDetails, planEndsAt, planForPrice, PLANS, slugCandidates, type PlanId } from "./plans";
 import { stripe } from "./stripe";
 
 const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id ?? null);
@@ -13,6 +13,27 @@ const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "s
 function periodEnd(sub: Stripe.Subscription): string | null {
   const end = sub.items.data[0]?.current_period_end;
   return end ? new Date(end * 1000).toISOString() : null;
+}
+
+const cancelAt = (sub: Stripe.Subscription) => (sub.cancel_at ? new Date(sub.cancel_at * 1000).toISOString() : null);
+
+/**
+ * Makes the event's subscription end a week after its date (see planEndsAt), or keep renewing
+ * when there is no date. Called after purchase and whenever the host changes the date.
+ */
+export async function scheduleSubscriptionEnd(eventId: string, eventDate: string | null): Promise<void> {
+  const s = stripe();
+  if (!s) return;
+  const admin = createAdminClient();
+  const { data: bill } = await admin.from("event_billing").select("stripe_subscription_id, status").eq("event_id", eventId).maybeSingle();
+  if (!bill?.stripe_subscription_id || ["canceled", "incomplete_expired"].includes(bill.status)) return;
+  const end = planEndsAt(eventDate);
+  await s.subscriptions.update(bill.stripe_subscription_id, {
+    // "" clears a scheduled end; a cancellation the host made in the portal stays.
+    cancel_at: end ?? "",
+    proration_behavior: "none",
+  });
+  await syncSubscription(bill.stripe_subscription_id);
 }
 
 /** Handles one verified Stripe webhook event. Safe to run twice for the same event. */
@@ -63,7 +84,7 @@ export async function provisionCheckout(session: Stripe.Checkout.Session): Promi
 
   const { error: billErr } = await admin.from("event_billing").insert({
     event_id: eventId, plan, stripe_customer_id: customerId, stripe_subscription_id: subscriptionId,
-    stripe_checkout_session_id: session.id, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub),
+    stripe_checkout_session_id: session.id, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub), cancel_at: cancelAt(sub),
   });
   if (billErr) {
     // A parallel delivery of the same webhook got there first: keep its event, drop ours.
@@ -77,6 +98,7 @@ export async function provisionCheckout(session: Stripe.Checkout.Session): Promi
   if (owner) await admin.from("event_members").upsert({ event_id: eventId, user_id: owner.id, role: "owner" });
   else await admin.from("event_invites").insert({ event_id: eventId, email, role: "owner" });
   await s.subscriptions.update(subscriptionId, { metadata: { ...sub.metadata, event_id: eventId, slug } }).catch(() => undefined);
+  await scheduleSubscriptionEnd(eventId, d.event_date || null).catch((e) => console.error("could not schedule the plan's end", e));
   await sendLoginEmail(admin, email, eventId, d.hosts, slug, true).catch((e) => console.error("welcome email failed", e));
   return `provisioned ${eventId} (${slug})`;
 }
@@ -92,7 +114,7 @@ export async function syncSubscription(subscriptionId: string): Promise<string> 
   const plan = planForPrice(sub.items.data[0]?.price.id, env.stripe()?.prices ?? {}) ?? (bill.plan as PlanId);
 
   await admin.from("event_billing").update({
-    plan, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub), updated_at: new Date().toISOString(),
+    plan, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub), cancel_at: cancelAt(sub), updated_at: new Date().toISOString(),
   }).eq("event_id", bill.event_id);
 
   const { data: ev } = await admin.from("events").select("status").eq("id", bill.event_id).single();

@@ -9,6 +9,7 @@ create table if not exists event_billing (
   status text not null,                 -- Stripe subscription status: active, past_due, canceled...
   cancel_at_period_end boolean not null default false,
   current_period_end timestamptz,
+  cancel_at timestamptz,                -- when the subscription ends (a week after the event)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
