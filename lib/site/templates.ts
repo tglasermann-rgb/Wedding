@@ -49,6 +49,8 @@ export const styleSchema = z.object({
   bodyFont: fontName.optional(),
   /** Hero image treatment overlay strength 0–80 (%). */
   overlay: z.number().int().min(0).max(80).optional(),
+  /** The couple's logo or monogram (an uploaded image URL, or a path on this site). "" = none. */
+  logoUrl: z.string().max(2000).regex(/^(https:\/\/|\/(?!\/))/, "Logo must be an https URL or a site path").or(z.literal("")).optional(),
 });
 export type SiteStyle = z.infer<typeof styleSchema>;
 
@@ -154,7 +156,7 @@ export function getTemplate(id: string | null | undefined): Template {
   return TEMPLATES[key] ?? TEMPLATES.editorial;
 }
 
-export interface ResolvedStyle { template: Template; palette: Palette; headingFont: FontName; bodyFont: FontName; overlay: number }
+export interface ResolvedStyle { template: Template; palette: Palette; headingFont: FontName; bodyFont: FontName; overlay: number; logoUrl: string }
 
 export function resolveStyle(templateId: string | null | undefined, raw: unknown): ResolvedStyle {
   const template = getTemplate(templateId);
@@ -166,6 +168,7 @@ export function resolveStyle(templateId: string | null | undefined, raw: unknown
     headingFont: s.headingFont ?? template.headingFont,
     bodyFont: s.bodyFont ?? template.bodyFont,
     overlay: s.overlay ?? template.overlay,
+    logoUrl: s.logoUrl ?? "",
   };
 }
 

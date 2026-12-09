@@ -6,6 +6,7 @@ import type { EventRow, MessageRow, MessageStatus, TemplateRow } from "../types"
 import { resolveAudience, type Audience } from "./audience";
 import { consoleEmailProvider, type EmailProvider } from "./email-provider";
 import { buildEmailHtml } from "./email-html";
+import { emailLook, type EmailLook } from "./email-look";
 import { renderTemplate, templateVariables, type TemplateVars } from "./render-template";
 import { senderProvider } from "./sender";
 import { nextStatus, STATUS_TIMESTAMP } from "./status";
@@ -68,17 +69,18 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
   const email = emailProvider();
   const wa = env.whatsapp();
   const app = env.appUrl();
-  const cache = new Map<string, { event: EventRow; tpl: TemplateRow }>();
+  const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook }>();
   let sent = 0, failed = 0;
 
   for (const m of msgs) {
     const key = `${m.event_id}:${m.template_id}`;
     if (!cache.has(key)) {
-      const [{ data: event }, { data: tpl }] = await Promise.all([
+      const [{ data: event }, { data: tpl }, { data: site }] = await Promise.all([
         sb.from("events").select("*").eq("id", m.event_id).single<EventRow>(),
         sb.from("message_templates").select("*").eq("id", m.template_id).single<TemplateRow>(),
+        sb.from("event_sites").select("theme_id, style").eq("event_id", m.event_id).maybeSingle<{ theme_id: string | null; style: unknown }>(),
       ]);
-      if (event && tpl) cache.set(key, { event, tpl });
+      if (event && tpl) cache.set(key, { event, tpl, look: emailLook(site, app) });
     }
     const ctx = cache.get(key);
     if (!ctx) { await sb.from("messages").update({ status: "failed", error: "Template was deleted" }).eq("id", m.id); failed++; continue; }
@@ -96,6 +98,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
         trackClick: (u) => `${app}/api/t/c/${m.id}?u=${encodeURIComponent(u)}`,
         pixelUrl: `${app}/api/t/o/${m.id}`,
         unsubscribeUrl,
+        ...ctx.look,
       });
       result = await email.send({ to: m.to_address, subject, html, text: `${body}\n\n—\nUnsubscribe: ${unsubscribeUrl}`, unsubscribeUrl });
       await sb.from("messages").update({ subject, body }).eq("id", m.id);
