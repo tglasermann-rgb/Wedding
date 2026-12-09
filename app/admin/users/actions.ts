@@ -63,7 +63,7 @@ export async function createUser(_: ActionState, fd: FormData): Promise<ActionSt
     emailNote = inv ? " The login email couldn’t be sent, but the password works." : " A login email is on its way too.";
   }
 
-  revalidatePath("/admin/users");
+  revalidatePath("/admin", "layout");
   return {
     ok: true,
     message: `${d.email} ${existed ? "already had an account; the password was updated" : "is ready"}. They log in at ${env.appUrl()}/login.${emailNote}`,
@@ -92,7 +92,7 @@ export async function grantEventAccess(fd: FormData) {
   const eventId = z.string().uuid().parse(fd.get("event_id"));
   const role = ROLE.parse(fd.get("role"));
   await createAdminClient().from("event_members").upsert({ event_id: eventId, user_id: userId, role });
-  revalidatePath("/admin/users");
+  revalidatePath("/admin", "layout");
 }
 
 export async function revokeEventAccess(fd: FormData) {
@@ -100,7 +100,7 @@ export async function revokeEventAccess(fd: FormData) {
   const userId = z.string().uuid().parse(fd.get("user_id"));
   const eventId = z.string().uuid().parse(fd.get("event_id"));
   await createAdminClient().from("event_members").delete().eq("event_id", eventId).eq("user_id", userId);
-  revalidatePath("/admin/users");
+  revalidatePath("/admin", "layout");
 }
 
 export async function setSuperAdmin(fd: FormData) {
@@ -111,5 +111,5 @@ export async function setSuperAdmin(fd: FormData) {
   const admin = createAdminClient();
   if (on) await admin.from("platform_admins").upsert({ user_id: userId });
   else await admin.from("platform_admins").delete().eq("user_id", userId);
-  revalidatePath("/admin/users");
+  revalidatePath("/admin", "layout");
 }

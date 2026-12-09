@@ -8,12 +8,13 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, Empty, Field, Input, Select, Textarea } from "@/components/ui";
 import { AudienceFields } from "./audience-fields";
+import { Composer } from "./composer";
 import { cancelCampaign, createAutomation, createCampaign, deleteTemplate, retryFailed, saveTemplate, toggleAutomation } from "./actions";
 
 export default async function MessagesPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ status?: string; channel?: string }> }) {
   const { eventId } = await params;
   const filter = await searchParams;
-  const { supabase, canEdit } = await requireEvent(eventId);
+  const { supabase, canEdit, event } = await requireEvent(eventId);
   let mq = supabase.from("messages")
     .select("id,channel,to_address,status,error,queued_at,sent_at,delivered_at,opened_at,clicked_at,replied_at,guest:guests(first_name,last_name),campaign:campaigns(name),automation:automations(name)")
     .eq("event_id", eventId).order("queued_at", { ascending: false }).limit(300);
@@ -26,16 +27,45 @@ export default async function MessagesPage({ params, searchParams }: { params: P
     supabase.from("automations").select("*, template:message_templates(name,channel)").eq("event_id", eventId).order("days_before", { ascending: false }),
     mq,
   ]);
+  const { data: sampleGuest } = await supabase.from("guests").select("first_name,last_name,household:households(name,token)").eq("event_id", eventId).eq("is_child", false).order("created_at").limit(1).maybeSingle();
+  const hh = sampleGuest?.household as unknown as { name: string; token: string } | null;
+  const app = env.appUrl();
+  const sample: Record<string, string> = {
+    first_name: sampleGuest?.first_name ?? "Martha",
+    last_name: sampleGuest?.last_name ?? "",
+    household: hh?.name ?? "The Ruiz family",
+    event_title: event.title,
+    hosts: event.hosts ?? event.title,
+    event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { dateStyle: "long" }) : "",
+    rsvp_link: `${app}/${event.slug}?i=${hh?.token ?? "…"}`,
+    site_link: `${app}/${event.slug}`,
+  };
   const tpls = (templates ?? []) as TemplateRow[];
   const providers = { email: env.sender() ? "Sender" : "test mode (console)", whatsapp: env.whatsapp() ? "Cloud API" : "not configured" };
   const fmt = (d: string | null) => (d ? new Date(d).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" }) : "");
 
   return (
     <div className="space-y-6">
-      <p className="text-xs text-stone-500">Email: {providers.email} · WhatsApp: {providers.whatsapp}</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Messages</h1>
+          <p className="mt-1 text-stone-500">Invitations, reminders and thank-yous by WhatsApp and email.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs font-medium">
+          <span className={`rounded-full px-3 py-1 ${env.sender() ? "bg-olive/15 text-emerald-800" : "bg-stone-200 text-stone-600"}`}>Email · {env.sender() ? "connected" : "not connected yet"}</span>
+          <span className={`rounded-full px-3 py-1 ${env.whatsapp() ? "bg-olive/15 text-emerald-800" : "bg-stone-200 text-stone-600"}`}>WhatsApp · {providers.whatsapp === "Cloud API" ? "connected" : "not connected yet"}</span>
+        </div>
+      </header>
+
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} />}
 
       {canEdit && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <details className="group rounded-3xl border border-stone-200 bg-white">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 font-semibold [&::-webkit-details-marker]:hidden">
+            Saved templates & automatic reminders
+            <span className="text-stone-400 transition group-open:rotate-90">›</span>
+          </summary>
+        <div className="grid gap-6 border-t border-stone-100 p-6 lg:grid-cols-2">
           <Card title="Send or schedule">
             {tpls.length === 0 ? <Empty>Create a template first.</Empty> : (
               <ActionForm action={createCampaign.bind(null, eventId)} className="space-y-3">
@@ -76,9 +106,8 @@ export default async function MessagesPage({ params, searchParams }: { params: P
             )}
           </Card>
         </div>
-      )}
-
-      <Card title="Templates">
+        <div className="border-t border-stone-100 p-6">
+        <Card title="Templates">
         <div className="grid gap-4 lg:grid-cols-2">
           {tpls.map((t) => (
             <details key={t.id} className="rounded-lg border border-stone-200 p-3">
@@ -97,6 +126,9 @@ export default async function MessagesPage({ params, searchParams }: { params: P
           Variables: {AVAILABLE_VARS.map((v) => `{{${v}}}`).join(" ")}. For WhatsApp, the template approved in Meta must use {"{{1}}, {{2}}…"} in the same order the variables appear here, with “Yes / No / Maybe” quick-reply buttons.
         </p>
       </Card>
+        </div>
+        </details>
+      )}
 
       {(campaigns ?? []).length > 0 && (
         <Card title="Sends">

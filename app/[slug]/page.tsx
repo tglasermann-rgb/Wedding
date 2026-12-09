@@ -7,6 +7,10 @@ import { parseSections } from "@/lib/site/schema";
 import { fontsHref, fontStack, resolveStyle, styleVars } from "@/lib/site/templates";
 import type { EventRow, RsvpStatus, SessionRow } from "@/lib/types";
 import { SiteSections, type RsvpData } from "@/components/site/sections";
+import type { EntryPassData } from "@/components/site/entry-pass";
+import { env } from "@/lib/env";
+import { passUrl } from "@/lib/pass";
+import { qrSvg } from "@/lib/qr";
 
 const loadEvent = cache(async (slug: string) => {
   const sb = createAdminClient();
@@ -41,6 +45,21 @@ async function loadRsvp(eventId: string, token: string, mealOptions: string[]): 
     questions: (questions ?? []) as RsvpData["questions"],
     mealOptions: mealOptions ?? [],
     answers: Object.fromEntries((answers ?? []).map((a) => [`${a.question_id}:${a.guest_id}`, a.value ?? ""])),
+  };
+}
+
+/** QR pass and table for a household once anyone in it has said yes. */
+async function loadPass(event: EventRow, rsvp: RsvpData): Promise<EntryPassData | null> {
+  const coming = rsvp.guests.filter((g) => Object.values(g.statuses).includes("yes"));
+  if (!coming.length) return null;
+  const sb = createAdminClient();
+  const { data: seats } = await sb.from("seat_assignments").select("guest_id, table:seating_tables(label)").in("guest_id", coming.map((g) => g.id));
+  const labels = [...new Set((seats ?? []).map((s) => (s.table as unknown as { label: string } | null)?.label).filter((l): l is string => !!l))];
+  return {
+    qr: await qrSvg(passUrl(env.appUrl(), event.slug, rsvp.token)),
+    names: coming.map((g) => g.name.split(" ")[0]),
+    table: labels.length ? labels.join(" & ") : null,
+    photosUrl: event.photos_enabled && event.photo_token ? `/p/${event.photo_token}` : null,
   };
 }
 
@@ -82,6 +101,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
   }
 
   const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options) : null;
+  const pass = rsvp ? await loadPass(d.event, rsvp) : null;
   return (
     <SiteSections
       event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: d.event.timezone, locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}
@@ -90,6 +110,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
       style={style}
       rsvp={rsvp}
       invalidToken={!!token && !rsvp}
+      pass={pass}
     />
   );
 }

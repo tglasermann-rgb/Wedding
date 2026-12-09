@@ -5,6 +5,10 @@ import { guestStatus } from "@/lib/messaging/audience";
 import { daysBetween, dueLabel, fmtTime, liveState, nowIn } from "@/lib/planner";
 import type { MessageRow, TaskRow, TimelineItemRow } from "@/lib/types";
 import { Icon } from "@/components/icons";
+import { loadActivity } from "@/lib/activity";
+import { setupSteps } from "@/lib/onboarding";
+import { ActivityFeed } from "@/components/live/activity-feed";
+import { SetupGuide } from "./setup-guide";
 
 function Ring({ days, total }: { days: number; total: number }) {
   const r = 52, c = 2 * Math.PI * r;
@@ -33,7 +37,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   const { eventId } = await params;
   const { supabase, event } = await requireEvent(eventId);
   const base = `/dashboard/${eventId}`;
-  const [guests, sessions, { data: msgs }, { data: tasks }, { data: timeline }, { data: seats }, { data: tables }] = await Promise.all([
+  const [guests, sessions, { data: msgs }, { data: tasks }, { data: timeline }, { data: seats }, { data: tables }, { data: site }, activity] = await Promise.all([
     loadGuests(supabase, eventId),
     loadSessions(supabase, eventId),
     supabase.from("messages").select("channel,status,sent_at,delivered_at,opened_at,replied_at").eq("event_id", eventId),
@@ -41,6 +45,8 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
     supabase.from("timeline_items").select("*").eq("event_id", eventId).order("start_time"),
     supabase.from("seat_assignments").select("guest_id").eq("event_id", eventId),
     supabase.from("seating_tables").select("capacity").eq("event_id", eventId),
+    supabase.from("event_sites").select("published").eq("event_id", eventId).maybeSingle(),
+    loadActivity(supabase, eventId),
   ]);
   const s = computeStats(guests, sessions, (msgs ?? []) as MessageRow[]);
   const now = nowIn(event.timezone);
@@ -80,6 +86,11 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   if (!items.length) needs.push({ text: "Build your day-of timeline", href: `${base}/timeline` });
 
   const firstVenue = sessions.find((x) => x.venue_name);
+  const steps = setupSteps({
+    hasDate: !!event.event_date, hasVenue: !!firstVenue, sitePublished: !!site?.published, guests: guests.length,
+    messagesSent: (msgs ?? []).length, timelineItems: items.length, tables: tables?.length ?? 0,
+    needsSeating: !["brit_milah", "generic"].includes(event.type),
+  }, base);
   const dateLine = new Date(now.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   return (
@@ -88,6 +99,8 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
         <p className="text-sm text-stone-500">{dateLine}{needs.length > 0 && <> · <span className="font-medium text-red-600">{needs.length} need{needs.length === 1 ? "s" : ""} you</span></>}</p>
         <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{greeting}, {name}</h1>
       </header>
+
+      <SetupGuide steps={steps} name={name} />
 
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-800 to-[#5a3d4f] p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-6">
@@ -156,6 +169,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
+        <ActivityFeed initial={activity} />
         <Card title="Meals" href={`${base}/guests`} cta="By guest">
           {mealRows.length === 0 ? <p className="text-sm text-stone-500">Meal choices appear as guests RSVP.</p> : (
             <ul className="space-y-2.5">
@@ -176,6 +190,9 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
           <p className="mt-3 text-sm text-stone-500">{tables?.length ?? 0} tables · {chairs} chairs{chairs ? ` · ${Math.max(0, chairs - s.byStatus.yes)} spare` : ""}</p>
         </Card>
 
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Tasks" href={`${base}/tasks`} cta="All tasks">
           {openTasks.length === 0 ? <p className="text-sm text-stone-500">No open tasks. <Link href={`${base}/tasks`} className="underline">Add the checklist</Link></p> : (
             <ul className="space-y-2">
@@ -192,9 +209,6 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
             </ul>
           )}
         </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Day-of timeline" href={`${base}/timeline`} cta="Timeline" className="lg:col-span-1">
           {items.length === 0 ? <p className="text-sm text-stone-500">Plan the day minute by minute and share it with your vendors.</p> : (
             <ol className="space-y-2">

@@ -1,73 +1,146 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { EVENT_TYPE_OPTIONS, EVENT_TYPES } from "@/lib/event-types";
-import type { EventRow } from "@/lib/types";
-import { ActionForm } from "@/components/action-form";
-import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, Field, Input, Select } from "@/components/ui";
-import { createEvent, setEventStatus, updateLimits } from "./actions";
-import { AdminNav } from "./nav";
+import { daysUntil, fmtDate, loadConsole, relTime } from "@/lib/admin/data";
+import { EVENT_TYPES } from "@/lib/event-types";
+import { Icon } from "@/components/icons";
+import { Countdown, Metric, Panel, StatusPill, typeDot } from "@/components/admin/kit";
 
-export default async function AdminPage() {
+const REPLY = { yes: ["said yes", "bg-olive"], no: ["can't make it", "bg-stone-400"], maybe: ["said maybe", "bg-marigold"] } as const;
+
+export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.from("events").select("*").order("created_at", { ascending: false });
-  const events = (data ?? []) as EventRow[];
-  const { data: counts } = await supabase.from("guests").select("event_id");
-  const guestCount = new Map<string, number>();
-  for (const g of counts ?? []) guestCount.set(g.event_id, (guestCount.get(g.event_id) ?? 0) + 1);
+  const { events, replies, totals } = await loadConsole(supabase);
+
+  const upcoming = events
+    .filter((e) => e.status !== "archived" && e.eventDate && daysUntil(e.eventDate) >= 0 && daysUntil(e.eventDate) <= 60)
+    .sort((a, b) => (a.eventDate ?? "").localeCompare(b.eventDate ?? ""));
+
+  const attention: { text: string; href: string; tone: "red" | "amber" }[] = [];
+  for (const e of events) {
+    if (e.status === "archived") continue;
+    if (e.failed) attention.push({ text: `${e.title}: ${e.failed} message${e.failed > 1 ? "s" : ""} failed`, href: `/admin/events/${e.id}`, tone: "red" });
+    if (e.guests >= e.limits.max_guests * 0.9) attention.push({ text: `${e.title}: ${e.guests}/${e.limits.max_guests} guests used`, href: `/admin/events/${e.id}`, tone: e.guests >= e.limits.max_guests ? "red" : "amber" });
+    if (e.messages >= e.limits.max_messages * 0.9) attention.push({ text: `${e.title}: ${e.messages}/${e.limits.max_messages} messages used`, href: `/admin/events/${e.id}`, tone: "amber" });
+    if (e.status === "draft" && e.eventDate && daysUntil(e.eventDate) <= 120 && daysUntil(e.eventDate) >= 0) attention.push({ text: `${e.title} is still a draft, ${daysUntil(e.eventDate)} days out`, href: `/admin/events/${e.id}`, tone: "amber" });
+    if (!e.owners.length) attention.push({ text: `${e.title} has no owner account`, href: `/admin/events/${e.id}`, tone: "amber" });
+  }
+
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/New_York" }).format(new Date()));
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const replyRate = totals.guests ? Math.round((events.reduce((a, e) => a + e.replied, 0) / totals.guests) * 100) : 0;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-6 py-10">
-      <AdminNav />
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-stone-500">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+          <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{greeting}.</h1>
+          <p className="mt-1 text-stone-500">Here&rsquo;s everything happening across Celebrate.</p>
+        </div>
+        <Link href="/admin/events" className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 text-sm font-medium ring-1 ring-stone-200 hover:ring-stone-400">
+          All events <Icon name="chevron" width={16} height={16} />
+        </Link>
+      </header>
 
-      <Card title="New event (client has paid)">
-        <ActionForm action={createEvent} className="grid gap-3 md:grid-cols-3">
-          <Field label="Title"><Input name="title" required placeholder="Anna & David’s wedding" /></Field>
-          <Field label="Hosts"><Input name="hosts" placeholder="Anna & David" /></Field>
-          <Field label="Slug (URL)" hint="getcelebra.com/anna-and-david"><Input name="slug" required pattern="[a-z0-9][a-z0-9-]+[a-z0-9]" /></Field>
-          <Field label="Type"><Select name="type">{EVENT_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
-          <Field label="Date"><Input name="event_date" type="date" /></Field>
-          <Field label="Owner email"><Input name="owner_email" type="email" required /></Field>
-          <Field label="Max guests"><Input name="max_guests" type="number" defaultValue={300} /></Field>
-          <Field label="Max messages"><Input name="max_messages" type="number" defaultValue={2000} /></Field>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="activate" defaultChecked /> Activate now</label>
-          <div className="md:col-span-3"><SubmitButton>Create event</SubmitButton></div>
-        </ActionForm>
-      </Card>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Metric tone="dark" label="Active events" value={totals.active} sub={`${totals.draft} draft · ${totals.archived} archived`} href="/admin/events?status=active" />
+        <Metric label="Guests" value={totals.guests.toLocaleString()} sub={`${replyRate}% have replied`} />
+        <Metric tone="marigold" label="Attending" value={totals.attending.toLocaleString()} sub={totals.guests ? `${Math.round((totals.attending / totals.guests) * 100)}% of all guests` : "No guests yet"} />
+        <Metric tone={totals.failed30 ? "alert" : "plain"} label="Messages · 30 days" value={totals.sent30.toLocaleString()} sub={totals.failed30 ? `${totals.failed30} failed` : "No failures"} />
+      </div>
 
-      <Card title={`Events (${events.length})`}>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-stone-500">
-            <tr><th className="py-2">Event</th><th>Type</th><th>Date</th><th>Guests</th><th>Limits</th><th>Status</th><th></th></tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {events.map((e) => (
-              <tr key={e.id}>
-                <td className="py-2"><Link className="font-medium underline" href={`/dashboard/${e.id}`}>{e.title}</Link><div className="text-xs text-stone-500">/{e.slug}</div></td>
-                <td>{EVENT_TYPES[e.type].label}</td>
-                <td>{e.event_date ?? "—"}</td>
-                <td>{guestCount.get(e.id) ?? 0}</td>
-                <td>
-                  <form action={updateLimits} className="flex gap-1">
-                    <input type="hidden" name="id" value={e.id} />
-                    <input name="max_guests" defaultValue={e.limits.max_guests} className="w-16 rounded border px-1" title="Guests" />
-                    <input name="max_messages" defaultValue={e.limits.max_messages} className="w-20 rounded border px-1" title="Messages" />
-                    <button className="text-xs underline">OK</button>
-                  </form>
-                </td>
-                <td><Badge tone={e.status}>{e.status}</Badge></td>
-                <td>
-                  <form action={setEventStatus} className="flex gap-1">
-                    <input type="hidden" name="id" value={e.id} />
-                    {e.status !== "active" && <button name="status" value="active" className="text-xs underline">Activate</button>}
-                    {e.status !== "archived" && <button name="status" value="archived" className="text-xs underline">Archive</button>}
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-    </main>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Panel title="Coming up" href="/admin/events" cta="All events" className="lg:col-span-3">
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-stone-500">No celebrations in the next 60 days.</p>
+          ) : (
+            <ul className="-mx-2 space-y-1">
+              {upcoming.slice(0, 7).map((e) => {
+                const pct = e.guests ? Math.round((e.replied / e.guests) * 100) : 0;
+                return (
+                  <li key={e.id}>
+                    <Link href={`/admin/events/${e.id}`} className="flex items-center gap-4 rounded-2xl px-2 py-2 transition hover:bg-stone-50">
+                      <Countdown days={daysUntil(e.eventDate!)} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{e.title}</p>
+                        <p className="truncate text-xs text-stone-500">{EVENT_TYPES[e.type].label} · {fmtDate(e.eventDate, { weekday: "short", month: "short", day: "numeric" })} · {e.attending} attending</p>
+                      </div>
+                      <div className="hidden w-28 shrink-0 sm:block">
+                        <div className="flex justify-between text-[11px] text-stone-500"><span>Replied</span><span className="tabular-nums">{pct}%</span></div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-olive" style={{ width: `${pct}%` }} /></div>
+                      </div>
+                      <StatusPill status={e.status} />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Needs attention" className="lg:col-span-2">
+          {attention.length === 0 ? (
+            <p className="text-sm text-stone-500">All clear. Nothing needs you right now. 🎉</p>
+          ) : (
+            <ul className="-mx-2 space-y-1">
+              {attention.slice(0, 8).map((a) => (
+                <li key={a.text}>
+                  <Link href={a.href} className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm hover:bg-stone-50">
+                    <span className={`size-2 shrink-0 rounded-full ${a.tone === "red" ? "bg-red-500" : "bg-marigold"}`} />
+                    <span className="min-w-0 flex-1">{a.text}</span>
+                    <Icon name="chevron" width={16} height={16} className="text-stone-300" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Panel title="Latest replies" className="lg:col-span-3">
+          {replies.length === 0 ? (
+            <p className="text-sm text-stone-500">RSVPs from every event will show up here as they arrive.</p>
+          ) : (
+            <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-px before:bg-stone-200">
+              {replies.map((r, i) => (
+                <li key={i} className="relative flex items-start gap-3 pl-6 text-sm">
+                  <span className={`absolute left-0 top-1 size-[15px] rounded-full ring-4 ring-white ${REPLY[r.status][1]}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate"><b>{r.guestName}</b> {REPLY[r.status][0]}</p>
+                    <p className="truncate text-xs text-stone-500">
+                      <Link href={`/admin/events/${r.eventId}`} className="hover:underline">{r.eventTitle}</Link>
+                      {r.channel && <> · via {r.channel === "web" ? "website" : r.channel === "whatsapp" ? "WhatsApp" : r.channel}</>}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs text-stone-400">{relTime(r.at)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+
+        <Panel title="By type" className="lg:col-span-2">
+          {events.length === 0 ? <p className="text-sm text-stone-500">No events yet.</p> : (
+            <ul className="space-y-3">
+              {Object.values(EVENT_TYPES).map((t) => {
+                const n = events.filter((e) => e.type === t.type).length;
+                if (!n) return null;
+                return (
+                  <li key={t.type} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${typeDot(t.type)}`} />{t.label}</span>
+                    <span className="font-semibold tabular-nums">{n}</span>
+                    <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full bg-aubergine" style={{ width: `${(n / events.length) * 100}%` }} /></span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Link href="/admin/events/new" className="mt-6 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-200 py-4 text-sm font-semibold text-stone-500 transition hover:border-marigold hover:text-aubergine">
+            <span className="text-lg leading-none">+</span> Create a new event
+          </Link>
+        </Panel>
+      </div>
+    </div>
   );
 }
