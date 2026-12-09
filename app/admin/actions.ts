@@ -63,8 +63,7 @@ export async function createEvent(_: ActionState, fd: FormData): Promise<ActionS
   if (ownerId) await admin.from("event_members").upsert({ event_id: ev.id, user_id: ownerId, role: "owner" });
   else await supabase.from("event_invites").insert({ event_id: ev.id, email: ownerEmail, role: "owner" });
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/users");
+  revalidatePath("/admin", "layout");
   return isNew
     ? { ok: true, message: `Event created. ${ownerEmail} can log in at ${env.appUrl()}/login with this password.`, secret: password }
     : { ok: true, message: `Event created. ${ownerEmail} already has an account and will see the event when they log in. Use Users → Reset password if they need a new one.` };
@@ -75,13 +74,21 @@ export async function setEventStatus(fd: FormData) {
   const id = String(fd.get("id"));
   const status = z.enum(["draft", "active", "archived"]).parse(fd.get("status"));
   await supabase.from("events").update({ status }).eq("id", id);
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
-export async function updateLimits(fd: FormData) {
+const limitsSchema = z.object({
+  id: z.string().uuid(),
+  max_guests: z.coerce.number().int().min(1).max(100_000),
+  max_messages: z.coerce.number().int().min(0).max(1_000_000),
+});
+
+export async function updateLimits(_: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase } = await requireAdmin();
-  const id = String(fd.get("id"));
-  const limits = { max_guests: Number(fd.get("max_guests")), max_messages: Number(fd.get("max_messages")) };
-  await supabase.from("events").update({ limits }).eq("id", id);
-  revalidatePath("/admin");
+  const p = limitsSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { ok: false, message: p.error.issues[0].message };
+  const { id, ...limits } = p.data;
+  const { error } = await supabase.from("events").update({ limits }).eq("id", id);
+  revalidatePath("/admin", "layout");
+  return error ? { ok: false, message: error.message } : { ok: true, message: "Limits saved." };
 }

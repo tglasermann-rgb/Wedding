@@ -4,7 +4,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, Empty, Field, Input, Select } from "@/components/ui";
-import { AdminNav } from "../nav";
 import { createUser, grantEventAccess, resetPassword, revokeEventAccess, setSuperAdmin } from "./actions";
 
 const ROLES = [["owner", "Owner"], ["editor", "Editor"], ["viewer", "Viewer"]] as const;
@@ -26,10 +25,13 @@ export default async function AdminUsersPage() {
   const eventTitle = new Map((events ?? []).map((e) => [e.id, e.title]));
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-6 py-10">
-      <AdminNav />
+    <div className="space-y-6">
+      <header>
+        <h1 className="font-display text-4xl font-bold tracking-tight">Users</h1>
+        <p className="mt-1 text-stone-500">Create logins with a password, reset them, and choose who can see each event.</p>
+      </header>
 
-      <Card title="New user">
+      <Card title="New user" className="rounded-3xl p-5 sm:p-6">
         <ActionForm action={createUser} className="grid gap-3 md:grid-cols-3">
           <Field label="Email"><Input name="email" type="email" required placeholder="martha@example.com" /></Field>
           <Field label="Name" hint="Optional"><Input name="name" placeholder="Martha Diaz" /></Field>
@@ -51,7 +53,7 @@ export default async function AdminUsersPage() {
         </ActionForm>
       </Card>
 
-      <Card title={`Users (${users.length})`}>
+      <Card title={`Users (${users.length})`} className="rounded-3xl p-5 sm:p-6">
         {users.length === 0 ? <Empty>No users yet.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
@@ -123,6 +125,6 @@ export default async function AdminUsersPage() {
           </div>
         )}
       </Card>
-    </main>
+    </div>
   );
 }
