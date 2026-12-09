@@ -12,6 +12,6 @@ export function buildEmailHtml(opts: { title: string; bodyText: string; ctaLabel
 <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;padding:32px">
 <tr><td><h1 style="font-family:'Bricolage Grotesque',Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-0.02em;text-align:center;margin:0 0 24px">${esc(opts.title)}</h1>${paragraphs}${cta}</td></tr>
 </table>
-<p style="margin:20px 0 0;font-size:12px;color:#7b6c7e">Sent with <span style="color:#2e1f3a;font-weight:600">celebra</span></p>
+<p style="margin:20px 0 0;font-size:12px;color:#7b6c7e">Sent with <span style="color:#2e1f3a;font-weight:600">celebra<span style="color:#f29e38">te</span></span></p>
 </td></tr></table><img src="${esc(opts.pixelUrl)}" width="1" height="1" alt="" style="display:none"></body></html>`;
 }
