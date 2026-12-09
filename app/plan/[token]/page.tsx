@@ -40,7 +40,7 @@ export default async function VendorPlan({ params }: { params: Promise<{ token: 
             <li className="flex justify-between py-1"><span>Chairs</span><b>{inv.chairs}</b></li>
           </ul>
         </section>
-        {layout.share_seating && (
+        {layout.share_seating && all.some((g) => g.meal) && (
           <section className="rounded-2xl border border-stone-200 bg-white p-5">
             <h2 className="mb-2 font-semibold">Meals ({all.length} seated)</h2>
             <ul className="text-sm">{mealCounts(all).map(([k, n]) => <li key={k} className="flex justify-between border-b border-dotted py-1"><span>{k}</span><b>{n}</b></li>)}</ul>

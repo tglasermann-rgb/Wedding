@@ -14,32 +14,32 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
   {
     id: "save", label: "Save the date", emoji: "📅", audience: [], wa: "save_the_date",
     subject: "Save the date — {{event_title}}",
-    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
+    body: "Dear {{household}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
   },
   {
     id: "invite", label: "Invitation", emoji: "💌", audience: [], wa: "event_invitation",
     subject: "{{hosts}} — You're invited!",
-    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
+    body: "Dear {{household}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
   },
   {
     id: "reminder", label: "RSVP reminder", emoji: "⏰", audience: ["pending", "maybe"], wa: "rsvp_reminder",
     subject: "Will you join us? Please RSVP",
-    body: "Hi {{first_name}}, just a friendly reminder to RSVP for {{event_title}} on {{event_date}}. It only takes a minute: {{rsvp_link}}",
+    body: "Dear {{household}}, just a friendly reminder to RSVP for {{event_title}} on {{event_date}}. It only takes a minute: {{rsvp_link}}",
   },
   {
     id: "details", label: "Final details", emoji: "📍", audience: ["yes"], wa: "event_details",
     subject: "Everything you need for {{event_date}}",
-    body: "Hi {{first_name}}! We're so excited to see you at {{event_title}} on {{event_date}}. Your entry pass, the schedule and directions are all here: {{rsvp_link}}",
+    body: "Dear {{household}}! We're so excited to see you at {{event_title}} on {{event_date}}. Your entry pass, the schedule and directions are all here: {{rsvp_link}}",
   },
   {
     id: "thanks", label: "Thank you", emoji: "🙏", audience: ["yes"], wa: "thank_you",
     subject: "Thank you for celebrating with us",
-    body: "Dear {{first_name}}, thank you for being part of {{event_title}}. It meant the world to us. 💛\n\nWith love, {{hosts}}",
+    body: "Dear {{household}}, thank you for being part of {{event_title}}. It meant the world to us. 💛\n\nWith love, {{hosts}}",
   },
 ];
 
 const VARS: [string, string][] = [
-  ["first_name", "First name"], ["household", "Household"], ["event_title", "Event"], ["hosts", "Hosts"],
+  ["first_name", "First name"], ["household", "Invitation name"], ["event_title", "Event"], ["hosts", "Hosts"],
   ["event_date", "Date"], ["invite_link", "Invitation"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
@@ -211,7 +211,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
 
         {/* Live preview */}
         <div className="border-t border-stone-100 bg-stone-50 p-6 lg:border-l lg:border-t-0">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Preview · as {sample.first_name} sees it</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Preview · as {sample.household} sees it</p>
           {channel === "whatsapp" ? (
             <div className="mx-auto max-w-sm overflow-hidden rounded-[28px] bg-[#efe7de] shadow-lg ring-1 ring-stone-200">
               <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">

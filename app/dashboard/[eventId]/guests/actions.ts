@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
 import { groupHouseholds, normalizePhone, type ImportRow } from "@/lib/guests/import";
+import { invitationGuests, invitationName, newInvitationSchema, type NewInvitation } from "@/lib/guests/invitation";
 import type { ActionState } from "@/components/action-form";
 
 const path = (id: string) => `/dashboard/${id}/guests`;
@@ -12,39 +13,94 @@ async function checkGuestLimit(sb: Awaited<ReturnType<typeof requireEvent>>["sup
   if ((count ?? 0) + adding > max) throw new Error(`Your plan allows ${max} guests (you have ${count}).`);
 }
 
-/** Members textarea: one per line "First Last, email, phone" (email/phone optional, any order). */
-function parseMembers(text: string) {
-  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
-    const parts = line.split(",").map((s) => s.trim());
-    const [name, ...rest] = parts;
-    const [first, ...last] = name.split(/\s+/);
-    const email = rest.find((r) => r.includes("@")) ?? null;
-    const phoneRaw = rest.find((r) => !r.includes("@") && /\d/.test(r));
-    const child = rest.some((r) => /^(child|kid|niño|nino|niña)$/i.test(r));
-    return { first_name: first, last_name: last.join(" ") || null, email: email?.toLowerCase() ?? null, phone: normalizePhone(phoneRaw), is_child: child };
-  });
-}
-
-export async function addHousehold(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+/** New invitation: one person, a couple or a family — one email and one phone for the whole invitation. */
+export async function addInvitation(eventId: string, input: NewInvitation): Promise<ActionState> {
   try {
     const { supabase, event } = await requireEvent(eventId, { edit: true });
-    const members = parseMembers(String(fd.get("members") ?? ""));
-    if (!members.length) return { ok: false, message: "Add at least one person." };
-    await checkGuestLimit(supabase, eventId, event.limits.max_guests, members.length);
-    const name = String(fd.get("name") || `${members[0].first_name} ${members[0].last_name ?? ""}`).trim();
+    const p = newInvitationSchema.safeParse(input);
+    if (!p.success) return { ok: false, message: p.error.issues[0].message };
+    const v = p.data;
+    const phone = v.phone?.trim() ? normalizePhone(v.phone) : null;
+    if (v.phone?.trim() && !phone) return { ok: false, message: "That phone number doesn't look right — include the country code, e.g. +57 300 123 4567." };
+    const people = invitationGuests(v);
+    await checkGuestLimit(supabase, eventId, event.limits.max_guests, people.length);
+    const name = v.name?.trim() || invitationName(v);
     const { data: hh, error } = await supabase.from("households").insert({
-      event_id: eventId, name, side: String(fd.get("side") || "") || null,
-      max_plus_ones: Number(fd.get("max_plus_ones") || 0),
-      tags: String(fd.get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean),
+      event_id: eventId, name, side: v.side?.trim() || null, tags: v.tags ?? [], max_plus_ones: 0,
     }).select("id").single();
     if (error) throw error;
-    const { error: gErr } = await supabase.from("guests").insert(members.map((m) => ({ ...m, event_id: eventId, household_id: hh.id })));
-    if (gErr) throw gErr;
+    // The invitation's email and phone live on its first person.
+    const rows = people.map((g, i) => ({ ...g, event_id: eventId, household_id: hh.id, email: i === 0 ? v.email || null : null, phone: i === 0 ? phone : null }));
+    const { error: gErr } = await supabase.from("guests").insert(rows);
+    if (gErr) { await supabase.from("households").delete().eq("id", hh.id); throw gErr; }
     revalidatePath(path(eventId));
-    return { ok: true, message: `Household "${name}" added (${members.length} ${members.length === 1 ? "guest" : "guests"}).` };
+    return { ok: true, message: `“${name}” added (${people.length} ${people.length === 1 ? "person" : "people"}).` };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+}
+
+const invitationUpdate = z.object({
+  name: z.string().trim().min(1, "The invitation needs a name").max(160).optional(),
+  email: z.string().trim().toLowerCase().email("That email doesn't look right").or(z.literal("")).optional(),
+  phone: z.string().max(40).optional(),
+  side: z.string().max(60).optional(),
+  tags: z.array(z.string().min(1).max(40)).max(30).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+/** Edit an invitation: its name, its single email / phone (kept on its first person), side, tags and notes. */
+export async function updateInvitation(eventId: string, householdId: string, input: z.input<typeof invitationUpdate>): Promise<ActionState> {
+  const { supabase } = await requireEvent(eventId, { edit: true });
+  const p = invitationUpdate.safeParse(input);
+  if (!p.success) return { ok: false, message: p.error.issues[0].message };
+  const { email, phone, ...hh } = p.data;
+  const patch: Record<string, unknown> = { ...hh };
+  if (hh.side !== undefined) patch.side = hh.side.trim() || null;
+  if (hh.notes !== undefined) patch.notes = hh.notes.trim() || null;
+  if (Object.keys(patch).length) {
+    const { error } = await supabase.from("households").update(patch).eq("id", householdId).eq("event_id", eventId);
+    if (error) return { ok: false, message: error.message };
+  }
+  if (email !== undefined || phone !== undefined) {
+    const { data: people } = await supabase.from("guests").select("id").eq("household_id", householdId).eq("event_id", eventId).order("created_at");
+    const first = people?.[0];
+    if (!first) return { ok: false, message: "This invitation has no people." };
+    const contact: Record<string, string | null> = {};
+    if (email !== undefined) contact.email = email || null;
+    if (phone !== undefined) {
+      const n = phone.trim() ? normalizePhone(phone) : null;
+      if (phone.trim() && !n) return { ok: false, message: "That phone number doesn't look right — include the country code, e.g. +57 300 123 4567." };
+      contact.phone = n;
+    }
+    const { error } = await supabase.from("guests").update(contact).eq("id", first.id);
+    if (error) return { ok: false, message: error.message };
+    const others = (people ?? []).slice(1).map((x) => x.id);
+    const clear = Object.fromEntries(Object.keys(contact).map((k) => [k, null]));
+    if (others.length) await supabase.from("guests").update(clear).in("id", others);
+  }
+  revalidatePath(path(eventId));
+  return { ok: true };
+}
+
+/** Add someone to an existing invitation (e.g. a child, or a new partner). */
+export async function addPerson(eventId: string, householdId: string, input: { first_name: string; last_name?: string; is_child?: boolean }): Promise<ActionState> {
+  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const first = input.first_name.trim();
+  if (!first) return { ok: false, message: "Add a first name" };
+  try { await checkGuestLimit(supabase, eventId, event.limits.max_guests, 1); } catch (e) { return { ok: false, message: (e as Error).message }; }
+  const { error } = await supabase.from("guests").insert({
+    event_id: eventId, household_id: householdId, first_name: first.slice(0, 60), last_name: input.last_name?.trim().slice(0, 80) || null, is_child: !!input.is_child,
+  });
+  revalidatePath(path(eventId));
+  return error ? { ok: false, message: error.message } : { ok: true };
+}
+
+/** Delete a whole invitation and everyone on it. */
+export async function deleteInvitation(eventId: string, householdId: string) {
+  const { supabase } = await requireEvent(eventId, { edit: true });
+  await supabase.from("households").delete().eq("id", householdId).eq("event_id", eventId);
+  revalidatePath(path(eventId));
 }
 
 export async function importGuests(eventId: string, rows: ImportRow[]): Promise<ActionState> {
@@ -62,14 +118,18 @@ export async function importGuests(eventId: string, rows: ImportRow[]): Promise<
         if (error) throw error;
         id = data.id; created++;
       }
-      const { error } = await supabase.from("guests").insert(h.guests.map((g) => ({
-        event_id: eventId, household_id: id, first_name: g.first_name, last_name: g.last_name, email: g.email, phone: g.phone, is_child: g.is_child,
+      // One email and one phone per invitation: the first ones found in the sheet, kept on its first person.
+      const email = h.guests.find((g) => g.email)?.email ?? null;
+      const phone = h.guests.find((g) => g.phone)?.phone ?? null;
+      const { error } = await supabase.from("guests").insert(h.guests.map((g, i) => ({
+        event_id: eventId, household_id: id, first_name: g.first_name, last_name: g.last_name, is_child: g.is_child,
+        email: i === 0 ? email : null, phone: i === 0 ? phone : null,
       })));
       if (error) throw error;
       guests += h.guests.length;
     }
     revalidatePath(path(eventId));
-    return { ok: true, message: `Imported ${guests} guests into ${created} new households.` };
+    return { ok: true, message: `Imported ${guests} people into ${created} new invitations.` };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
@@ -84,7 +144,6 @@ const guestUpdate = z.object({
   dietary: z.string().nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
   is_child: z.boolean().optional(),
-  meal: z.string().max(60).nullable().optional(),
   tags: z.array(z.string().min(1).max(40)).max(30).optional(),
   needs: z.array(z.string().min(1).max(40)).max(20).optional(),
 });

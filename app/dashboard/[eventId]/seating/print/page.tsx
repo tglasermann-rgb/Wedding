@@ -43,10 +43,10 @@ export default async function SeatingPrint({ params, searchParams }: { params: P
                 <ul className="text-sm">{inv.rows.map(([k, n]) => <li key={k} className="flex justify-between border-b border-dotted py-0.5"><span>{k}</span><b>{n}</b></li>)}
                   <li className="flex justify-between py-0.5"><span>Chairs</span><b>{inv.chairs}</b></li></ul>
               </div>
-              <div>
+              {all.some((g) => g.meal) && <div>
                 <h2 className="mb-2 font-semibold">Meals</h2>
                 <ul className="text-sm">{mealCounts(all).map(([k, n]) => <li key={k} className="flex justify-between border-b border-dotted py-0.5"><span>{k}</span><b>{n}</b></li>)}</ul>
-              </div>
+              </div>}
             </div>
           </div>
         );

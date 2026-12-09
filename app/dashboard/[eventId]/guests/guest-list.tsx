@@ -4,99 +4,116 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { guestStatus } from "@/lib/messaging/audience";
 import { STATUS_LABELS } from "@/lib/messaging/status";
-import { bucketOf, NEEDS, needLabel, SUGGESTED_TAGS, type Bucket } from "@/lib/guests/profile";
+import { kindOf } from "@/lib/guests/invitation";
+import { NEEDS, needLabel, SUGGESTED_TAGS } from "@/lib/guests/profile";
 import type { GuestWithContext, MessageStatus, RsvpStatus, SeatingConstraintRow, SessionRow } from "@/lib/types";
 import { Badge, Button, Input, Select, Textarea } from "@/components/ui";
 import { addConstraint, deleteConstraint } from "../seating/actions";
-import { confirmFinalCount, deleteGuest, setRsvp, updateGuest } from "./actions";
+import { addPerson, confirmFinalCount, deleteGuest, deleteInvitation, setRsvp, updateGuest, updateInvitation } from "./actions";
+
+export interface HouseholdInfo { id: string; name: string; token: string; side: string | null; tags: string[]; notes: string | null }
 
 interface Props {
   eventId: string;
   guests: GuestWithContext[];
+  households: HouseholdInfo[];
   sessions: SessionRow[];
-  mealOptions: string[];
   constraints: SeatingConstraintRow[];
   tableOf: Record<string, string>;
   lastMessage: Record<string, { email?: string; whatsapp?: string }>;
   canEdit: boolean;
   rsvpBase: string;
+  inviteBase: string;
   finalCount: { due: string | null; count: number | null; at: string | null };
   addPanel: ReactNode;
 }
 
-const NO_MEAL = "__none";
-const BUCKETS: { k: Bucket | "all"; label: string }[] = [{ k: "attending", label: "Attending" }, { k: "waiting", label: "Waiting" }, { k: "declined", label: "Declined" }, { k: "all", label: "All" }];
+type InvStatus = "coming" | "waiting" | "declined";
+interface Inv { h: HouseholdInfo; people: GuestWithContext[]; email: string | null; phone: string | null; contactId: string | null; status: InvStatus; coming: number }
+
+const FILTERS: { k: InvStatus | "all"; label: string }[] = [{ k: "coming", label: "Coming" }, { k: "waiting", label: "Waiting" }, { k: "declined", label: "Not coming" }, { k: "all", label: "All" }];
 const fullName = (g: GuestWithContext) => `${g.first_name} ${g.last_name ?? ""}`.trim();
 const fmtDate = (d: string) => new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const KIND_LABEL = { single: "1 person", couple: "Couple", family: "Family" } as const;
+
+function buildInvitations(households: HouseholdInfo[], guests: GuestWithContext[]): Inv[] {
+  const by = new Map<string, GuestWithContext[]>();
+  for (const g of guests) by.set(g.household_id, [...(by.get(g.household_id) ?? []), g]);
+  return households.filter((h) => by.has(h.id)).map((h) => {
+    const people = by.get(h.id)!;
+    const withEmail = people.find((g) => g.email), withPhone = people.find((g) => g.phone);
+    const st = people.map((g) => guestStatus(g));
+    const coming = st.filter((x) => x === "yes").length;
+    const status: InvStatus = coming > 0 ? "coming" : st.every((x) => x === "no") ? "declined" : "waiting";
+    return { h, people, email: withEmail?.email ?? null, phone: withPhone?.phone ?? null, contactId: (withEmail ?? withPhone ?? people[0]).id, status, coming };
+  });
+}
 
 export function GuestList(p: Props) {
   const { eventId, guests, canEdit } = p;
   const [q, setQ] = useState("");
-  const [bucket, setBucket] = useState<Bucket | "all">("all");
-  const [meal, setMeal] = useState<string | null>(null);
+  const [filter, setFilter] = useState<InvStatus | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(guests.length === 0);
   const [pending, start] = useTransition();
 
-  const buckets = useMemo(() => {
-    const c = { attending: 0, waiting: 0, declined: 0, all: guests.length };
-    for (const g of guests) c[bucketOf(guestStatus(g))]++;
+  const invs = useMemo(() => buildInvitations(p.households, guests), [p.households, guests]);
+  const counts = useMemo(() => {
+    const c = { coming: 0, waiting: 0, declined: 0, all: invs.length };
+    for (const i of invs) c[i.status]++;
     return c;
-  }, [guests]);
-  const attending = guests.filter((g) => guestStatus(g) === "yes");
-  const meals = useMemo(() => {
-    const opts = [...new Set([...p.mealOptions, ...attending.map((g) => g.meal).filter((m): m is string => !!m)])];
-    return [...opts.map((m) => [m, attending.filter((g) => g.meal === m).length] as const), [NO_MEAL, attending.filter((g) => !g.meal).length] as const];
-  }, [p.mealOptions, attending]);
+  }, [invs]);
+  const peopleComing = guests.filter((g) => guestStatus(g) === "yes").length;
+  const peopleWaiting = guests.filter((g) => { const s = guestStatus(g); return s === "pending" || s === "maybe"; }).length;
+  const peopleDeclined = guests.length - peopleComing - peopleWaiting;
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return guests.filter((g) =>
-      (!t || `${fullName(g)} ${g.household.name} ${g.email ?? ""} ${g.phone ?? ""} ${g.meal ?? ""} ${g.tags.join(" ")}`.toLowerCase().includes(t)) &&
-      (bucket === "all" || bucketOf(guestStatus(g)) === bucket) &&
-      (meal === null || (meal === NO_MEAL ? !g.meal && guestStatus(g) === "yes" : g.meal === meal)),
-    ).sort((a, b) => a.first_name.localeCompare(b.first_name) || (a.last_name ?? "").localeCompare(b.last_name ?? ""));
-  }, [guests, q, bucket, meal]);
+    return invs.filter((i) =>
+      (!t || `${i.h.name} ${i.people.map(fullName).join(" ")} ${i.email ?? ""} ${i.phone ?? ""} ${i.h.tags.join(" ")} ${i.h.side ?? ""}`.toLowerCase().includes(t)) &&
+      (filter === "all" || i.status === filter),
+    ).sort((a, b) => a.h.name.localeCompare(b.h.name));
+  }, [invs, q, filter]);
 
   function exportCsv() {
-    const data = rows.map((g) => ({
-      first_name: g.first_name, last_name: g.last_name ?? "", household: g.household.name, side: g.household.side ?? "",
-      email: g.email ?? "", phone: g.phone ?? "", status: bucketOf(guestStatus(g)), meal: g.meal ?? "", dietary: g.dietary ?? "",
-      tags: [...g.tags, ...g.household.tags].join(", "), needs: g.needs.map(needLabel).join(", "), child: g.is_child ? "yes" : "",
-      table: p.tableOf[g.id] ?? "",
+    const data = rows.flatMap((i) => i.people.map((g) => ({
+      invitation: i.h.name, first_name: g.first_name, last_name: g.last_name ?? "", child: g.is_child ? "yes" : "",
+      email: i.email ?? "", phone: i.phone ?? "", side: i.h.side ?? "", status: guestStatus(g), dietary: g.dietary ?? "",
+      tags: [...new Set([...i.h.tags, ...g.tags])].join(", "), needs: g.needs.map(needLabel).join(", "), table: p.tableOf[g.id] ?? "",
       ...Object.fromEntries(p.sessions.map((s) => [s.name, g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending"])),
-      rsvp_link: p.rsvpBase + g.household.token,
-    }));
-    const blob = new Blob(["﻿" + Papa.unparse(data)], { type: "text/csv;charset=utf-8" });
+      rsvp_link: p.rsvpBase + i.h.token,
+    })));
+    const blob = new Blob(["\ufeff" + Papa.unparse(data)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "guest-list.csv";
     a.click();
   }
 
-  const pct = Math.round((buckets.attending / Math.max(guests.length, 1)) * 100);
+  const total = Math.max(guests.length, 1);
   const fc = p.finalCount;
   const overdue = fc.due && !fc.count && fc.due < new Date().toISOString().slice(0, 10);
-  const selected = open ? guests.find((g) => g.id === open) : null;
+  const selected = open ? invs.find((i) => i.h.id === open) : null;
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section className="rounded-3xl border border-stone-200 bg-white p-6">
-          <div className="flex items-baseline gap-2"><span className="text-5xl font-semibold tabular-nums">{buckets.attending}</span><span className="text-stone-500">of {guests.length} attending</span></div>
+          <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-5xl font-semibold tabular-nums">{peopleComing}</span><span className="text-stone-500">of {guests.length} people coming · {invs.length} invitations</span></div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-stone-100">
-            <div className="bg-emerald-500" style={{ width: `${pct}%` }} />
-            <div className="bg-amber-400" style={{ width: `${(buckets.waiting / Math.max(guests.length, 1)) * 100}%` }} />
-            <div className="bg-red-400" style={{ width: `${(buckets.declined / Math.max(guests.length, 1)) * 100}%` }} />
+            <div className="bg-emerald-500" style={{ width: `${(peopleComing / total) * 100}%` }} />
+            <div className="bg-amber-400" style={{ width: `${(peopleWaiting / total) * 100}%` }} />
+            <div className="bg-red-400" style={{ width: `${(peopleDeclined / total) * 100}%` }} />
           </div>
           <div className="mt-4 grid grid-cols-4 gap-1 rounded-2xl bg-stone-100 p-1">
-            {BUCKETS.map((b) => (
-              <button key={b.k} onClick={() => { setBucket(b.k); setMeal(null); }}
-                className={`rounded-xl py-2 text-center transition ${bucket === b.k ? "bg-white shadow-sm" : "text-stone-500 hover:text-stone-800"}`}>
-                <div className="text-xs font-medium">{b.label}</div><div className="text-lg font-semibold tabular-nums">{buckets[b.k]}</div>
+            {FILTERS.map((b) => (
+              <button key={b.k} onClick={() => setFilter(b.k)}
+                className={`rounded-xl py-2 text-center transition ${filter === b.k ? "bg-white shadow-sm" : "text-stone-500 hover:text-stone-800"}`}>
+                <div className="text-xs font-medium">{b.label}</div><div className="text-lg font-semibold tabular-nums">{counts[b.k]}</div>
               </button>
             ))}
           </div>
+          <p className="mt-2 text-center text-[11px] text-stone-400">Invitations</p>
         </section>
 
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-stone-200 bg-white p-6">
@@ -105,51 +122,40 @@ export function GuestList(p: Props) {
             <div className="flex-1">
               <div className="font-semibold">Your final guest count</div>
               <div className={`text-sm ${overdue ? "text-red-600" : "text-stone-500"}`}>
-                {fc.count ? `Confirmed ${fc.count} on ${fmtDate(fc.at!)}` : fc.due ? `${overdue ? "Was due" : "Due"} ${fmtDate(fc.due)} · ${buckets.waiting} still waiting` : `Set a due date in Settings · ${buckets.waiting} still waiting`}
+                {fc.count ? `Confirmed ${fc.count} on ${fmtDate(fc.at!)}` : fc.due ? `${overdue ? "Was due" : "Due"} ${fmtDate(fc.due)} · ${peopleWaiting} still waiting` : `Set a due date in Settings · ${peopleWaiting} still waiting`}
               </div>
             </div>
-            <div className="text-right"><div className="text-3xl font-semibold tabular-nums">{fc.count ?? buckets.attending}</div><div className="text-xs text-stone-500">{fc.count ? "confirmed" : "attending"}</div></div>
+            <div className="text-right"><div className="text-3xl font-semibold tabular-nums">{fc.count ?? peopleComing}</div><div className="text-xs text-stone-500">{fc.count ? "confirmed" : "coming"}</div></div>
           </div>
           {canEdit && (fc.count
             ? <Button variant="secondary" disabled={pending} onClick={() => start(() => confirmFinalCount(eventId, null))}>Reopen the count</Button>
-            : <button disabled={pending} onClick={() => confirm(`Confirm ${buckets.attending} guests as your final count?`) && start(() => confirmFinalCount(eventId, buckets.attending))}
-                className="rounded-full bg-marigold py-3 font-semibold text-white hover:bg-marigold-dark disabled:opacity-50">Confirm {buckets.attending} guests</button>)}
+            : <button disabled={pending} onClick={() => confirm(`Confirm ${peopleComing} guests as your final count?`) && start(() => confirmFinalCount(eventId, peopleComing))}
+                className="rounded-full bg-marigold py-3 font-semibold text-white hover:bg-marigold-dark disabled:opacity-50">Confirm {peopleComing} guests</button>)}
         </section>
       </div>
 
-      <section className="rounded-3xl border border-stone-200 bg-white p-6">
-        <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Meals</h2><span className="text-xs text-stone-500">attending guests</span></div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {meals.map(([m, n]) => (
-            <button key={m} onClick={() => { setMeal(meal === m ? null : m); setBucket(m === NO_MEAL ? "attending" : "all"); }}
-              className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${meal === m ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 hover:border-stone-400"}`}>
-              <span className="text-sm">{m === NO_MEAL ? "No meal yet" : m}</span><span className="text-lg font-semibold tabular-nums">{n}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       <section className="rounded-3xl border border-stone-200 bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 p-4">
-          <Input placeholder="Search guests" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-48 flex-1 rounded-full" />
+          <Input placeholder="Search invitations, names, emails…" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-48 flex-1 rounded-full" />
           <Button variant="secondary" onClick={exportCsv}>Export</Button>
-          {canEdit && <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? "Close" : "Add guests"}</Button>}
+          {canEdit && <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? "Close" : "+ Add invitation"}</Button>}
         </div>
-        {showAdd && <div className="border-b border-stone-100 bg-stone-50 p-4">{p.addPanel}</div>}
+        {showAdd && <div className="border-b border-stone-100 bg-stone-50 p-4 sm:p-6">{p.addPanel}</div>}
         <ul className="divide-y divide-stone-100">
-          {rows.map((g) => {
-            const st = guestStatus(g);
+          {rows.map((i) => {
+            const kind = kindOf(i.h.name, i.people.length);
             return (
-              <li key={g.id}>
-                <button onClick={() => setOpen(g.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-stone-50">
+              <li key={i.h.id}>
+                <button onClick={() => setOpen(i.h.id)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-stone-50">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{fullName(g)}{g.is_child && <span className="ml-1 text-xs text-stone-400">child</span>}{g.is_plus_one && <span className="ml-1 text-xs text-stone-400">+1</span>}</div>
-                    <div className="truncate text-sm text-stone-500">{[g.household.name, g.household.side && `${g.household.side}'s side`, p.tableOf[g.id] && `Table ${p.tableOf[g.id]}`].filter(Boolean).join(" · ")}</div>
+                    <div className="truncate font-medium">{i.h.name}</div>
+                    <div className="truncate text-sm text-stone-500">
+                      {[kind === "family" ? `Family · ${i.people.length}` : KIND_LABEL[kind], i.h.side && `${i.h.side}'s side`, i.email, i.phone].filter(Boolean).join(" · ")}
+                      {!i.email && !i.phone && <span className="text-amber-700"> · no email or phone yet</span>}
+                    </div>
                   </div>
-                  {g.needs.length > 0 && <span className="hidden rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 sm:inline">{needLabel(g.needs[0])}{g.needs.length > 1 ? ` +${g.needs.length - 1}` : ""}</span>}
-                  {g.meal && <span className="rounded-full bg-marigold/15 px-2.5 py-0.5 text-xs font-medium text-marigold-dark">{g.meal}</span>}
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st === "yes" ? "bg-emerald-700 text-white" : st === "no" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
-                    {st === "yes" ? "Attending" : st === "no" ? "Declined" : st === "maybe" ? "Maybe" : "Waiting"}
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${i.status === "coming" ? "bg-emerald-700 text-white" : i.status === "declined" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
+                    {i.status === "coming" ? (i.people.length > 1 ? `${i.coming} of ${i.people.length} coming` : "Coming") : i.status === "declined" ? "Not coming" : "Waiting"}
                   </span>
                   <span className="text-stone-300">›</span>
                 </button>
@@ -157,134 +163,168 @@ export function GuestList(p: Props) {
             );
           })}
         </ul>
-        {rows.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{guests.length ? "No guests match." : "No guests yet — add your first household."}</p>}
+        {rows.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{invs.length ? "No invitations match." : "No invitations yet — add your first one above."}</p>}
       </section>
 
-      {selected && <GuestDrawer {...p} guest={selected} onClose={() => setOpen(null)} />}
+      {selected && <InvitationDrawer {...p} inv={selected} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function GuestDrawer({ eventId, guest: g, guests, sessions, mealOptions, constraints, lastMessage, canEdit, rsvpBase, tableOf, onClose }: Props & { guest: GuestWithContext; onClose: () => void }) {
+function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit, rsvpBase, inviteBase, tableOf, constraints, onClose }: Props & { inv: Inv; onClose: () => void }) {
   const [, start] = useTransition();
-  const router = useRouter();
-  const [newTag, setNewTag] = useState("");
-  const [apartWith, setApartWith] = useState("");
-  const [copied, setCopied] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const save = (patch: Omit<Parameters<typeof updateGuest>[1], "id">) => start(async () => {
-    const r = await updateGuest(eventId, { ...patch, id: g.id });
-    setErr(r && !r.ok ? r.message ?? "Couldn't save" : null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [newPerson, setNewPerson] = useState("");
+  const [newTag, setNewTag] = useState("");
+  const [more, setMore] = useState<string | null>(null);
+  const h = inv.h;
+  const run = (fn: () => Promise<{ ok?: boolean; message?: string } | null | void>) => start(async () => {
+    const r = await fn();
+    setErr(r && r.ok === false ? r.message ?? "Couldn't save" : null);
   });
-  const allTags = [...new Set([...SUGGESTED_TAGS, ...guests.flatMap((x) => x.tags)])];
-  const mine = constraints.filter((c) => c.guest_a === g.id || c.guest_b === g.id);
-  const other = (c: SeatingConstraintRow) => guests.find((x) => x.id === (c.guest_a === g.id ? c.guest_b : c.guest_a));
-  const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm transition ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:border-stone-500"}`;
+  const saveInv = (patch: Parameters<typeof updateInvitation>[2]) => run(() => updateInvitation(eventId, h.id, patch));
+  const copy = (k: string, text: string) => { navigator.clipboard.writeText(text); setCopied(k); setTimeout(() => setCopied(null), 1500); };
+  const chip = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-xs transition ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:border-stone-500"}`;
+  const msgs = lastMessage[inv.contactId ?? ""] ?? {};
+  const allTags = [...new Set([...SUGGESTED_TAGS, ...h.tags])];
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
-      <aside className="h-full w-full max-w-md overflow-y-auto bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-100 bg-white px-5 py-4">
-          <div><div className="text-lg font-semibold">{fullName(g)}</div><div className="text-xs text-stone-500">{g.household.name}{tableOf[g.id] ? ` · Table ${tableOf[g.id]}` : ""}</div></div>
-          <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-lg" aria-label="Close">×</button>
+      <aside className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-stone-100 bg-white px-5 py-4">
+          <div className="min-w-0"><div className="truncate text-lg font-semibold">{h.name}</div><div className="text-xs text-stone-500">{inv.people.length} {inv.people.length === 1 ? "person" : "people"} · {inv.coming} coming</div></div>
+          <button onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-lg" aria-label="Close">×</button>
         </header>
-        <div className="space-y-6 p-5" key={g.id}>
+        <div className="space-y-6 p-5" key={h.id}>
           {err && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{err}</p>}
-          <section className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-stone-500">First name<Input defaultValue={g.first_name} disabled={!canEdit} onBlur={(e) => e.target.value && e.target.value !== g.first_name && save({ first_name: e.target.value })} /></label>
-            <label className="text-xs text-stone-500">Last name<Input defaultValue={g.last_name ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.last_name ?? "") && save({ last_name: e.target.value || null })} /></label>
-            <label className="text-xs text-stone-500">Email<Input type="email" defaultValue={g.email ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.email ?? "") && save({ email: e.target.value || null })} /></label>
-            <label className="text-xs text-stone-500">Mobile (WhatsApp)<Input defaultValue={g.phone ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.phone ?? "") && save({ phone: e.target.value || null })} /></label>
+
+          <section className="space-y-3">
+            <label className="block text-xs text-stone-500">Name on the invitation
+              <Input defaultValue={h.name} disabled={!canEdit} className="font-medium" onBlur={(e) => e.target.value.trim() && e.target.value !== h.name && saveInv({ name: e.target.value })} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-stone-500">Email<Input type="email" defaultValue={inv.email ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (inv.email ?? "") && saveInv({ email: e.target.value })} /></label>
+              <label className="text-xs text-stone-500">Mobile (WhatsApp)<Input type="tel" defaultValue={inv.phone ?? ""} disabled={!canEdit} placeholder="+57 300 123 4567" onBlur={(e) => e.target.value !== (inv.phone ?? "") && saveInv({ phone: e.target.value })} /></label>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {msgs.email && <Badge tone={msgs.email}>Email · {STATUS_LABELS[msgs.email as MessageStatus]}</Badge>}
+              {msgs.whatsapp && <Badge tone={msgs.whatsapp}>WhatsApp · {STATUS_LABELS[msgs.whatsapp as MessageStatus]}</Badge>}
+            </div>
           </section>
 
           <section>
-            <h3 className="mb-2 text-sm font-semibold">RSVP</h3>
-            <div className="space-y-2">
-              {sessions.map((s) => {
-                const st = g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending";
-                return (
-                  <div key={s.id} className="flex items-center justify-between gap-2">
-                    <span className="text-sm">{s.name}</span>
-                    <div className="flex gap-1">
-                      {(["yes", "maybe", "no", "pending"] as RsvpStatus[]).map((o) => (
-                        <button key={o} disabled={!canEdit} onClick={() => start(() => setRsvp(eventId, g.id, s.id, o))} className={chip(st === o) + " px-2.5 py-0.5 text-xs"}>
-                          {o === "yes" ? "Attending" : o === "no" ? "Declined" : o === "maybe" ? "Maybe" : "Waiting"}
-                        </button>
-                      ))}
-                    </div>
+            <h3 className="mb-2 text-sm font-semibold">People &amp; RSVP</h3>
+            <ul className="space-y-3">
+              {inv.people.map((g) => (
+                <li key={g.id} className="rounded-2xl border border-stone-200 p-3">
+                  <div className="flex items-center gap-2">
+                    <Input defaultValue={g.first_name} disabled={!canEdit} aria-label="First name" className="min-w-0 flex-1" onBlur={(e) => e.target.value.trim() && e.target.value !== g.first_name && run(() => updateGuest(eventId, { id: g.id, first_name: e.target.value.trim() }))} />
+                    <Input defaultValue={g.last_name ?? ""} disabled={!canEdit} aria-label="Last name" placeholder="Last name" className="min-w-0 flex-1" onBlur={(e) => e.target.value !== (g.last_name ?? "") && run(() => updateGuest(eventId, { id: g.id, last_name: e.target.value || null }))} />
+                    {canEdit && inv.people.length > 1 && (
+                      <button onClick={() => confirm(`Remove ${fullName(g)} from this invitation?`) && run(() => deleteGuest(eventId, g.id))} className="shrink-0 rounded-full px-2 text-lg text-stone-400 hover:text-red-600" aria-label={`Remove ${fullName(g)}`}>×</button>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1">
-              {lastMessage[g.id]?.email && <Badge tone={lastMessage[g.id].email!}>Email · {STATUS_LABELS[lastMessage[g.id].email as MessageStatus]}</Badge>}
-              {lastMessage[g.id]?.whatsapp && <Badge tone={lastMessage[g.id].whatsapp!}>WhatsApp · {STATUS_LABELS[lastMessage[g.id].whatsapp as MessageStatus]}</Badge>}
-            </div>
-          </section>
-
-          <section>
-            <h3 className="mb-2 text-sm font-semibold">Meal</h3>
-            <div className="flex flex-wrap gap-2">
-              {mealOptions.map((m) => <button key={m} disabled={!canEdit} onClick={() => save({ meal: g.meal === m ? null : m })} className={chip(g.meal === m)}>{m}</button>)}
-            </div>
-            <label className="mt-3 block text-xs text-stone-500">Allergies or dietary needs<Input defaultValue={g.dietary ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.dietary ?? "") && save({ dietary: e.target.value || null })} /></label>
-          </section>
-
-          <section>
-            <h3 className="mb-2 text-sm font-semibold">Tags</h3>
-            <div className="flex flex-wrap gap-2">
-              {allTags.map((t) => <button key={t} disabled={!canEdit} onClick={() => save({ tags: toggle(g.tags, t) })} className={chip(g.tags.includes(t))}>{t}</button>)}
-              {canEdit && (
-                <form onSubmit={(e) => { e.preventDefault(); if (newTag.trim()) { save({ tags: [...new Set([...g.tags, newTag.trim()])] }); setNewTag(""); } }}>
-                  <input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="+ Tag" className="w-24 rounded-full border border-dashed border-stone-300 px-3 py-1 text-sm outline-none focus:border-stone-500" />
-                </form>
-              )}
-            </div>
-          </section>
-
-          <section>
-            <h3 className="mb-2 text-sm font-semibold">Needs</h3>
-            <div className="flex flex-wrap gap-2">
-              {NEEDS.map((n) => <button key={n.id} disabled={!canEdit} onClick={() => save({ needs: toggle(g.needs, n.id) })} className={chip(g.needs.includes(n.id))}>{n.label}</button>)}
-            </div>
-            <p className="mt-1 text-xs text-stone-400">Suggest seating puts wheelchairs, walkers and “near an exit” close to the doors, and “away from the speakers” far from the DJ.</p>
-          </section>
-
-          <section>
-            <h3 className="mb-2 text-sm font-semibold">Keep apart from</h3>
-            <div className="flex flex-wrap gap-2">
-              {mine.filter((c) => c.kind === "apart").map((c) => (
-                <span key={c.id} className="flex items-center gap-1 rounded-full bg-marigold px-3 py-1 text-sm text-white">
-                  {other(c) ? fullName(other(c)!) : "?"}
-                  {canEdit && <button onClick={() => start(() => deleteConstraint(eventId, c.id).then(() => router.refresh()))} aria-label="Remove">×</button>}
-                </span>
+                  <div className="mt-2 space-y-1.5">
+                    {sessions.map((s) => {
+                      const st = g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending";
+                      return (
+                        <div key={s.id} className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="text-xs text-stone-600">{s.name}</span>
+                          <div className="flex gap-1">
+                            {(["yes", "no", "pending"] as RsvpStatus[]).map((o) => (
+                              <button key={o} disabled={!canEdit} onClick={() => start(() => setRsvp(eventId, g.id, s.id, o))} className={chip(st === o)}>
+                                {o === "yes" ? "Coming" : o === "no" ? "Not coming" : "Waiting"}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-stone-500">
+                    <label className="flex items-center gap-1"><input type="checkbox" defaultChecked={g.is_child} disabled={!canEdit} onChange={(e) => run(() => updateGuest(eventId, { id: g.id, is_child: e.target.checked }))} /> Child</label>
+                    {tableOf[g.id] && <span>Table {tableOf[g.id]}</span>}
+                    <button onClick={() => setMore(more === g.id ? null : g.id)} className="underline">{more === g.id ? "Less" : "Allergies, needs, seating…"}</button>
+                  </div>
+                  {more === g.id && <PersonMore eventId={eventId} g={g} guests={guests} constraints={constraints} canEdit={canEdit} run={run} />}
+                </li>
               ))}
-            </div>
+            </ul>
             {canEdit && (
-              <div className="mt-2 flex gap-2">
-                <Select value={apartWith} onChange={(e) => setApartWith(e.target.value)}>
-                  <option value="">Choose a guest…</option>
-                  {guests.filter((x) => x.id !== g.id).sort((a, b) => fullName(a).localeCompare(fullName(b))).map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}
-                </Select>
-                <Button variant="secondary" disabled={!apartWith} onClick={() => start(async () => { await addConstraint(eventId, "apart", g.id, apartWith); setApartWith(""); router.refresh(); })}>Add</Button>
-              </div>
+              <form className="mt-3 flex gap-2" onSubmit={(e) => {
+                e.preventDefault();
+                const [first, ...last] = newPerson.trim().split(/\s+/);
+                if (first) run(async () => { const r = await addPerson(eventId, h.id, { first_name: first, last_name: last.join(" ") || inv.people[0]?.last_name || "" }); if (r?.ok) setNewPerson(""); return r; });
+              }}>
+                <Input value={newPerson} onChange={(e) => setNewPerson(e.target.value)} placeholder="Add a person to this invitation" className="flex-1" />
+                <Button variant="secondary" disabled={!newPerson.trim()}>Add</Button>
+              </form>
             )}
           </section>
 
-          <section>
-            <h3 className="mb-2 text-sm font-semibold">Notes</h3>
-            <Textarea defaultValue={g.notes ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.notes ?? "") && save({ notes: e.target.value || null })} placeholder="Only you can see these" />
+          <section className="grid gap-3">
+            <label className="text-xs text-stone-500">Whose side<Input defaultValue={h.side ?? ""} disabled={!canEdit} placeholder="Bride / Groom" onBlur={(e) => e.target.value !== (h.side ?? "") && saveInv({ side: e.target.value })} /></label>
+            <div>
+              <p className="mb-1 text-xs text-stone-500">Tags</p>
+              <div className="flex flex-wrap gap-1.5">
+                {allTags.map((t) => <button key={t} disabled={!canEdit} onClick={() => saveInv({ tags: h.tags.includes(t) ? h.tags.filter((x) => x !== t) : [...h.tags, t] })} className={chip(h.tags.includes(t))}>{t}</button>)}
+                {canEdit && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (newTag.trim()) { saveInv({ tags: [...new Set([...h.tags, newTag.trim()])] }); setNewTag(""); } }}>
+                    <input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="+ Tag" className="w-20 rounded-full border border-dashed border-stone-300 px-2.5 py-0.5 text-xs outline-none focus:border-stone-500" />
+                  </form>
+                )}
+              </div>
+            </div>
+            <label className="text-xs text-stone-500">Notes<Textarea defaultValue={h.notes ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (h.notes ?? "") && saveInv({ notes: e.target.value })} placeholder="Only you can see these" /></label>
           </section>
 
           <section className="flex flex-wrap gap-2 border-t border-stone-100 pt-4">
-            <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(rsvpBase + g.household.token); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
-              {copied ? "Copied!" : "Copy RSVP link"}
-            </Button>
-            {canEdit && <Button variant="danger" onClick={() => { if (confirm(`Delete ${fullName(g)}?`)) start(async () => { await deleteGuest(eventId, g.id); onClose(); }); }}>Delete guest</Button>}
+            <Button variant="secondary" onClick={() => copy("invite", inviteBase + h.token)}>{copied === "invite" ? "Copied!" : "Copy invitation link"}</Button>
+            <Button variant="secondary" onClick={() => copy("rsvp", rsvpBase + h.token)}>{copied === "rsvp" ? "Copied!" : "Copy RSVP link"}</Button>
+            {canEdit && <Button variant="danger" onClick={() => { if (confirm(`Delete the invitation “${h.name}” and everyone on it?`)) start(async () => { await deleteInvitation(eventId, h.id); onClose(); }); }}>Delete invitation</Button>}
           </section>
         </div>
       </aside>
+    </div>
+  );
+}
+
+function PersonMore({ eventId, g, guests, constraints, canEdit, run }: { eventId: string; g: GuestWithContext; guests: GuestWithContext[]; constraints: SeatingConstraintRow[]; canEdit: boolean; run: (fn: () => Promise<{ ok?: boolean; message?: string } | null | void>) => void }) {
+  const router = useRouter();
+  const [apartWith, setApartWith] = useState("");
+  const mine = constraints.filter((c) => c.kind === "apart" && (c.guest_a === g.id || c.guest_b === g.id));
+  const other = (c: SeatingConstraintRow) => guests.find((x) => x.id === (c.guest_a === g.id ? c.guest_b : c.guest_a));
+  const chip = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-xs transition ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:border-stone-500"}`;
+  return (
+    <div className="mt-3 space-y-3 border-t border-stone-100 pt-3">
+      <label className="block text-xs text-stone-500">Allergies or dietary needs<Input defaultValue={g.dietary ?? ""} disabled={!canEdit} onBlur={(e) => e.target.value !== (g.dietary ?? "") && run(() => updateGuest(eventId, { id: g.id, dietary: e.target.value || null }))} /></label>
+      <div>
+        <p className="mb-1 text-xs text-stone-500">Needs</p>
+        <div className="flex flex-wrap gap-1.5">
+          {NEEDS.map((n) => <button key={n.id} disabled={!canEdit} onClick={() => run(() => updateGuest(eventId, { id: g.id, needs: g.needs.includes(n.id) ? g.needs.filter((x) => x !== n.id) : [...g.needs, n.id] }))} className={chip(g.needs.includes(n.id))}>{n.label}</button>)}
+        </div>
+      </div>
+      <div>
+        <p className="mb-1 text-xs text-stone-500">Keep apart from</p>
+        <div className="flex flex-wrap gap-1.5">
+          {mine.map((c) => (
+            <span key={c.id} className="flex items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-xs text-white">
+              {other(c) ? fullName(other(c)!) : "?"}
+              {canEdit && <button onClick={() => run(() => deleteConstraint(eventId, c.id).then(() => router.refresh()))} aria-label="Remove">×</button>}
+            </span>
+          ))}
+        </div>
+        {canEdit && (
+          <div className="mt-2 flex gap-2">
+            <Select value={apartWith} onChange={(e) => setApartWith(e.target.value)}>
+              <option value="">Choose a guest…</option>
+              {guests.filter((x) => x.id !== g.id).sort((a, b) => fullName(a).localeCompare(fullName(b))).map((x) => <option key={x.id} value={x.id}>{fullName(x)}</option>)}
+            </Select>
+            <Button variant="secondary" disabled={!apartWith} onClick={() => run(async () => { await addConstraint(eventId, "apart", g.id, apartWith); setApartWith(""); router.refresh(); })}>Add</Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

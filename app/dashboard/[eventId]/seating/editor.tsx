@@ -613,7 +613,7 @@ export function SeatingEditor(props: EditorProps) {
               </div>
               {layout.share_enabled && (
                 <div className="mt-2 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-stone-600">Include names &amp; meals by table
+                  <div className="flex items-center justify-between text-xs text-stone-600">Include names by table
                     <Toggle on={layout.share_seating} onChange={(v) => patchLayout({ share_seating: v })} />
                   </div>
                   <div className="flex gap-1">
