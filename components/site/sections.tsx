@@ -113,7 +113,7 @@ export function SiteSections({ event, sessions, sections, theme, rsvp, invalidTo
             );
         }
       })}
-      <footer className="py-10 text-center text-xs opacity-50">Made with Celebra</footer>
+      <footer className="py-10 text-center text-xs opacity-50">Made with Celebrate</footer>
     </main>
   );
 }

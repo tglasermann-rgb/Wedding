@@ -1,5 +1,5 @@
 /**
- * Celebra brand mark: a circle of people seen from above. Nine dots gather
+ * Celebrate brand mark: a circle of people seen from above. Nine dots gather
  * into a C; the marigold dot is the guest who just said yes.
  */
 const SEATS: [number, number][] = [
@@ -31,7 +31,10 @@ export function Logo({ size = 28, variant = "color", className }: { size?: numbe
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
       <Mark size={size} variant={variant} />
-      <span className={`font-display font-bold tracking-[-0.04em] leading-none ${color}`} style={{ fontSize: size * 0.78 }}>celebra</span>
+      {/* "celebrate" in English, "celebra te" in Spanish: the marigold "te" (you) matches the guest dot. */}
+      <span className={`font-display font-bold tracking-[-0.045em] leading-none ${color}`} style={{ fontSize: size * 0.78 }} aria-label="Celebrate">
+        celebra<span className={variant === "mono" ? undefined : "text-marigold"}>te</span>
+      </span>
     </span>
   );
 }
