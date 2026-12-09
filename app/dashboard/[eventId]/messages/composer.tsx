@@ -5,6 +5,7 @@ import { renderTemplate } from "@/lib/messaging/render-template";
 import type { SessionRow } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { countRecipients, sendComposed } from "./compose-actions";
+import { ManualWhatsApp } from "./manual-whatsapp";
 
 type Channel = "whatsapp" | "email";
 type Status = "pending" | "maybe" | "yes" | "no";
@@ -43,8 +44,9 @@ const VARS: [string, string][] = [
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false }: {
   eventId: string;
+  waAuto?: boolean;
   sessions: SessionRow[];
   sample: Record<string, string>;
   sendingEnabled: boolean;
@@ -58,6 +60,8 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
   const [kids, setKids] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [waMode, setWaMode] = useState<"mine" | "auto">(waAuto ? "auto" : "mine");
+  const manual = channel === "whatsapp" && waMode === "mine";
   const [count, setCount] = useState<{ recipients: number; skipped: number } | null>(null);
   const [, startCount] = useTransition();
   const [state, formAction, sending] = useActionState(sendComposed.bind(null, eventId), null);
@@ -141,6 +145,19 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
               ))}
             </div>
             {channel === "whatsapp" && (
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                {([["mine", "From my WhatsApp"], ["auto", "Automatic (Celebrate number)"]] as const).map(([m, l]) => (
+                  <button key={m} type="button" onClick={() => setWaMode(m)} className={`rounded-full px-3.5 py-1.5 font-medium transition ${waMode === m ? "bg-[#128c7e] text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
+                ))}
+              </div>
+            )}
+            {manual && (
+              <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, so it feels personal and replies come straight to you. We open WhatsApp with each guest&rsquo;s message ready; you tap send.</p>
+            )}
+            {channel === "whatsapp" && !manual && !waAuto && (
+              <p className="mt-2 text-xs text-amber-700">The Celebrate WhatsApp number isn&rsquo;t connected yet. Use &ldquo;From my WhatsApp&rdquo; for now.</p>
+            )}
+            {channel === "whatsapp" && !manual && (
               <p className="mt-2 text-xs text-stone-500">WhatsApp sends through your approved template <code className="rounded bg-stone-100 px-1">{preset.wa}</code>; the words above fill in its blanks in order.</p>
             )}
           </div>
@@ -170,18 +187,22 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
                 {count === null ? "Counting…" : <><b className="font-display text-2xl tabular-nums">{count.recipients}</b> <span className="text-stone-600">{count.recipients === 1 ? "person" : "people"} will get it</span></>}
                 {count && count.skipped > 0 && <span className="block text-xs text-stone-500">{count.skipped} skipped: no {channel === "email" ? "email" : "phone"} on file</span>}
               </p>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>
+              {!manual && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>}
             </div>
-            {schedule && <input type="datetime-local" name="scheduled_at" required className="mt-3 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />}
+            {schedule && !manual && <input type="datetime-local" name="scheduled_at" required className="mt-3 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />}
             <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
               <input type="checkbox" name="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 accent-[#2e1f3a]" />
               <span>I confirm these guests know me and expect to hear from me about this event.</span>
             </label>
-            <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
+{manual ? (
+              <ManualWhatsApp eventId={eventId} count={count?.recipients ?? 0} consent={consent} buildForm={() => new FormData(formRef.current!)} />
+            ) : (
+                        <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
               <Icon name="send" width={18} height={18} />
               {sending ? "Sending…" : schedule ? "Schedule message" : `Send to ${count?.recipients ?? 0}`}
             </button>
-            {!sendingEnabled && <p className="mt-2 text-center text-xs text-stone-500">This event is a draft, so nothing actually goes out until it&rsquo;s activated.</p>}
+            )}
+            {!sendingEnabled && !manual && <p className="mt-2 text-center text-xs text-stone-500">This event is a draft, so nothing actually goes out until it&rsquo;s activated.</p>}
             {state?.message && <p role="status" className={`mt-3 rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-olive/15 text-emerald-800" : "bg-red-50 text-red-700"}`}>{state.message}</p>}
           </div>
         </div>
@@ -200,9 +221,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
                   {linkified}
                   <span className="ml-2 text-[10px] text-stone-400">9:41 ✓✓</span>
                 </div>
-                <div className="mt-1 grid max-w-[88%] grid-cols-3 gap-1">
+                {!manual && <div className="mt-1 grid max-w-[88%] grid-cols-3 gap-1">
                   {["Yes", "No", "Maybe"].map((b) => <span key={b} className="rounded-lg bg-white py-1.5 text-center text-sm font-semibold text-[#128c7e] shadow-sm">{b}</span>)}
-                </div>
+                </div>}
               </div>
             </div>
           ) : (

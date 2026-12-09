@@ -31,7 +31,9 @@ export async function enqueue(
   const guests = await loadGuests(sb, p.eventId);
   const { recipients, skippedNoContact } = resolveAudience(guests, p.audience, tpl.channel);
 
-  const { count: used } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("event_id", p.eventId);
+  // Messages the host sent from their own WhatsApp (provider "manual") don't use credits.
+  const { count: used } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("event_id", p.eventId)
+    .or("provider_message_id.is.null,provider_message_id.neq.manual");
   const remaining = (event.limits?.max_messages ?? 0) - (used ?? 0);
   if (recipients.length > remaining) throw new Error(`Not enough message credits left (${Math.max(remaining, 0)} remaining).`);
 
