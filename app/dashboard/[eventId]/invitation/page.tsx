@@ -7,7 +7,7 @@ export const metadata = { title: "Invitation" };
 
 export default async function InvitationPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, user, event, canEdit } = await requireEvent(eventId);
   const [{ data: site }, { data: hh }] = await Promise.all([
     supabase.from("event_sites").select("invitation").eq("event_id", eventId).maybeSingle(),
     supabase.from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle(),
@@ -23,6 +23,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ eve
       data={{ ...d!.data, guestName: hh?.name ?? "The Smith family" }}
       previewUrl={`/${event.slug}/invite${hh?.token ? `?i=${hh.token}` : ""}`}
       sitePublished={d?.sitePublished ?? false}
+      myEmail={user.email ?? ""}
     />
   );
 }

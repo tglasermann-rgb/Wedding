@@ -16,7 +16,7 @@ const ENVELOPE_CHIPS = ["{guest}", "Dear {guest}", "For {guest}", "To our deares
 const MAX_AUDIO = 15 * 1024 * 1024;
 const MAX_IMAGE = 10 * 1024 * 1024;
 
-export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished }: {
+export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished, myEmail }: {
   eventId: string;
   canEdit: boolean;
   ev: { type: EventType; hosts: string | null; title: string; slug: string };
@@ -24,12 +24,15 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   data: InviteData;
   previewUrl: string;
   sitePublished: boolean;
+  myEmail: string;
 }) {
   const [s, setS] = useState<InvitationSettings>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
   const [replay, setReplay] = useState(0);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testOpen, setTestOpen] = useState(false);
+  const [testTo, setTestTo] = useState(myEmail);
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const inv = useMemo(() => resolveInvitation(s, ev), [s, ev]);
@@ -77,7 +80,8 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   async function test() {
     setBusy("test");
     try {
-      const r = await sendTestInvitation(eventId);
+      const r = await sendTestInvitation(eventId, testTo.trim());
+      if (r.ok) setTestOpen(false);
       setMsg({ ok: r.ok, text: r.message });
     } catch {
       setMsg({ ok: false, text: "Couldn't send the test — please reload the page and try again." });
@@ -98,8 +102,8 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
         <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200">Preview as a guest ↗</a>
         {canEdit && (
           <>
-            <button type="button" onClick={test} disabled={busy === "test" || dirty} title={dirty ? "Save first" : undefined} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200 disabled:opacity-40">
-              {busy === "test" ? "Sending…" : "Email me a test"}
+            <button type="button" onClick={() => setTestOpen((o) => !o)} disabled={dirty} title={dirty ? "Save first" : undefined} aria-expanded={testOpen} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200 disabled:opacity-40">
+              Send a test email
             </button>
             <button type="button" onClick={save} disabled={!dirty || saving} className="rounded-full bg-aubergine px-5 py-2 text-sm font-semibold text-linen shadow disabled:opacity-40">
               {saving ? "Saving…" : dirty ? "Save" : "Saved"}
@@ -107,6 +111,25 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
           </>
         )}
       </div>
+      {canEdit && testOpen && !dirty && (
+        <form
+          onSubmit={(e) => { e.preventDefault(); test(); }}
+          className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:mx-6"
+        >
+          <label htmlFor="test-to" className="text-sm font-medium text-stone-700">Send the test to</label>
+          <input
+            id="test-to" type="email" required autoFocus value={testTo} onChange={(e) => setTestTo(e.target.value)}
+            placeholder="name@example.com" className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm sm:max-w-xs"
+          />
+          <button type="submit" disabled={busy === "test" || !testTo.trim()} className="rounded-full bg-aubergine px-4 py-1.5 text-sm font-semibold text-linen disabled:opacity-40">
+            {busy === "test" ? "Sending…" : "Send"}
+          </button>
+          {myEmail && testTo.trim().toLowerCase() !== myEmail.toLowerCase() && (
+            <button type="button" onClick={() => setTestTo(myEmail)} className="text-xs text-stone-500 underline">Use my email</button>
+          )}
+          <p className="basis-full text-xs text-stone-500">It arrives exactly as your first guest would get it, marked “[Test]”.</p>
+        </form>
+      )}
       {msg && <p role="status" className={`mx-4 mt-3 rounded-lg px-3 py-2 text-sm sm:mx-6 ${msg.ok ? "bg-olive/15 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
       {!sitePublished && <p className="mx-4 mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:mx-6">Publish your website so the RSVP button on the invitation works.</p>}
 
