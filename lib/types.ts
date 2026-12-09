@@ -26,6 +26,8 @@ export interface EventRow {
   final_count_due: string | null;
   final_count: number | null;
   final_count_at: string | null;
+  photo_token: string;
+  photos_enabled: boolean;
   created_at: string;
 }
 
@@ -69,6 +71,7 @@ export interface GuestRow {
   meal: string | null;
   tags: string[];
   needs: string[];
+  checked_in_at: string | null;
 }
 
 export interface RsvpRow {
@@ -197,4 +200,16 @@ export interface SeatingConstraintRow {
 export interface GuestWithContext extends GuestRow {
   household: Pick<HouseholdRow, "id" | "name" | "token" | "side" | "tags">;
   rsvps: Pick<RsvpRow, "session_id" | "status">[];
+}
+
+export interface PhotoRow {
+  id: string;
+  event_id: string;
+  path: string;
+  uploader_name: string | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  hidden: boolean;
+  created_at: string;
 }
