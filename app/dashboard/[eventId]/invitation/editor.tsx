@@ -3,20 +3,31 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ACCENT_COLORS, CARD_COLORS, DESIGN_IDS, DESIGNS, ENVELOPES, LINERS, SEALS, envelopeWords, linerBackground, resolveInvitation,
-  type DesignId, type EnvelopeId, type InvitationSettings, type LinerId, type SealId,
+  ACCENT_COLORS, BACKDROPS, CARD_COLORS, DESIGN_IDS, DESIGNS, EFFECTS, ENVELOPE_FONTS, ENVELOPES, LINERS, NAME_FONTS, SEAL_MARKS, SEALS, SHAPES, STAMPS, TEXTURES,
+  envelopeWords, linerBackground, resolveInvitation,
+  type BackdropId, type DesignId, type EffectId, type EnvelopeId, type InvitationSettings, type LinerId, type SealId, type SealMark, type ShapeId, type StampId, type TextureId,
 } from "@/lib/invitation";
+import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import type { EventType } from "@/lib/types";
 import { fontsHref, type FontName } from "@/lib/site/templates";
 import { Invitation, type InviteData } from "@/components/invite/invitation";
 import { saveInvitation, sendTestInvitation } from "./actions";
 
-const ALL_FONTS = [...new Set<FontName>([...DESIGN_IDS.flatMap((d) => [DESIGNS[d].heading, DESIGNS[d].body]), "Pinyon Script"])];
+const ALL_FONTS = [...new Set<FontName>([...DESIGN_IDS.flatMap((d) => [DESIGNS[d].heading, DESIGNS[d].body]), ...ENVELOPE_FONTS, ...NAME_FONTS])];
+const EFFECT_ICONS: Record<EffectId, string> = { petals: "🌸", confetti: "🎊", gold: "✨", hearts: "💕", stars: "⭐", bubbles: "🫧", butterflies: "🦋", none: "—" };
+const BACKDROP_PREVIEW: Record<BackdropId, string> = {
+  glow: "radial-gradient(circle at 50% 0%, #fff, #e9dfd3)",
+  photo: "linear-gradient(135deg, #8a7a6a, #3d3530)",
+  night: "radial-gradient(1px 1px at 30% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(circle at 50% 0%, #26305a, #0b1022)",
+  sunset: "linear-gradient(180deg, #fbd3a6, #f4a7a0 40%, #b98bb5 75%, #6f6aa8)",
+  garden: "radial-gradient(ellipse 6px 3px at 30% 40%, #7d9a6a 60%, transparent 62%) 0 0/18px 18px, #eef0e6",
+  silk: "linear-gradient(115deg, #e9e0f0, #fff 40%, #e6dcef 60%, #d7cbe3)",
+};
 const ENVELOPE_CHIPS = ["{guest}", "Dear {guest}", "For {guest}", "To our dearest {guest}"];
 const MAX_AUDIO = 15 * 1024 * 1024;
 const MAX_IMAGE = 10 * 1024 * 1024;
 
-export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished, myEmail }: {
+export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished, myEmail, siteLogoUrl }: {
   eventId: string;
   canEdit: boolean;
   ev: { type: EventType; hosts: string | null; title: string; slug: string };
@@ -25,6 +36,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   previewUrl: string;
   sitePublished: boolean;
   myEmail: string;
+  siteLogoUrl: string;
 }) {
   const [s, setS] = useState<InvitationSettings>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
@@ -35,8 +47,10 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   const [testTo, setTestTo] = useState(myEmail);
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
-  const inv = useMemo(() => resolveInvitation(s, ev), [s, ev]);
+  const inv = useMemo(() => resolveInvitation(s, ev, siteLogoUrl), [s, ev, siteLogoUrl]);
   const dirty = JSON.stringify(s) !== saved;
+  let panel = 0;
+  const num = () => ++panel;
   const set = (patch: Partial<InvitationSettings>) => setS((x) => ({ ...x, ...patch }));
 
   // Show the closed envelope when the envelope changes, and the open card when the card changes.
@@ -65,7 +79,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
   }, [dirty, canEdit]);
 
-  async function upload(file: File, kind: "music" | "card"): Promise<string | null> {
+  async function upload(file: File, kind: "music" | "card" | "seal"): Promise<string | null> {
     const limit = kind === "music" ? MAX_AUDIO : MAX_IMAGE;
     if (file.size > limit) { setMsg({ ok: false, text: `That file is too big (max ${limit / 1024 / 1024} MB).` }); return null; }
     setBusy(kind);
@@ -136,7 +150,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
       <div className="grid gap-6 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_440px]">
         <fieldset disabled={!canEdit} className="min-w-0 space-y-6">
           {/* 1. Card design */}
-          <Panel n={1} title="Choose your card">
+          <Panel n={num()} title="Choose your card">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
               {DESIGN_IDS.map((id) => (
                 <DesignTile key={id} id={id} hosts={data.hosts} active={!inv.cardImageUrl && inv.design === id}
@@ -166,7 +180,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
 
           {/* 2. Colors */}
           {!inv.cardImageUrl && (
-            <Panel n={2} title="Card colors">
+            <Panel n={num()} title="Card colors">
               <p className="mb-2 text-sm font-medium">Card</p>
               <Swatches colors={CARD_COLORS} value={inv.cardColor} onPick={(c) => look("card", { cardColor: c })} />
               <p className="mb-2 mt-4 text-sm font-medium">Details &amp; buttons</p>
@@ -179,7 +193,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
 
           {/* 3. Wording */}
           {!inv.cardImageUrl && (
-            <Panel n={3} title="Wording">
+            <Panel n={num()} title="Wording">
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField label="Small line above the names" value={inv.intro} placeholder="Together with their families" maxLength={120} onChange={(v) => look("card", { intro: v })} />
                 <TextField label="Line under the names" value={inv.line} onChange={(v) => look("card", { line: v })} />
@@ -192,8 +206,44 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
             </Panel>
           )}
 
+          {/* Style & finish */}
+          {!inv.cardImageUrl && (
+            <Panel n={num()} title="Style & finish">
+              <p className="mb-2 text-sm font-medium">Card shape</p>
+              <Chips<ShapeId> options={SHAPES} value={inv.shape} onPick={(id) => look("card", { shape: id })}
+                render={(id) => <ShapeIcon id={id} />} />
+
+              <p className="mb-2 mt-5 text-sm font-medium">Paper finish</p>
+              <Chips<TextureId> options={TEXTURES} value={inv.texture} onPick={(id) => look("card", { texture: id })} />
+
+              <p className="mb-2 mt-5 text-sm font-medium">Font for your names</p>
+              <div className="flex flex-wrap gap-2">
+                <FontChip label="Design's own" font={DESIGNS[inv.design].heading} active={!inv.namesFont} sample={data.hosts} onClick={() => look("card", { namesFont: "" })} />
+                {NAME_FONTS.map((f) => (
+                  <FontChip key={f} label={f} font={f} active={inv.namesFont === f} sample={data.hosts} onClick={() => look("card", { namesFont: f })} />
+                ))}
+              </div>
+
+              <p className="mb-2 mt-5 text-sm font-medium">When the card comes out</p>
+              <Chips<EffectId> options={EFFECTS} value={inv.effect} onPick={(id) => look("card", { effect: id })}
+                render={(id) => <span className="text-lg leading-none">{EFFECT_ICONS[id]}</span>} />
+
+              <p className="mb-2 mt-5 text-sm font-medium">Background behind the envelope</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(BACKDROPS) as BackdropId[]).map((id) => (
+                  <button key={id} type="button" onClick={() => look("envelope", { backdrop: id })} title={BACKDROPS[id].label}
+                    className={`flex flex-col items-center gap-1 rounded-xl p-1 text-xs ${inv.backdrop === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:ring-stone-400"}`}>
+                    <span className="block h-10 w-16 rounded-lg" style={{ background: id === "photo" && data.photoUrl ? `center/cover url("${data.photoUrl}")` : BACKDROP_PREVIEW[id] }} />
+                    {BACKDROPS[id].label}
+                  </button>
+                ))}
+              </div>
+              {inv.backdrop === "photo" && !data.photoUrl && <p className="mt-2 text-xs text-amber-700">Add a cover photo in Website to use it here.</p>}
+            </Panel>
+          )}
+
           {/* 4. Envelope */}
-          <Panel n={inv.cardImageUrl ? 2 : 4} title="Envelope">
+          <Panel n={num()} title="Envelope">
             <TextField label="Written on the envelope" value={inv.envelopeText} maxLength={80} onChange={(v) => look("envelope", { envelopeText: v })} />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {ENVELOPE_CHIPS.map((c) => (
@@ -201,6 +251,13 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
               ))}
             </div>
             <p className="mt-1 text-xs text-stone-500"><code className="rounded bg-stone-100 px-1">{"{guest}"}</code> becomes each guest&rsquo;s name, e.g. &ldquo;{envelopeWords(inv.envelopeText, data.guestName)}&rdquo;.</p>
+
+            <p className="mb-2 mt-5 text-sm font-medium">Handwriting</p>
+            <div className="flex flex-wrap gap-2">
+              {ENVELOPE_FONTS.map((f) => (
+                <FontChip key={f} label={f} font={f} active={inv.envelopeFont === f} sample={envelopeWords(inv.envelopeText, data.guestName)} onClick={() => look("envelope", { envelopeFont: f })} />
+              ))}
+            </div>
 
             <p className="mb-2 mt-5 text-sm font-medium">Paper</p>
             <div className="flex flex-wrap gap-2">
@@ -216,27 +273,66 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
               {(Object.keys(LINERS) as LinerId[]).map((id) => (
                 <button key={id} type="button" title={LINERS[id].label} onClick={() => { set({ liner: id }); setOpen(false); setReplay((r) => r + 1); }}
                   className={`h-10 w-14 rounded-md ring-offset-2 transition ${inv.liner === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:scale-105"}`}
-                  style={{ background: linerBackground(id, inv.accentColor, ENVELOPES[inv.envelope].paper) }} />
+                  style={{ background: linerBackground(id, inv.accentColor, ENVELOPES[inv.envelope].paper, { photoUrl: data.photoUrl, initials: inv.initials }) }} />
               ))}
             </div>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_140px]">
-              <div>
-                <p className="mb-2 text-sm font-medium">Wax seal</p>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(SEALS) as SealId[]).map((id) => (
-                    <button key={id} type="button" title={SEALS[id].label} onClick={() => look("envelope", { seal: id })}
-                      className={`size-10 rounded-full ring-offset-2 transition ${inv.seal === id ? "ring-2 ring-aubergine" : "hover:scale-105"}`}
-                      style={{ background: `radial-gradient(circle at 35% 30%, #ffffff66, ${SEALS[id].wax} 45%)` }} />
-                  ))}
-                </div>
+            <p className="mb-2 mt-5 text-sm font-medium">Wax seal color</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(SEALS) as SealId[]).map((id) => (
+                <button key={id} type="button" title={SEALS[id].label} onClick={() => look("envelope", { seal: id })}
+                  className={`size-10 rounded-full ring-offset-2 transition ${inv.seal === id ? "ring-2 ring-aubergine" : "hover:scale-105"}`}
+                  style={{ background: `radial-gradient(circle at 35% 30%, #ffffff66, ${SEALS[id].wax} 45%)` }} />
+              ))}
+            </div>
+
+            <p className="mb-2 mt-5 text-sm font-medium">Pressed into the seal</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(SEAL_MARKS) as SealMark[]).map((id) => (
+                <button key={id} type="button" onClick={() => look("envelope", { sealMark: id })}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs ${inv.sealMark === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:ring-stone-400"}`}>
+                  <SealPreview mark={id} wax={SEALS[inv.seal].wax} logo={inv.sealImageUrl} initials={inv.initials} />
+                  {SEAL_MARKS[id].label}
+                </button>
+              ))}
+            </div>
+            {inv.sealMark === "initials" && (
+              <div className="mt-3 max-w-[180px]"><TextField label="Seal initials" value={inv.initials} maxLength={4} onChange={(v) => look("envelope", { initials: v })} /></div>
+            )}
+            {inv.sealMark === "logo" && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                {inv.sealImageUrl
+                  ? <span className="text-stone-600">{s.sealImageUrl ? "Using the logo you uploaded for the seal." : "Using your wedding logo from Website."}</span>
+                  : <span className="text-amber-700">No logo yet — upload one (or add it in Website).</span>}
+                <label className="cursor-pointer rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold hover:bg-stone-200">
+                  {busy === "seal" ? "Uploading…" : inv.sealImageUrl ? "Use a different logo" : "Upload a logo"}
+                  <input type="file" accept="image/png,image/svg+xml,image/webp" className="sr-only" onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = "";
+                    if (f) { const url = await upload(f, "seal"); if (url) look("envelope", { sealImageUrl: url, sealMark: "logo" }); }
+                  }} />
+                </label>
+                {s.sealImageUrl && siteLogoUrl && (
+                  <button type="button" onClick={() => look("envelope", { sealImageUrl: "" })} className="text-xs text-stone-600 underline">Use my website logo</button>
+                )}
+                <p className="basis-full text-xs text-stone-500">Looks best with a transparent PNG or SVG — the logo is pressed into the wax.</p>
               </div>
-              <TextField label="Seal initials" value={inv.initials} maxLength={4} onChange={(v) => look("envelope", { initials: v })} />
+            )}
+
+            <p className="mb-2 mt-5 text-sm font-medium">Postage stamp</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(STAMPS) as StampId[]).map((id) => (
+                <button key={id} type="button" onClick={() => look("envelope", { stamp: id })} title={STAMPS[id].label}
+                  className={`flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs ${inv.stamp === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:ring-stone-400"}`}>
+                  {id === "none" ? <span className="grid h-9 w-8 place-items-center text-stone-400">—</span>
+                    : <span className="block h-9 w-8 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${svgDataUri(stampSvg(id, inv.accentColor))}")` }} />}
+                  {STAMPS[id].label}
+                </button>
+              ))}
             </div>
           </Panel>
 
           {/* 5. Music */}
-          <Panel n={inv.cardImageUrl ? 3 : 5} title="Music">
+          <Panel n={num()} title="Music">
             <p className="text-sm text-stone-600">Plays when the guest opens the envelope. Upload an MP3 of a song you have the rights to use.</p>
             {inv.musicUrl ? (
               <div className="mt-3 space-y-3">
@@ -328,5 +424,56 @@ function DesignTile({ id, hosts, active, onClick }: { id: DesignId; hosts: strin
       </span>
       <span className="mt-1.5 block text-center text-xs font-semibold">{d.label}</span>
     </button>
+  );
+}
+
+function Chips<T extends string>({ options, value, onPick, render }: { options: Record<T, { label: string }>; value: T; onPick: (id: T) => void; render?: (id: T) => React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(Object.keys(options) as T[]).map((id) => (
+        <button key={id} type="button" onClick={() => onPick(id)}
+          className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition ${value === id ? "bg-aubergine text-linen" : "bg-stone-100 hover:bg-stone-200"}`}>
+          {render?.(id)}{options[id].label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FontChip({ label, font, sample, active, onClick }: { label: string; font: string; sample: string; active: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} title={label}
+      className={`flex min-w-[118px] flex-col items-start rounded-xl px-3 py-2 text-left transition ${active ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:ring-stone-400"}`}>
+      <span className="max-w-[150px] truncate text-xl leading-tight" style={{ fontFamily: `'${font}', serif` }}>{sample || "Your names"}</span>
+      <span className="text-[11px] text-stone-500">{label}</span>
+    </button>
+  );
+}
+
+function ShapeIcon({ id }: { id: ShapeId }) {
+  const common = { width: 16, height: 20, viewBox: "0 0 16 20", fill: "none", stroke: "currentColor", strokeWidth: 1.4 } as const;
+  switch (id) {
+    case "rounded": return <svg {...common}><rect x="1" y="1" width="14" height="18" rx="4" /></svg>;
+    case "arch": return <svg {...common}><path d="M1 19V8a7 7 0 0 1 14 0v11z" /></svg>;
+    case "scallop": return <svg {...common}><path d="M2 3a1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 1 3 0v14a1.5 1.5 0 0 1-3 0 1.5 1.5 0 0 1-3 0 1.5 1.5 0 0 1-3 0 1.5 1.5 0 0 1-3 0z" /></svg>;
+    case "deckle": return <svg {...common}><path d="M1 1l3 .6 3-.5 3 .6 3-.5 2 .4-.4 3 .5 3-.5 3 .5 3-.4 3 .3 2-3-.5-3 .6-3-.6-3 .5-2-.4.4-3-.5-3 .5-3-.4-3z" /></svg>;
+    case "ticket": return <svg {...common}><path d="M1 1h14v7a2 2 0 0 0 0 4v7H1v-7a2 2 0 0 0 0-4z" /></svg>;
+    default: return <svg {...common}><rect x="1" y="1" width="14" height="18" /></svg>;
+  }
+}
+
+function SealPreview({ mark, wax, logo, initials }: { mark: SealMark; wax: string; logo: string; initials: string }) {
+  const deep = `color-mix(in srgb, ${wax} 60%, #000)`;
+  return (
+    <span className="relative grid size-11 place-items-center rounded-full shadow" style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, ${wax} 45%, color-mix(in srgb, ${wax} 70%, #000))` }}>
+      {mark === "logo" ? (
+        logo ? <i className="block size-7" style={{ background: deep, maskImage: `url("${logo}")`, WebkitMaskImage: `url("${logo}")`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }} />
+          : <span className="text-[10px] text-white/80">logo</span>
+      ) : mark === "initials" ? (
+        <span className="text-xs text-white/85" style={{ fontFamily: "Georgia, serif" }}>{initials}</span>
+      ) : (
+        <svg viewBox="0 0 100 100" className="size-6" style={{ fill: deep }}><path d={SEAL_PATHS[mark]} /></svg>
+      )}
+    </span>
   );
 }

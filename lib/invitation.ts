@@ -12,6 +12,12 @@ export const ENVELOPES = {
   silver: { label: "Silver", paper: "#dcdcdf", shade: "#c6c6cb", ink: "#36363c" },
   midnight: { label: "Midnight", paper: "#1f2538", shade: "#161b2b", ink: "#efe6d2" },
   black: { label: "Black", paper: "#1c1c1e", shade: "#111113", ink: "#e9dcc0" },
+  white: { label: "Pure white", paper: "#fbfbf9", shade: "#ececea", ink: "#2c2c2c" },
+  champagne: { label: "Champagne", paper: "#ecdcbc", shade: "#dccaa4", ink: "#4a3a22" },
+  lavender: { label: "Lavender", paper: "#ddd5e8", shade: "#cbc0db", ink: "#3c3250" },
+  terracotta: { label: "Terracotta", paper: "#c9876a", shade: "#b67455", ink: "#fbf1e6" },
+  emerald: { label: "Emerald", paper: "#1f4a3c", shade: "#163a2f", ink: "#efe2c4" },
+  burgundy: { label: "Burgundy", paper: "#5e1a26", shade: "#4a121d", ink: "#f1dfc8" },
 } as const;
 export type EnvelopeId = keyof typeof ENVELOPES;
 
@@ -22,6 +28,12 @@ export const LINERS = {
   stripes: { label: "Stripes" },
   confetti: { label: "Confetti" },
   botanical: { label: "Botanical" },
+  marble: { label: "Marble" },
+  watercolor: { label: "Watercolor" },
+  stars: { label: "Starry" },
+  gingham: { label: "Gingham" },
+  monogram: { label: "Your initials" },
+  photo: { label: "Your photo" },
   plain: { label: "Solid color" },
 } as const;
 export type LinerId = keyof typeof LINERS;
@@ -33,8 +45,90 @@ export const SEALS = {
   forest: { label: "Forest", wax: "#2f4a36" },
   rose: { label: "Rose", wax: "#c7857f" },
   black: { label: "Black", wax: "#26262a" },
+  emerald: { label: "Emerald", wax: "#1f5c45" },
+  plum: { label: "Plum", wax: "#5a2a5c" },
+  blush: { label: "Blush", wax: "#e2a9a4" },
+  copper: { label: "Copper", wax: "#a8592f" },
+  silver: { label: "Silver", wax: "#9a9ca3" },
+  pearl: { label: "Pearl", wax: "#e9e4da" },
 } as const;
 export type SealId = keyof typeof SEALS;
+
+/** What is pressed into the wax. "logo" uses the couple's logo (uploaded here, or the website logo). */
+export const SEAL_MARKS = {
+  logo: { label: "Your logo" },
+  initials: { label: "Initials" },
+  heart: { label: "Heart" },
+  floral: { label: "Flower" },
+  star: { label: "Star" },
+} as const;
+export type SealMark = keyof typeof SEAL_MARKS;
+
+/** Handwriting on the envelope. */
+export const ENVELOPE_FONTS = ["Pinyon Script", "Great Vibes", "Parisienne", "Italiana", "Cinzel", "Cormorant Garamond"] as const satisfies readonly FontName[];
+
+/** Postage stamp in the corner of the envelope. */
+export const STAMPS = {
+  none: { label: "No stamp" },
+  love: { label: "Love" },
+  floral: { label: "Flowers" },
+  dove: { label: "Doves" },
+  postmark: { label: "Postmark" },
+} as const;
+export type StampId = keyof typeof STAMPS;
+
+/** Card silhouette. */
+export const SHAPES = {
+  rect: { label: "Classic" },
+  rounded: { label: "Rounded" },
+  arch: { label: "Arch" },
+  scallop: { label: "Scalloped" },
+  deckle: { label: "Deckled edge" },
+  ticket: { label: "Ticket" },
+} as const;
+export type ShapeId = keyof typeof SHAPES;
+
+/** Paper finish on the card. */
+export const TEXTURES = {
+  smooth: { label: "Smooth" },
+  cotton: { label: "Cotton paper" },
+  linen: { label: "Linen" },
+  marble: { label: "Marble" },
+  shimmer: { label: "Shimmer" },
+  glitter: { label: "Glitter" },
+} as const;
+export type TextureId = keyof typeof TEXTURES;
+
+/** Fonts the couple can pick for their names (overrides the design's). */
+export const NAME_FONTS = [
+  "Pinyon Script", "Great Vibes", "Parisienne", "Cormorant Garamond", "Playfair Display", "Bodoni Moda",
+  "Italiana", "Cinzel", "Poiret One", "Syne", "DM Serif Display", "Instrument Serif",
+] as const satisfies readonly FontName[];
+const SCRIPT_FONTS: readonly string[] = ["Pinyon Script", "Great Vibes", "Parisienne"];
+
+/** What flies once the card is out. */
+export const EFFECTS = {
+  petals: { label: "Rose petals" },
+  confetti: { label: "Confetti" },
+  gold: { label: "Gold flakes" },
+  hearts: { label: "Hearts" },
+  stars: { label: "Twinkling stars" },
+  bubbles: { label: "Bubbles" },
+  butterflies: { label: "Butterflies" },
+  none: { label: "Nothing" },
+} as const;
+export type EffectId = keyof typeof EFFECTS;
+
+/** Background of the page behind the envelope. */
+export const BACKDROPS = {
+  glow: { label: "Soft glow" },
+  photo: { label: "Your photo" },
+  night: { label: "Starry night" },
+  sunset: { label: "Sunset" },
+  garden: { label: "Garden" },
+  silk: { label: "Silk" },
+} as const;
+export type BackdropId = keyof typeof BACKDROPS;
 
 /** The ten card designs. Each has its own fonts, default colors and ornaments; colors can be overridden. */
 export const DESIGNS = {
@@ -66,12 +160,16 @@ export const isDark = (hex: string) => lum(hex) < 0.18;
 export function cardVars(inv: ResolvedInvitation): Record<string, string> {
   const d = DESIGNS[inv.design];
   const dark = isDark(inv.cardColor);
+  const names = inv.namesFont || d.heading;
+  const namesScript = inv.namesFont ? SCRIPT_FONTS.includes(inv.namesFont) : d.script;
   return {
     "--card-bg": inv.cardColor,
     "--card-ink": dark ? "#f4eee2" : "#2a2622",
     "--card-accent": inv.accentColor,
     "--card-on-accent": lum(inv.accentColor) > 0.45 ? "#1a1a1a" : "#ffffff",
     "--card-heading": `'${d.heading}', ${d.script ? "cursive" : "Georgia, serif"}`,
+    "--card-names": `'${names}', ${namesScript ? "cursive" : "Georgia, serif"}`,
+    "--env-font": `'${inv.envelopeFont}', ${SCRIPT_FONTS.includes(inv.envelopeFont) ? "cursive" : "Georgia, serif"}`,
     "--card-body": `'${d.body}', Georgia, serif`,
     // Script fonts are for names only; dates use the body font.
     "--card-date": d.script ? `'${d.body}', Georgia, serif` : `'${d.heading}', Georgia, serif`,
@@ -80,7 +178,8 @@ export function cardVars(inv: ResolvedInvitation): Record<string, string> {
 }
 
 /** Fonts the invitation page needs (card design + envelope handwriting). */
-export const inviteFonts = (inv: ResolvedInvitation): FontName[] => [...new Set<FontName>([DESIGNS[inv.design].heading, DESIGNS[inv.design].body, "Pinyon Script"])];
+export const inviteFonts = (inv: ResolvedInvitation): FontName[] =>
+  [...new Set<FontName>([DESIGNS[inv.design].heading, DESIGNS[inv.design].body, inv.envelopeFont, ...(inv.namesFont ? [inv.namesFont] : [])])];
 
 /** The words written on the envelope; {guest} becomes the household's name. */
 export const envelopeWords = (text: string, guest: string | null) => text.replace(/\{guest\}/gi, guest ?? "Our dear guest").trim() || (guest ?? "You're invited");
@@ -103,6 +202,15 @@ export const invitationSchema = z.object({
   showPhoto: z.boolean().optional(),
   musicUrl: z.string().url().max(500).or(z.literal("")).optional(),
   musicTitle: z.string().max(80).optional(),
+  sealMark: enumOf(SEAL_MARKS).optional(),
+  sealImageUrl: z.string().url().max(500).or(z.literal("")).optional(),
+  envelopeFont: z.enum(ENVELOPE_FONTS).optional(),
+  stamp: enumOf(STAMPS).optional(),
+  shape: enumOf(SHAPES).optional(),
+  texture: enumOf(TEXTURES).optional(),
+  namesFont: z.enum(NAME_FONTS).or(z.literal("")).optional(),
+  effect: enumOf(EFFECTS).optional(),
+  backdrop: enumOf(BACKDROPS).optional(),
 });
 export type InvitationSettings = z.infer<typeof invitationSchema>;
 
@@ -110,6 +218,9 @@ export interface ResolvedInvitation {
   design: DesignId; cardColor: string; accentColor: string; cardImageUrl: string; envelopeText: string;
   envelope: EnvelopeId; liner: LinerId; seal: SealId; initials: string;
   intro: string; line: string; showPhoto: boolean; musicUrl: string; musicTitle: string;
+  sealMark: SealMark; /** Image pressed into the seal when sealMark is "logo" ("" = none available). */
+  sealImageUrl: string; envelopeFont: FontName; stamp: StampId;
+  shape: ShapeId; texture: TextureId; namesFont: FontName | ""; effect: EffectId; backdrop: BackdropId;
 }
 
 const LINES: Record<EventType, string> = {
@@ -128,7 +239,7 @@ export function initialsFrom(hosts: string) {
   return hosts.split(/\s+/).filter((w) => /^[A-Za-zÀ-ÿ]/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 }
 
-export function resolveInvitation(raw: unknown, ev: { type: EventType; hosts: string | null; title: string }): ResolvedInvitation {
+export function resolveInvitation(raw: unknown, ev: { type: EventType; hosts: string | null; title: string }, siteLogoUrl = ""): ResolvedInvitation {
   const parsed = invitationSchema.safeParse(raw ?? {});
   const s = parsed.success ? parsed.data : {};
   const design = s.design ?? (ev.type === "bar_mitzvah" || ev.type === "bat_mitzvah" ? "deco" : ev.type === "quinceanera" ? "romance" : "classic");
@@ -147,12 +258,37 @@ export function resolveInvitation(raw: unknown, ev: { type: EventType; hosts: st
     showPhoto: s.showPhoto ?? true,
     musicUrl: s.musicUrl ?? "",
     musicTitle: s.musicTitle ?? "",
+    // The wedding logo goes on the seal by default once there is one.
+    sealMark: s.sealMark ?? (s.sealImageUrl || siteLogoUrl ? "logo" : "initials"),
+    sealImageUrl: s.sealImageUrl || siteLogoUrl,
+    envelopeFont: s.envelopeFont ?? "Pinyon Script",
+    stamp: s.stamp ?? "none",
+    shape: s.shape ?? "rect",
+    texture: s.texture ?? "smooth",
+    namesFont: s.namesFont ?? "",
+    effect: s.effect ?? "petals",
+    backdrop: s.backdrop ?? "glow",
   };
 }
 
 /** CSS background for a liner, tinted with the site's accent color. */
-export function linerBackground(id: LinerId, accent: string, paper: string): string {
+export function linerBackground(id: LinerId, accent: string, paper: string, opts: { photoUrl?: string | null; initials?: string } = {}): string {
   switch (id) {
+    case "marble":
+      return `radial-gradient(120% 60% at 20% 10%, rgba(255,255,255,.9), transparent 60%), repeating-linear-gradient(115deg, transparent 0 38px, rgba(120,120,130,.16) 39px 40px, transparent 41px 90px), repeating-linear-gradient(62deg, transparent 0 70px, rgba(150,140,130,.14) 71px 72px, transparent 73px 130px), linear-gradient(135deg, #f4f2ef, #e4e1dc)`;
+    case "watercolor":
+      return `radial-gradient(40% 50% at 15% 20%, color-mix(in srgb, ${accent} 55%, transparent), transparent 70%), radial-gradient(35% 45% at 80% 30%, rgba(246,196,164,.7), transparent 70%), radial-gradient(45% 40% at 50% 90%, rgba(190,175,220,.6), transparent 70%), ${paper}`;
+    case "stars":
+      return `radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(2px 2px at 40% 70%, ${accent}, transparent) 0 0/60px 60px, radial-gradient(1px 1px at 10% 10%, #fff, transparent) 0 0/34px 34px, linear-gradient(160deg, #1b2346, #0c1024)`;
+    case "gingham":
+      return `repeating-linear-gradient(0deg, color-mix(in srgb, ${accent} 30%, transparent) 0 12px, transparent 12px 24px), repeating-linear-gradient(90deg, color-mix(in srgb, ${accent} 30%, transparent) 0 12px, transparent 12px 24px), ${paper}`;
+    case "monogram": {
+      const t = (opts.initials || "♥").replace(/[<>&"']/g, "");
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='90' height='70'><text x='45' y='42' text-anchor='middle' font-family='Georgia,serif' font-style='italic' font-size='22' fill='${accent}' fill-opacity='.55'>${t}</text></svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0/90px 70px, ${paper}`;
+    }
+    case "photo":
+      return opts.photoUrl ? `center/cover no-repeat url("${opts.photoUrl.replace(/"/g, "%22")}"), ${accent}` : accent;
     case "gold":
       return "linear-gradient(135deg,#b8893b 0%,#f3dc96 22%,#c69a45 40%,#f7e7b0 58%,#b5873a 78%,#e9cf86 100%)";
     case "dots":

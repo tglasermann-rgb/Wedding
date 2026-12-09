@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ENVELOPES, envelopeWords, resolveInvitation, SEALS } from "@/lib/invitation";
+import { ENVELOPES, envelopeWords, resolveInvitation, SEALS, type ResolvedInvitation } from "@/lib/invitation";
+import { SEAL_PATHS, stampSvg } from "@/lib/invitation-art";
+import { siteLogo } from "@/lib/invitation-data";
 import type { EventRow } from "@/lib/types";
 
 const W = 1200, H = 800, EW = 1000, EH = 690;
@@ -16,7 +18,37 @@ async function font(family: string, text: string): Promise<ArrayBuffer | null> {
   }
 }
 
-function envelopeSvg(paper: string, shade: string, wax: string) {
+/**
+ * The couple's logo turned into a wax impression: a dark copy (the pressed-in shape) and a light copy
+ * (the highlight on its lower edge), as PNG data URIs. Uses the logo's transparency, so PNG/SVG logos work best.
+ */
+async function logoImpression(url: string): Promise<{ dark: string; light: string } | null> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) return null;
+    const input = Buffer.from(await r.arrayBuffer());
+    if (input.length > 5_000_000) return null;
+    const sharp = (await import("sharp")).default;
+    const { data, info } = await sharp(input, { density: 300 })
+      .resize(240, 240, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const tint = async (v: number, a: number) => {
+      const out = Buffer.alloc(data.length);
+      for (let i = 0; i < data.length; i += 4) { out[i] = out[i + 1] = out[i + 2] = v; out[i + 3] = Math.round(data[i + 3] * a); }
+      const png = await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+      return `data:image/png;base64,${png.toString("base64")}`;
+    };
+    return { dark: await tint(0, 0.4), light: await tint(255, 0.22) };
+  } catch {
+    return null;
+  }
+}
+
+function envelopeSvg(paper: string, shade: string, wax: string, mark: ResolvedInvitation["sealMark"]) {
+
+  const shape = mark === "heart" || mark === "floral" || mark === "star"
+    ? `<path transform="translate(447 355) scale(1.06)" d="${SEAL_PATHS[mark]}" fill="#000" fill-opacity=".28"/><path transform="translate(447 357) scale(1.06)" d="${SEAL_PATHS[mark]}" fill="#fff" fill-opacity=".14"/>`
+    : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${EW}" height="${EH}" viewBox="0 0 ${EW} ${EH}">
 <defs>
 <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${paper}"/><stop offset="1" stop-color="${shade}"/></linearGradient>
@@ -33,6 +65,7 @@ function envelopeSvg(paper: string, shade: string, wax: string) {
 <circle cx="500" cy="408" r="90" fill="${wax}"/>
 <circle cx="500" cy="408" r="90" fill="url(#w)"/>
 <circle cx="500" cy="408" r="70" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+${shape}
 </svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
@@ -45,13 +78,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const { data: event } = await sb.from("events").select("id,type,hosts,title").eq("slug", slug).neq("status", "archived").maybeSingle<Pick<EventRow, "id" | "type" | "hosts" | "title">>();
   if (!event) return new Response("Not found", { status: 404 });
   const [{ data: site }, hh] = await Promise.all([
-    sb.from("event_sites").select("invitation").eq("event_id", event.id).maybeSingle(),
+    sb.from("event_sites").select("invitation,style").eq("event_id", event.id).maybeSingle(),
     token ? sb.from("households").select("name").eq("event_id", event.id).eq("token", token).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const inv = resolveInvitation(site?.invitation, event);
+  const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
   const env = ENVELOPES[inv.envelope];
   const name = envelopeWords(inv.envelopeText, (hh.data as { name: string } | null)?.name ?? null);
-  const script = await font("Pinyon+Script", name + inv.initials);
+  const script = await font(inv.envelopeFont.replace(/ /g, "+"), name + inv.initials);
+  const logo = inv.sealMark === "logo" && inv.sealImageUrl ? await logoImpression(inv.sealImageUrl) : null;
+  const stamp = stampSvg(inv.stamp, inv.accentColor);
   const dark = inv.envelope === "midnight" || inv.envelope === "black";
 
   return new ImageResponse(
@@ -59,10 +94,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       <div style={{ width: W, height: H, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#2a2c33" : "#efe9e0" }}>
         <div style={{ position: "relative", width: EW, height: EH, display: "flex", boxShadow: "0 30px 60px rgba(0,0,0,.28)", borderRadius: 10 }}>
           { }
-          <img src={envelopeSvg(env.paper, env.shade, SEALS[inv.seal].wax)} width={EW} height={EH} alt="" style={{ position: "absolute", top: 0, left: 0 }} />
-          <div style={{ position: "absolute", left: 410, top: 318, width: 180, height: 180, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.85)", fontSize: inv.initials.length > 2 ? 50 : 64, fontFamily: "Script" }}>
-            {inv.initials}
-          </div>
+          <img src={envelopeSvg(env.paper, env.shade, SEALS[inv.seal].wax, inv.sealMark)} width={EW} height={EH} alt="" style={{ position: "absolute", top: 0, left: 0 }} />
+          {logo ? (
+            <div style={{ position: "absolute", left: 440, top: 348, width: 120, height: 123, display: "flex" }}>
+              <img src={logo.light} width={120} height={120} alt="" style={{ position: "absolute", left: 0, top: 3 }} />
+              <img src={logo.dark} width={120} height={120} alt="" style={{ position: "absolute", left: 0, top: 0 }} />
+            </div>
+          ) : inv.sealMark === "initials" || (inv.sealMark === "logo" && !logo) ? (
+            <div style={{ position: "absolute", left: 410, top: 318, width: 180, height: 180, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.85)", fontSize: inv.initials.length > 2 ? 50 : 64, fontFamily: "Script" }}>
+              {inv.initials}
+            </div>
+          ) : null}
+          {stamp && (
+            <img src={`data:image/svg+xml;base64,${Buffer.from(stamp.replace(/'/g, '"')).toString("base64")}`} width={96} height={115} alt="" style={{ position: "absolute", right: 46, bottom: 40, transform: "rotate(4deg)" }} />
+          )}
           <div style={{ position: "absolute", left: 60, right: 60, bottom: 70, display: "flex", justifyContent: "center", color: env.ink, fontSize: name.length > 26 ? 60 : 80, fontFamily: "Script" }}>
             {name}
           </div>
