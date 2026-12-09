@@ -33,6 +33,7 @@ export function AdminNav({ email }: { email?: string | null }) {
         <div className="ml-auto flex items-center gap-3 text-sm">
           <Link href="/dashboard" className="hidden text-stone-600 hover:text-aubergine md:inline">My events</Link>
           {email && <Link href="/account" className="hidden max-w-44 truncate text-stone-400 hover:text-aubergine lg:inline">{email}</Link>}
+          <Link href="/account" className="rounded-full px-2 py-1 text-stone-600 hover:text-aubergine lg:hidden">Account</Link>
           <Link href="/admin/events/new"
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-semibold transition hover:-translate-y-0.5 ${path === "/admin/events/new" ? "bg-aubergine text-linen" : "bg-marigold text-aubergine shadow-sm"}`}>
             <span className="text-lg leading-none">+</span> New event
