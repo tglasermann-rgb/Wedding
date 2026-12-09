@@ -2,7 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
-import { loadGuests } from "@/lib/data";
+import { loadGuests, rsvpLink } from "@/lib/data";
+import { env } from "@/lib/env";
+import { renderTemplate } from "@/lib/messaging/render-template";
+import { waNumber } from "@/lib/messaging/wa-link";
 import { audienceSchema, resolveAudience } from "@/lib/messaging/audience";
 import type { ActionState } from "@/components/action-form";
 import { createCampaign } from "./actions";
@@ -59,4 +62,59 @@ export async function sendComposed(eventId: string, state: ActionState, fd: Form
     const msg = e instanceof z.ZodError ? e.issues[0].message : (e as Error).message;
     return { ok: false, message: msg };
   }
+}
+
+export interface ManualRow {
+  guestId: string;
+  name: string;
+  phone: string;
+  digits: string | null;
+  international: boolean;
+  text: string;
+  sentAt: string | null;
+}
+
+/** Builds the personalised message for each guest so the host can send it from their own WhatsApp. */
+export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok: boolean; message?: string; rows?: ManualRow[] }> {
+  try {
+    const { supabase, event } = await requireEvent(eventId, { edit: true });
+    const body = String(fd.get("body") ?? "").trim();
+    if (!body) return { ok: false, message: "Write a message first." };
+    const guests = await loadGuests(supabase, eventId);
+    const { recipients } = resolveAudience(guests, audienceFrom(fd), "whatsapp");
+    const { data: prior } = await supabase
+      .from("messages").select("guest_id,sent_at,body").eq("event_id", eventId).eq("channel", "whatsapp").eq("provider_message_id", "manual");
+    const app = env.appUrl();
+    const date = event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString(event.locale || "en-US", { dateStyle: "long" }) : "";
+    const seen = new Set<string>();
+    const rows: ManualRow[] = [];
+    for (const { guest: g, to } of recipients) {
+      const n = waNumber(to);
+      const key = n?.digits ?? to;
+      if (seen.has(key)) continue; // one message per phone number
+      seen.add(key);
+      const text = renderTemplate(body, {
+        first_name: g.first_name, last_name: g.last_name, household: g.household?.name,
+        event_title: event.title, hosts: event.hosts ?? event.title, event_date: date,
+        rsvp_link: g.household?.token ? rsvpLink(app, event.slug, g.household.token) : `${app}/${event.slug}`,
+        site_link: `${app}/${event.slug}`,
+      });
+      const last = (prior ?? []).filter((p) => p.guest_id === g.id && p.body === text).map((p) => p.sent_at as string).sort().pop() ?? null;
+      rows.push({ guestId: g.id, name: [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
+    }
+    return { ok: true, rows };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Records that the host opened WhatsApp for this guest, so it shows up in the message log. Costs no credits. */
+export async function markManualSent(eventId: string, guestId: string, to: string, text: string) {
+  const { supabase } = await requireEvent(eventId, { edit: true });
+  const now = new Date().toISOString();
+  await supabase.from("messages").insert({
+    event_id: eventId, guest_id: guestId, channel: "whatsapp", to_address: to, body: text.slice(0, 4000),
+    status: "sent", sent_at: now, provider_message_id: "manual",
+  });
+  return now;
 }

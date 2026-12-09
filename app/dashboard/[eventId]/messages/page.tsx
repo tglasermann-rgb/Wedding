@@ -61,7 +61,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         </div>
       </header>
 
-      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} />}
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} />}
 
       {canEdit && (
         <details className="group rounded-3xl border border-stone-200 bg-white">
