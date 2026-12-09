@@ -4,13 +4,17 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Celebra — Gather everyone you love", template: "%s · Celebra" },
   description: "A beautiful website for your celebration, personal RSVPs for every household, WhatsApp and email invitations, and one calm dashboard for it all.",
+  applicationName: "Celebra",
+  appleWebApp: { capable: true, title: "Celebra", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#2e1f3a" };
+export const viewport: Viewport = { themeColor: "#faf5ef", viewportFit: "cover" };
 
-// Brand fonts (Bricolage Grotesque, Figtree) plus the public-site theme fonts (lib/site/themes.ts).
+// Brand fonts. Event websites load their own template fonts (lib/site/templates.ts).
 const FONTS =
-  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&family=Playfair+Display:wght@400;600&display=swap";
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap";
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

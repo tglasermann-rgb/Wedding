@@ -66,3 +66,13 @@ body {
 @media print {
   .no-print { display: none !important; }
 }
+
+/* App motion */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; } }
+
+/* Installed app (standalone): no rubber-band highlight on taps */
+@media (display-mode: standalone) { body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; } }

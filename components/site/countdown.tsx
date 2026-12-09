@@ -8,18 +8,17 @@ export function Countdown({ target }: { target: string }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  if (now === null) return <div className="h-20" />;
-  const diff = Math.max(0, new Date(target).getTime() - now);
+  const diff = now === null ? 0 : Math.max(0, new Date(target).getTime() - now);
   const parts = [
-    [Math.floor(diff / 86_400_000), "days"], [Math.floor(diff / 3_600_000) % 24, "hours"],
-    [Math.floor(diff / 60_000) % 60, "min"], [Math.floor(diff / 1000) % 60, "sec"],
+    [Math.floor(diff / 86_400_000), "Days"], [Math.floor(diff / 3_600_000) % 24, "Hours"],
+    [Math.floor(diff / 60_000) % 60, "Minutes"], [Math.floor(diff / 1000) % 60, "Seconds"],
   ] as const;
   return (
-    <div className="flex justify-center gap-6 md:gap-10">
+    <div className="cd" style={{ opacity: now === null ? 0 : 1, transition: "opacity .6s" }}>
       {parts.map(([n, l]) => (
-        <div key={l} className="text-center">
-          <div className="text-4xl tabular-nums md:text-5xl" style={{ fontFamily: "var(--site-heading)" }}>{n}</div>
-          <div className="text-xs uppercase tracking-widest opacity-60">{l}</div>
+        <div key={l} className="cd-u">
+          <div className="cd-n">{String(n).padStart(2, "0")}</div>
+          <div className="cd-l">{l}</div>
         </div>
       ))}
     </div>

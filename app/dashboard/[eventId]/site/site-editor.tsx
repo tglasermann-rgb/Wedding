@@ -1,144 +1,424 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { SECTION_LABELS, type SectionType, type SiteSection } from "@/lib/site/schema";
-import { THEMES } from "@/lib/site/themes";
-import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
+import {
+  BODY_FONTS, FONT_NAMES, FONTS, fontsHref, fontStack, resolveStyle, TEMPLATE_IDS, TEMPLATES,
+  type FontName, type Palette, type SiteStyle, type Template, type TemplateId,
+} from "@/lib/site/templates";
+import type { SessionRow } from "@/lib/types";
+import { SiteSections, type SiteEvent } from "@/components/site/sections";
+import { Input, Textarea } from "@/components/ui";
 import { saveSite } from "./actions";
 
-type State = { themeId: string; published: boolean; sections: SiteSection[] };
+type FullStyle = Required<SiteStyle>;
+type State = { templateId: TemplateId; published: boolean; sections: SiteSection[]; style: FullStyle };
 
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
   countdown: () => ({ id: crypto.randomUUID(), type: "countdown" }),
-  text: () => ({ id: crypto.randomUUID(), type: "text", title: "New section", body: "" }),
+  text: () => ({ id: crypto.randomUUID(), type: "text", title: "Our story", body: "" }),
   schedule: () => ({ id: crypto.randomUUID(), type: "schedule", title: "Schedule" }),
   gifts: () => ({ id: crypto.randomUUID(), type: "gifts", title: "Registry", text: "", links: [] }),
   gallery: () => ({ id: crypto.randomUUID(), type: "gallery", title: "Gallery", images: [] }),
-  faq: () => ({ id: crypto.randomUUID(), type: "faq", title: "FAQ", items: [] }),
+  faq: () => ({ id: crypto.randomUUID(), type: "faq", title: "Good to know", items: [] }),
   rsvp: () => ({ id: crypto.randomUUID(), type: "rsvp", title: "RSVP", text: "" }),
 };
+const SECTION_ICON: Record<SectionType, string> = { hero: "✦", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉" };
+const COLOR_LABELS: [keyof Palette, string][] = [["bg", "Background"], ["fg", "Text"], ["accent", "Accent"], ["muted", "Soft fill"]];
 
-export function SiteEditor({ eventId, slug, canEdit, initial }: { eventId: string; slug: string; canEdit: boolean; initial: State }) {
+const templateStyle = (t: Template): FullStyle => ({ palette: t.palettes[0].palette, headingFont: t.headingFont, bodyFont: t.bodyFont, overlay: t.overlay });
+
+export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
+  eventId: string; canEdit: boolean; event: SiteEvent; sessions: SessionRow[]; initial: State;
+}) {
   const [s, setS] = useState<State>(initial);
   const [dirty, setDirty] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const [addType, setAddType] = useState<SectionType>("text");
+  const [tab, setTab] = useState<"design" | "content">("design");
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [open, setOpen] = useState<string | null>(null);
 
   const update = (fn: (s: State) => State) => { setS(fn); setDirty(true); setMsg(null); };
-  const patch = (i: number, p: Partial<SiteSection>) => update((st) => ({ ...st, sections: st.sections.map((x, j) => (j === i ? ({ ...x, ...p } as SiteSection) : x)) }));
-  const move = (i: number, d: number) => update((st) => {
-    const a = [...st.sections]; const j = i + d;
-    if (j < 0 || j >= a.length) return st;
-    [a[i], a[j]] = [a[j], a[i]];
-    return { ...st, sections: a };
+  const setStyle = (p: Partial<FullStyle>) => update((st) => ({ ...st, style: { ...st.style, ...p } }));
+  const patch = (id: string, p: Partial<SiteSection>) => update((st) => ({ ...st, sections: st.sections.map((x) => (x.id === id ? ({ ...x, ...p } as SiteSection) : x)) }));
+  const resolved = useMemo(() => resolveStyle(s.templateId, s.style), [s.templateId, s.style]);
+  const visible = useMemo(() => s.sections.filter((x) => !x.hidden), [s.sections]);
+  const heroImage = (s.sections.find((x) => x.type === "hero") as { imageUrl?: string } | undefined)?.imageUrl || "";
+  const names = (s.sections.find((x) => x.type === "hero") as { title?: string } | undefined)?.title || event.hosts || event.title;
+
+  const save = (published = s.published) => start(async () => {
+    try {
+      await saveSite(eventId, { ...s, published });
+      setS((st) => ({ ...st, published }));
+      setDirty(false);
+      setMsg({ ok: true, text: published && !s.published ? "Published — your site is live!" : "All changes saved" });
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
   });
+
+  // ⌘S / Ctrl+S saves; warn before leaving with unsaved edits.
+  const saveRef = useRef(save); saveRef.current = save;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); if (canEdit) saveRef.current(); } };
+    const onLeave = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
+    window.addEventListener("keydown", onKey); window.addEventListener("beforeunload", onLeave);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
+  }, [dirty, canEdit]);
 
   async function upload(file: File): Promise<string | null> {
     const sb = createClient();
     const path = `${eventId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
     const { error } = await sb.storage.from("event-assets").upload(path, file, { upsert: false });
-    if (error) { alert(error.message); return null; }
+    if (error) { setMsg({ ok: false, text: error.message }); return null; }
     return sb.storage.from("event-assets").getPublicUrl(path).data.publicUrl;
   }
 
-  return (
-    <div className="space-y-4">
-      <Card title="Event website" actions={
-        <div className="flex items-center gap-3">
-          <a href={`/${slug}?preview=1`} target="_blank" className="text-sm underline">Preview ↗</a>
-          {canEdit && <Button disabled={pending || !dirty} onClick={() => start(async () => { try { await saveSite(eventId, s); setDirty(false); setMsg("Saved."); } catch (e) { setMsg((e as Error).message); } })}>{pending ? "Saving…" : "Save"}</Button>}
-        </div>
-      }>
-        <div className="flex flex-wrap items-end gap-4">
-          <Field label="Theme">
-            <Select value={s.themeId} onChange={(e) => update((st) => ({ ...st, themeId: e.target.value }))}>
-              {Object.values(THEMES).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </Select>
-          </Field>
-          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={s.published} onChange={(e) => update((st) => ({ ...st, published: e.target.checked }))} /> Published (visible to guests)</label>
-          {msg && <span className="pb-2 text-sm text-emerald-700">{msg}</span>}
-        </div>
-      </Card>
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.host), []);
+  const url = `${origin}/${event.slug}`;
 
-      {s.sections.map((sec, i) => (
-        <Card key={sec.id} title={<span>{SECTION_LABELS[sec.type]} {sec.hidden && <span className="text-xs text-stone-400">(hidden)</span>}</span>} actions={canEdit && (
-          <div className="flex gap-1">
-            <Button size="sm" variant="ghost" onClick={() => move(i, -1)}>↑</Button>
-            <Button size="sm" variant="ghost" onClick={() => move(i, 1)}>↓</Button>
-            <Button size="sm" variant="ghost" onClick={() => patch(i, { hidden: !sec.hidden })}>{sec.hidden ? "Show" : "Hide"}</Button>
-            <Button size="sm" variant="danger" onClick={() => update((st) => ({ ...st, sections: st.sections.filter((_, j) => j !== i) }))}>✕</Button>
+  return (
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-10 lg:-my-10">
+      {/* All curated fonts, so the font picker can preview each one. */}
+      <link rel="stylesheet" href={fontsHref(FONT_NAMES)} precedence="site-fonts" />
+
+      {/* Top bar */}
+      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-stone-200 bg-white/85 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="mr-auto min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-xl font-bold tracking-tight">Website</h1>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.published ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>{s.published ? "● Live" : "Draft"}</span>
           </div>
-        )}>
-          <fieldset disabled={!canEdit} className="space-y-3">
-            {"title" in sec && <Field label="Title"><Input value={sec.title} onChange={(e) => patch(i, { title: e.target.value })} /></Field>}
-            {sec.type === "hero" && (
-              <>
-                <Field label="Subtitle"><Input value={sec.subtitle} onChange={(e) => patch(i, { subtitle: e.target.value })} /></Field>
-                <Field label="Cover photo">
-                  <div className="flex items-center gap-3">
-                    {sec.imageUrl && <img src={sec.imageUrl} alt="" className="h-16 w-24 rounded object-cover" />}
-                    <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const u = await upload(f); if (u) patch(i, { imageUrl: u }); } }} />
-                  </div>
-                </Field>
-              </>
-            )}
-            {sec.type === "text" && <Field label="Text"><Textarea rows={5} value={sec.body} onChange={(e) => patch(i, { body: e.target.value })} /></Field>}
-            {(sec.type === "rsvp" || sec.type === "gifts") && <Field label="Text"><Textarea value={sec.text} onChange={(e) => patch(i, { text: e.target.value })} /></Field>}
-            {sec.type === "schedule" && <p className="text-sm text-stone-500">Shows the sessions (ceremony, reception…) set up in Settings, with time, venue and map.</p>}
-            {sec.type === "countdown" && <p className="text-sm text-stone-500">Counts down to the event date.</p>}
-            {sec.type === "gifts" && (
-              <ListEditor items={sec.links} empty={{ label: "", url: "" }} onChange={(links) => patch(i, { links })}
-                render={(it, set) => (<><Input placeholder="Name (Zola, Amazon…)" value={it.label} onChange={(e) => set({ ...it, label: e.target.value })} /><Input placeholder="https://…" value={it.url} onChange={(e) => set({ ...it, url: e.target.value })} /></>)} />
-            )}
-            {sec.type === "faq" && (
-              <ListEditor items={sec.items} empty={{ q: "", a: "" }} onChange={(items) => patch(i, { items })}
-                render={(it, set) => (<><Input placeholder="Question" value={it.q} onChange={(e) => set({ ...it, q: e.target.value })} /><Input placeholder="Answer" value={it.a} onChange={(e) => set({ ...it, a: e.target.value })} /></>)} />
-            )}
-            {sec.type === "gallery" && (
-              <div>
-                <div className="flex flex-wrap gap-2">
-                  {sec.images.map((u, k) => (
-                    <div key={u} className="relative">
-                      <img src={u} alt="" className="h-20 w-28 rounded object-cover" />
-                      <button type="button" className="absolute right-1 top-1 rounded bg-white/80 px-1 text-xs" onClick={() => patch(i, { images: sec.images.filter((_, j) => j !== k) })}>✕</button>
-                    </div>
+          <a href={`/${event.slug}?preview=1`} target="_blank" className="block truncate text-xs text-stone-500 hover:text-stone-800">{url} ↗</a>
+        </div>
+        <div className="flex rounded-full bg-stone-100 p-1 text-sm">
+          {(["desktop", "phone"] as const).map((d) => (
+            <button key={d} type="button" onClick={() => setDevice(d)} className={`rounded-full px-3 py-1 capitalize transition ${device === d ? "bg-white shadow-sm" : "text-stone-500"}`}>{d === "desktop" ? "🖥 Desktop" : "📱 Phone"}</button>
+          ))}
+        </div>
+        {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
+        {dirty && !msg && <span className="text-sm text-stone-500">Unsaved changes</span>}
+        {canEdit && <>
+          <button type="button" disabled={pending || !dirty} onClick={() => save()} className="rounded-full border border-stone-300 px-4 py-2 text-sm font-medium transition hover:bg-stone-50 disabled:opacity-40">{pending ? "Saving…" : "Save"}</button>
+          <button type="button" disabled={pending} onClick={() => save(!s.published)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${s.published ? "bg-stone-200 text-stone-700 hover:bg-stone-300" : "bg-marigold text-aubergine hover:bg-marigold-dark hover:text-white"}`}>{s.published ? "Unpublish" : "Publish"}</button>
+        </>}
+      </div>
+
+      <div className="grid lg:grid-cols-[400px_1fr]">
+        {/* Controls */}
+        <aside className="border-b border-stone-200 bg-white lg:sticky lg:top-[65px] lg:h-[calc(100vh-65px)] lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          <div className="sticky top-0 z-10 flex gap-1 border-b border-stone-100 bg-white p-2">
+            {(["design", "content"] as const).map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)} className={`flex-1 rounded-lg py-2 text-sm font-semibold capitalize transition ${tab === t ? "bg-aubergine text-linen" : "text-stone-500 hover:bg-stone-100"}`}>{t === "design" ? "Design" : "Content & order"}</button>
+            ))}
+          </div>
+          <fieldset disabled={!canEdit} className="space-y-8 p-5">
+            {tab === "design" ? <>
+              <Group title="Template" hint="Pick a starting look. Your words and photos stay.">
+                <div className="grid grid-cols-2 gap-3">
+                  {TEMPLATE_IDS.map((id) => {
+                    const t = TEMPLATES[id];
+                    const on = s.templateId === id;
+                    return (
+                      <button key={id} type="button" onClick={() => update((st) => ({ ...st, templateId: id, style: templateStyle(t) }))}
+                        className={`group overflow-hidden rounded-2xl border-2 text-left transition ${on ? "border-marigold shadow-lg shadow-marigold/20" : "border-transparent hover:border-stone-200"}`}>
+                        <TemplateThumb t={t} names={names} image={heroImage} />
+                        <div className="px-2.5 py-2">
+                          <div className="flex items-center justify-between text-sm font-semibold">{t.name}{on && <span className="text-marigold-dark">✓</span>}</div>
+                          <div className="truncate text-[11px] text-stone-500">{t.mood}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Group>
+
+              <Group title="Colors">
+                <div className="grid grid-cols-2 gap-2">
+                  {TEMPLATES[s.templateId].palettes.map((p) => {
+                    const on = JSON.stringify(p.palette) === JSON.stringify(s.style.palette);
+                    return (
+                      <button key={p.name} type="button" onClick={() => setStyle({ palette: p.palette })}
+                        className={`flex items-center gap-2 rounded-xl border p-2 text-left text-xs font-medium transition ${on ? "border-aubergine ring-1 ring-aubergine" : "border-stone-200 hover:border-stone-400"}`}>
+                        <span className="flex -space-x-1.5">{(["bg", "fg", "accent", "muted"] as const).map((k) => <span key={k} className="h-5 w-5 rounded-full border border-white shadow-sm" style={{ background: p.palette[k] }} />)}</span>
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  {COLOR_LABELS.map(([k, label]) => (
+                    <label key={k} className="cursor-pointer text-center text-[11px] text-stone-500">
+                      <span className="relative mx-auto mb-1 block h-10 w-10 overflow-hidden rounded-full border border-stone-200 shadow-inner" style={{ background: s.style.palette[k] }}>
+                        <input type="color" value={s.style.palette[k]} onChange={(e) => setStyle({ palette: { ...s.style.palette, [k]: e.target.value } })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                      </span>
+                      {label}
+                    </label>
                   ))}
                 </div>
-                <input className="mt-2" type="file" accept="image/*" multiple onChange={async (e) => {
-                  const urls: string[] = [];
-                  for (const f of Array.from(e.target.files ?? [])) { const u = await upload(f); if (u) urls.push(u); }
-                  patch(i, { images: [...sec.images, ...urls] });
-                }} />
-              </div>
-            )}
-          </fieldset>
-        </Card>
-      ))}
+              </Group>
 
-      {canEdit && (
-        <div className="flex items-center gap-2">
-          <Select value={addType} onChange={(e) => setAddType(e.target.value as SectionType)} className="w-56">
-            {Object.entries(SECTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>
-          <Button variant="secondary" onClick={() => update((st) => ({ ...st, sections: [...st.sections, NEW[addType]()] }))}>+ Add section</Button>
+              <Group title="Heading font">
+                <FontGrid value={s.style.headingFont} fonts={FONT_NAMES} sample={names} onPick={(f) => setStyle({ headingFont: f })} />
+              </Group>
+              <Group title="Body font">
+                <FontGrid value={s.style.bodyFont} fonts={BODY_FONTS} sample="Join us for a weekend of love" small onPick={(f) => setStyle({ bodyFont: f })} />
+              </Group>
+
+              <Group title="Cover photo" hint="The first thing guests see.">
+                <ImageDrop url={heroImage} upload={upload} onChange={(u) => { const h = s.sections.find((x) => x.type === "hero"); if (h) patch(h.id, { imageUrl: u }); }} />
+                {heroImage && (
+                  <label className="mt-3 block text-xs text-stone-500">Photo darkness · {s.style.overlay}%
+                    <input type="range" min={0} max={80} value={s.style.overlay} onChange={(e) => setStyle({ overlay: Number(e.target.value) })} className="mt-1 w-full accent-[#f29e38]" />
+                  </label>
+                )}
+              </Group>
+            </> : <>
+              <div>
+              <p className="mb-3 text-xs text-stone-500">Drag to reorder. Tap a section to edit it.</p>
+              <SectionList
+                sections={s.sections} open={open} setOpen={setOpen}
+                onReorder={(sections) => update((st) => ({ ...st, sections }))}
+                onToggle={(id) => { const x = s.sections.find((y) => y.id === id)!; patch(id, { hidden: !x.hidden }); }}
+                onDelete={(id) => update((st) => ({ ...st, sections: st.sections.filter((x) => x.id !== id) }))}
+                render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} />}
+              />
+              </div>
+              <div>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-400">Add a section</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(Object.keys(SECTION_LABELS) as SectionType[]).filter((k) => k !== "hero" || !s.sections.some((x) => x.type === "hero")).map((k) => (
+                    <button key={k} type="button" onClick={() => { const n = NEW[k](); update((st) => ({ ...st, sections: [...st.sections, n] })); setOpen(n.id); }}
+                      className="flex items-center gap-2 rounded-xl border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-600 transition hover:border-marigold hover:bg-marigold/5">
+                      <span className="w-4 text-center text-marigold-dark">{SECTION_ICON[k]}</span>{SECTION_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>}
+          </fieldset>
+        </aside>
+
+        {/* Live preview */}
+        <div className="bg-[radial-gradient(circle_at_1px_1px,#e4dcdd_1px,transparent_0)] bg-stone-100 [background-size:18px_18px] p-4 sm:p-8 lg:sticky lg:top-[65px] lg:h-[calc(100vh-65px)]">
+          {device === "desktop" ? (
+            <div className="mx-auto flex h-[78vh] max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-aubergine/15 ring-1 ring-stone-200 lg:h-full">
+              <div className="flex items-center gap-2 border-b border-stone-200 bg-stone-50 px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+                <div className="mx-auto truncate rounded-md bg-white px-3 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">🔒 {url}</div>
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain">
+                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="min(78vh, 820px)" />
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto h-[760px] max-h-full w-[390px] max-w-full overflow-hidden rounded-[3rem] border-[10px] border-aubergine bg-aubergine shadow-2xl shadow-aubergine/30">
+              <div className="h-full overflow-y-auto overscroll-contain rounded-[2.3rem] [scrollbar-width:none]">
+                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="740px" />
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-function ListEditor<T>({ items, empty, onChange, render }: { items: T[]; empty: T; onChange: (v: T[]) => void; render: (it: T, set: (v: T) => void) => React.ReactNode }) {
+function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="font-display text-sm font-bold tracking-tight">{title}</h3>
+      {hint && <p className="mb-3 text-xs text-stone-500">{hint}</p>}
+      <div className={hint ? "" : "mt-3"}>{children}</div>
+    </section>
+  );
+}
+
+/** Miniature of each template's cover, drawn with the template's own palette and fonts. */
+function TemplateThumb({ t, names, image }: { t: Template; names: string; image: string }) {
+  const p = t.palettes[0].palette;
+  const f = fontStack(t.headingFont);
+  const photo = image ? { backgroundImage: `url(${image})`, backgroundSize: "cover", backgroundPosition: "center" } : null;
+  const parts = names.split(/\s+(?:&|and|y|\+)\s+/i);
+  const short = parts.length === 2 ? `${parts[0]} & ${parts[1]}` : names;
+  const base: CSSProperties = { background: p.bg, color: p.fg, fontFamily: f };
+  switch (t.id) {
+    case "editorial":
+      return (
+        <div className="relative flex aspect-[4/3] flex-col justify-end p-3" style={{ ...base, ...(photo ?? { background: `linear-gradient(160deg, ${p.accent}, #1b1714)` }), color: "#fff" }}>
+          <div className="absolute inset-0 bg-black/25" />
+          <div className="relative text-[7px] uppercase tracking-[.25em] opacity-80" style={{ fontFamily: "system-ui" }}>The wedding of</div>
+          <div className="relative truncate text-[22px] uppercase leading-none tracking-tight">{parts[0]}</div>
+          {parts[1] && <div className="relative truncate text-[22px] uppercase leading-none tracking-tight"><i className="text-[12px] normal-case">&amp; </i>{parts[1]}</div>}
+        </div>
+      );
+    case "garden":
+      return (
+        <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5" style={base}>
+          <div className="h-12 w-9 rounded-t-full border p-0.5" style={{ borderColor: p.accent }}>
+            <div className="h-full w-full rounded-t-full" style={photo ?? { background: p.muted }} />
+          </div>
+          <div className="truncate px-2 text-[15px] italic">{short}</div>
+          <div className="h-px w-8" style={{ background: p.accent }} />
+        </div>
+      );
+    case "minimal":
+      return (
+        <div className="grid aspect-[4/3] grid-cols-2" style={base}>
+          <div className="flex flex-col justify-end p-2.5">
+            {parts.map((x, i) => <div key={i} className="truncate text-[15px] font-bold leading-[.95] tracking-tight">{x}{i === 0 && parts.length === 2 && <span style={{ color: p.accent }}> +</span>}</div>)}
+            <div className="mt-1.5 text-[8px] font-semibold tabular-nums">06.14.27</div>
+          </div>
+          <div style={photo ?? { background: p.muted }} />
+        </div>
+      );
+    case "golden":
+      return (
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden text-center" style={{ ...base, ...(photo ?? {}), color: photo ? "#fff" : p.fg }}>
+          {photo ? <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${p.accent}aa, #0005 60%, #000a)` }} />
+            : <div className="absolute h-28 w-28 rounded-full" style={{ background: `radial-gradient(circle, ${p.accent}, ${p.accent}55 40%, transparent 70%)` }} />}
+          <div className="relative truncate px-2 text-[17px] italic leading-tight">{short}</div>
+        </div>
+      );
+    case "midnight":
+      return (
+        <div className="relative flex aspect-[4/3] items-center justify-center p-3" style={{ ...base, ...(photo ?? {}) }}>
+          {photo && <div className="absolute inset-0" style={{ background: `${p.bg}cc` }} />}
+          <div className="relative flex h-full w-full flex-col items-center justify-center border text-center outline outline-1 outline-offset-2" style={{ borderColor: p.accent, outlineColor: `${p.accent}66`, color: p.accent }}>
+            <div className="text-[5px] uppercase tracking-[.3em]" style={{ color: p.fg }}>Together with their families</div>
+            <div className="mt-1 truncate px-1 text-[12px] uppercase tracking-[.12em]">{short}</div>
+            <div className="mt-1 text-[8px]">◆</div>
+          </div>
+        </div>
+      );
+  }
+}
+
+function FontGrid({ value, fonts, sample, small, onPick }: { value: FontName; fonts: FontName[]; sample: string; small?: boolean; onPick: (f: FontName) => void }) {
+  return (
+    <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1">
+      {fonts.map((f) => (
+        <button key={f} type="button" onClick={() => onPick(f)}
+          className={`rounded-xl border px-3 py-2.5 text-left transition ${value === f ? "border-aubergine bg-aubergine text-linen" : "border-stone-200 hover:border-stone-400"}`}>
+          <div className={`truncate ${small ? "text-sm" : "text-lg leading-tight"}`} style={{ fontFamily: fontStack(f) }}>{small ? sample : sample.split(/\s+/).slice(0, 3).join(" ")}</div>
+          <div className={`mt-0.5 text-[10px] uppercase tracking-wider ${value === f ? "text-linen/60" : "text-stone-400"}`}>{f} · {FONTS[f].kind}</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ImageDrop({ url, upload, onChange }: { url: string; upload: (f: File) => Promise<string | null>; onChange: (u: string) => void }) {
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const take = async (f?: File) => { if (!f) return; setBusy(true); const u = await upload(f); setBusy(false); if (u) onChange(u); };
+  return (
+    <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}
+      className={`relative flex aspect-[16/9] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed text-sm transition ${over ? "border-marigold bg-marigold/10" : "border-stone-300 hover:border-stone-400"}`}>
+      {url && <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      <span className={`relative rounded-full px-3 py-1.5 text-xs font-medium ${url ? "bg-white/90 shadow" : "text-stone-500"}`}>{busy ? "Uploading…" : url ? "Replace photo" : "Drop a photo or click to upload"}</span>
+      <input type="file" accept="image/*" className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
+      {url && !busy && <button type="button" onClick={(e) => { e.preventDefault(); onChange(""); }} className="absolute right-2 top-2 rounded-full bg-white/90 px-2 text-xs shadow">Remove</button>}
+    </label>
+  );
+}
+
+function SectionList({ sections, open, setOpen, onReorder, onToggle, onDelete, render }: {
+  sections: SiteSection[]; open: string | null; setOpen: (id: string | null) => void;
+  onReorder: (s: SiteSection[]) => void; onToggle: (id: string) => void; onDelete: (id: string) => void; render: (s: SiteSection) => ReactNode;
+}) {
+  const [drag, setDrag] = useState<string | null>(null);
+  const move = (from: number, to: number) => { if (to < 0 || to >= sections.length || from === to) return; const a = [...sections]; const [x] = a.splice(from, 1); a.splice(to, 0, x); onReorder(a); };
+  return (
+    <ul className="space-y-2">
+      {sections.map((sec, i) => {
+        const title = "title" in sec && sec.title && sec.type !== "hero" ? sec.title : SECTION_LABELS[sec.type];
+        const isOpen = open === sec.id;
+        return (
+          <li key={sec.id} draggable onDragStart={() => setDrag(sec.id)} onDragEnd={() => setDrag(null)}
+            onDragOver={(e) => { e.preventDefault(); if (drag && drag !== sec.id) move(sections.findIndex((x) => x.id === drag), i); }}
+            className={`rounded-2xl border bg-white transition ${drag === sec.id ? "scale-[.98] opacity-50" : ""} ${isOpen ? "border-marigold shadow-md" : "border-stone-200"} ${sec.hidden ? "opacity-60" : ""}`}>
+            <div className="flex items-center gap-2 px-3 py-2.5">
+              <span className="cursor-grab select-none text-stone-300 active:cursor-grabbing" aria-hidden>⠿</span>
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-stone-100 text-sm text-marigold-dark">{SECTION_ICON[sec.type]}</span>
+              <button type="button" onClick={() => setOpen(isOpen ? null : sec.id)} className="min-w-0 flex-1 text-left">
+                <div className="truncate text-sm font-semibold">{title}</div>
+                <div className="text-[11px] text-stone-400">{SECTION_LABELS[sec.type]}{sec.hidden ? " · hidden" : ""}</div>
+              </button>
+              <div className="flex items-center text-stone-400">
+                <button type="button" title="Move up" onClick={() => move(i, i - 1)} className="rounded p-1 hover:bg-stone-100 hover:text-stone-700">↑</button>
+                <button type="button" title="Move down" onClick={() => move(i, i + 1)} className="rounded p-1 hover:bg-stone-100 hover:text-stone-700">↓</button>
+                <button type="button" title={sec.hidden ? "Show" : "Hide"} onClick={() => onToggle(sec.id)} className="rounded p-1 hover:bg-stone-100 hover:text-stone-700">{sec.hidden ? "◌" : "◉"}</button>
+              </div>
+            </div>
+            {isOpen && (
+              <div className="space-y-3 border-t border-stone-100 px-3 pb-3 pt-3">
+                {render(sec)}
+                {sec.type !== "hero" && <button type="button" onClick={() => onDelete(sec.id)} className="text-xs text-red-600 hover:underline">Delete section</button>}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const L = ({ label, children }: { label: string; children: ReactNode }) => (
+  <label className="block"><span className="mb-1 block text-xs font-medium text-stone-500">{label}</span>{children}</label>
+);
+
+function SectionFields({ sec, patch, upload }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void; upload: (f: File) => Promise<string | null> }) {
+  return <>
+    {"title" in sec && <L label={sec.type === "hero" ? "Names" : "Title"}><Input value={sec.title} placeholder={sec.type === "hero" ? "Ana & Leo" : ""} onChange={(e) => patch({ title: e.target.value })} /></L>}
+    {sec.type === "hero" && <>
+      <L label="Line above the names"><Input value={sec.subtitle} placeholder="We're getting married" onChange={(e) => patch({ subtitle: e.target.value })} /></L>
+      <p className="text-xs text-stone-500">Change the cover photo in the Design tab.</p>
+    </>}
+    {sec.type === "text" && <L label="Text"><Textarea rows={6} value={sec.body} onChange={(e) => patch({ body: e.target.value })} /></L>}
+    {(sec.type === "rsvp" || sec.type === "gifts") && <L label="Text"><Textarea rows={3} value={sec.text} onChange={(e) => patch({ text: e.target.value })} /></L>}
+    {sec.type === "schedule" && <p className="text-xs text-stone-500">Shows each part of your event (ceremony, reception…) from Settings, with time, venue and directions.</p>}
+    {sec.type === "countdown" && <p className="text-xs text-stone-500">A live countdown to your first event.</p>}
+    {sec.type === "gifts" && <Pairs items={sec.links} a="label" b="url" pa="Zola, Amazon…" pb="https://…" onChange={(links) => patch({ links })} />}
+    {sec.type === "faq" && <Pairs items={sec.items} a="q" b="a" pa="Question" pb="Answer" multiline onChange={(items) => patch({ items })} />}
+    {sec.type === "gallery" && (
+      <div>
+        <div className="grid grid-cols-3 gap-2">
+          {sec.images.map((u, k) => (
+            <div key={u + k} className="group relative aspect-square overflow-hidden rounded-lg">
+              <img src={u} alt="" className="h-full w-full object-cover" />
+              <button type="button" className="absolute right-1 top-1 rounded-full bg-white/90 px-1.5 text-xs opacity-0 shadow transition group-hover:opacity-100" onClick={() => patch({ images: sec.images.filter((_, j) => j !== k) })}>✕</button>
+            </div>
+          ))}
+          <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border-2 border-dashed border-stone-300 text-2xl text-stone-400 hover:border-marigold hover:text-marigold-dark">
+            +
+            <input type="file" accept="image/*" multiple className="sr-only" onChange={async (e) => {
+              const urls: string[] = [];
+              for (const f of Array.from(e.target.files ?? [])) { const u = await upload(f); if (u) urls.push(u); }
+              patch({ images: [...sec.images, ...urls] });
+            }} />
+          </label>
+        </div>
+      </div>
+    )}
+  </>;
+}
+
+function Pairs<K extends string, T extends Record<K, string>>({ items, a, b, pa, pb, multiline, onChange }: { items: T[]; a: K; b: K; pa: string; pb: string; multiline?: boolean; onChange: (v: T[]) => void }) {
+  const set = (k: number, v: Partial<T>) => onChange(items.map((x, j) => (j === k ? { ...x, ...v } : x)));
   return (
     <div className="space-y-2">
       {items.map((it, k) => (
-        <div key={k} className="grid grid-cols-[1fr_1fr_auto] gap-2">
-          {render(it, (v) => onChange(items.map((x, j) => (j === k ? v : x))))}
-          <Button type="button" size="sm" variant="danger" onClick={() => onChange(items.filter((_, j) => j !== k))}>✕</Button>
+        <div key={k} className="space-y-1.5 rounded-xl bg-stone-50 p-2">
+          <div className="flex gap-1.5"><Input placeholder={pa} value={it[a]} onChange={(e) => set(k, { [a]: e.target.value } as Partial<T>)} />
+            <button type="button" className="px-1 text-stone-400 hover:text-red-600" onClick={() => onChange(items.filter((_, j) => j !== k))}>✕</button></div>
+          {multiline ? <Textarea rows={2} placeholder={pb} value={it[b]} onChange={(e) => set(k, { [b]: e.target.value } as Partial<T>)} />
+            : <Input placeholder={pb} value={it[b]} onChange={(e) => set(k, { [b]: e.target.value } as Partial<T>)} />}
         </div>
       ))}
-      <Button type="button" size="sm" variant="secondary" onClick={() => onChange([...items, empty])}>+ Add</Button>
+      <button type="button" className="text-sm font-medium text-marigold-dark hover:underline" onClick={() => onChange([...items, { [a]: "", [b]: "" } as T])}>+ Add</button>
     </div>
   );
 }

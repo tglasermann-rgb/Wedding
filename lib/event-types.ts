@@ -25,7 +25,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Wedding",
     hostsLabel: "Couple",
     defaultSessions: ["Ceremony", "Reception"],
-    defaultTheme: "classic",
+    defaultTheme: "editorial",
     defaultSections: ({ hosts }) =>
       baseSections(hosts || "Our wedding", "We're getting married!", [
         { id: "story", type: "text", title: "Our story", body: "" },
@@ -39,7 +39,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Bar Mitzvah",
     hostsLabel: "Family",
     defaultSessions: ["Torah Service", "Party"],
-    defaultTheme: "modern",
+    defaultTheme: "midnight",
     defaultSections: ({ title, hosts }) =>
       baseSections(title, hosts ? `With love, ${hosts}` : "Join us to celebrate", [
         { id: "about", type: "text", title: "About the celebration", body: "" },
@@ -51,7 +51,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Bat Mitzvah",
     hostsLabel: "Family",
     defaultSessions: ["Ceremony", "Party"],
-    defaultTheme: "modern",
+    defaultTheme: "golden",
     defaultSections: ({ title, hosts }) =>
       baseSections(title, hosts ? `With love, ${hosts}` : "Join us to celebrate", [
         { id: "about", type: "text", title: "About the celebration", body: "" },
@@ -63,7 +63,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Brit Milah",
     hostsLabel: "Parents",
     defaultSessions: ["Brit Milah"],
-    defaultTheme: "classic",
+    defaultTheme: "garden",
     defaultSections: ({ title, hosts }) =>
       baseSections(title, hosts ? `${hosts} invite you` : "You're invited", []),
   },
@@ -72,7 +72,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Quinceañera",
     hostsLabel: "Quinceañera",
     defaultSessions: ["Mass", "Party"],
-    defaultTheme: "modern",
+    defaultTheme: "golden",
     defaultSections: ({ title, hosts }) =>
       baseSections(hosts || title, "My Quinceañera", [
         { id: "gifts", type: "gifts", title: "Registry", text: "", links: [] },
@@ -84,7 +84,7 @@ export const EVENT_TYPES: Record<EventType, EventTypePreset> = {
     label: "Event",
     hostsLabel: "Hosts",
     defaultSessions: ["Event"],
-    defaultTheme: "classic",
+    defaultTheme: "minimal",
     defaultSections: ({ title, hosts }) => baseSections(title, hosts || "", []),
   },
 };

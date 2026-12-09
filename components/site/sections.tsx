@@ -1,8 +1,10 @@
+import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
 import type { SiteSection } from "@/lib/site/schema";
-import type { Theme } from "@/lib/site/themes";
+import { fontsHref, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
+import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
 
 export interface SiteEvent { slug: string; title: string; hosts: string | null; date: string | null; timezone: string; locale: string; rsvpDeadline: string | null; active: boolean }
@@ -16,104 +18,375 @@ export interface RsvpData {
   answers: Record<string, string>;
 }
 
-function Section({ title, children, muted }: { title?: string; children: ReactNode; muted?: boolean }) {
+type HeroSection = Extract<SiteSection, { type: "hero" }>;
+
+const fmtDate = (d: string, locale: string, o: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric", year: "numeric" }) =>
+  new Date(d + "T12:00:00").toLocaleDateString(locale, o);
+
+/** "Ana & Leo" → ["Ana", "Leo"]; anything else stays one line. */
+function splitNames(s: string): string[] {
+  const parts = s.split(/\s+(?:&|and|y|\+)\s+/i).map((x) => x.trim()).filter(Boolean);
+  return parts.length === 2 ? parts : [s];
+}
+const monogram = (s: string) => {
+  const n = splitNames(s);
+  return n.length === 2 ? `${n[0][0]} & ${n[1][0]}` : s.split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
+};
+const navLabel = (s: SiteSection) => {
+  switch (s.type) {
+    case "text": case "schedule": case "gifts": case "gallery": case "faq": return s.title;
+    default: return null;
+  }
+};
+
+/* ---------------- Ornaments ---------------- */
+function Sprig({ className = "", flip }: { className?: string; flip?: boolean }) {
   return (
-    <section className="px-6 py-16 md:py-24" style={{ background: muted ? "var(--site-muted)" : undefined }}>
-      <div className="mx-auto max-w-3xl">
-        {title && <h2 className="mb-10 text-center text-4xl md:text-5xl" style={{ fontFamily: "var(--site-heading)" }}>{title}</h2>}
-        {children}
+    <svg viewBox="0 0 120 220" fill="none" stroke="var(--site-accent)" strokeWidth="1.4" strokeLinecap="round" className={`draw ${className}`} style={flip ? { transform: "scaleX(-1)" } : undefined} aria-hidden>
+      <path pathLength={1} d="M60 215 C58 160 62 110 60 10" />
+      {[30, 60, 90, 120, 150, 180].map((y, i) => (
+        <g key={y}>
+          <path pathLength={1} d={`M60 ${y + 10} C ${i % 2 ? 90 : 30} ${y - 5}, ${i % 2 ? 105 : 15} ${y - 20}, ${i % 2 ? 98 : 22} ${y - 30} C ${i % 2 ? 80 : 40} ${y - 25}, 64 ${y - 10}, 60 ${y + 10}`} fill="color-mix(in oklab, var(--site-accent) 18%, transparent)" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+function Leaf() {
+  return (
+    <svg viewBox="0 0 80 24" className="mx-auto mb-5 h-6 w-20" fill="none" stroke="var(--site-accent)" strokeWidth="1.2" aria-hidden>
+      <path d="M2 12 H30 M50 12 H78" />
+      <path d="M40 3 C46 8 46 16 40 21 C34 16 34 8 40 3Z" fill="color-mix(in oklab, var(--site-accent) 25%, transparent)" />
+    </svg>
+  );
+}
+function Deco({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 200 20" className={`h-4 w-40 ${className}`} fill="none" stroke="var(--site-accent)" strokeWidth="1" aria-hidden>
+      <path d="M0 10 H80 M120 10 H200 M84 10 L100 2 L116 10 L100 18 Z M92 10 L100 6 L108 10 L100 14 Z" />
+    </svg>
+  );
+}
+function DecoCorner({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 60 60" className={`absolute h-12 w-12 ${className}`} fill="none" stroke="var(--site-accent)" strokeWidth="1" aria-hidden>
+      <path d="M0 30 V0 H30 M8 30 V8 H30 M16 22 L22 16 L28 22 L22 28 Z" />
+    </svg>
+  );
+}
+
+/* ---------------- Heroes ---------------- */
+interface HeroProps { s: HeroSection; names: string; event: SiteEvent; rsvpCta: boolean; household?: string; overlay: boolean }
+
+function EditorialHero({ s, names, event, rsvpCta, household }: HeroProps) {
+  const [a, b] = splitNames(names);
+  const img = !!s.imageUrl;
+  return (
+    <header className={`relative flex min-h-[var(--site-vh)] flex-col justify-end overflow-hidden px-6 pb-12 pt-28 @3xl:px-12 ${img ? "text-white" : ""}`}>
+      {img && <>
+        <img src={s.imageUrl} alt="" className="zoom absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgb(0 0 0 / calc(var(--site-overlay) * .6)) 0%, rgb(0 0 0 / var(--site-overlay)) 100%)" }} />
+      </>}
+      <div className="relative">
+        <div className="in eyebrow flex items-center gap-4" style={{ "--d": 0 } as CSSProperties}>
+          <span>{household ? `Dear ${household}` : s.subtitle || "The wedding of"}</span><span className="h-px flex-1 bg-current opacity-40" />
+          {event.date && <span>{fmtDate(event.date, event.locale, { month: "short", day: "numeric", year: "numeric" })}</span>}
+        </div>
+        <h1 className="h-font mt-6 text-[clamp(3.5rem,15cqw,13rem)] font-normal uppercase leading-[.86] tracking-[-.03em]">
+          <span className="in block" style={{ "--d": 1 } as CSSProperties}>{a}</span>
+          {b && <span className="in flex items-end gap-[3cqw]" style={{ "--d": 2 } as CSSProperties}><span className="text-[.5em] normal-case italic" style={{ color: img ? undefined : "var(--site-accent)" }}>&amp;</span>{b}</span>}
+        </h1>
+        <div className="in mt-8 flex flex-wrap items-center justify-between gap-6" style={{ "--d": 3 } as CSSProperties}>
+          {household && s.subtitle ? <p className="max-w-md text-lg opacity-90">{s.subtitle}</p> : <span />}
+          {rsvpCta && <a href="#rsvp" className="btn">RSVP</a>}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function GardenHero({ s, names, event, rsvpCta, household }: HeroProps) {
+  const [a, b] = splitNames(names);
+  return (
+    <header className="relative flex min-h-[var(--site-vh)] flex-col items-center justify-center overflow-hidden px-6 pb-16 pt-28 text-center">
+      <Sprig className="sway pointer-events-none absolute -left-6 top-24 h-64 opacity-70 @3xl:left-[8%] @3xl:h-96" />
+      <Sprig flip className="sway pointer-events-none absolute -right-6 bottom-10 h-64 opacity-70 @3xl:right-[8%] @3xl:h-96" />
+      {household && <p className="in eyebrow mb-6" style={{ "--d": 0 } as CSSProperties}>Dear {household}</p>}
+      {s.imageUrl ? (
+        <div className="in arch relative w-[min(72cqw,22rem)] overflow-hidden p-2" style={{ "--d": 0, border: "1px solid color-mix(in oklab, var(--site-accent) 50%, transparent)" } as CSSProperties}>
+          <img src={s.imageUrl} alt="" className="arch zoom aspect-[3/4] w-full object-cover" />
+        </div>
+      ) : <Leaf />}
+      <h1 className="h-font in mt-10 text-[clamp(3rem,11cqw,7.5rem)] font-normal italic leading-[.95]" style={{ "--d": 1 } as CSSProperties}>
+        {b ? <>{a} <span className="not-italic" style={{ color: "var(--site-accent)" }}>&amp;</span> {b}</> : a}
+      </h1>
+      {s.subtitle && <p className="in mt-5 text-lg opacity-80" style={{ "--d": 2 } as CSSProperties}>{s.subtitle}</p>}
+      {event.date && (
+        <p className="in eyebrow mt-6 flex items-center gap-4" style={{ "--d": 3 } as CSSProperties}>
+          <span className="h-px w-10 bg-current" />{fmtDate(event.date, event.locale)}<span className="h-px w-10 bg-current" />
+        </p>
+      )}
+      {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={{ "--d": 4 } as CSSProperties}>RSVP</a>}
+    </header>
+  );
+}
+
+function MinimalHero({ s, names, event, rsvpCta, household }: HeroProps) {
+  const parts = splitNames(names);
+  const d = event.date ? new Date(event.date + "T12:00:00") : null;
+  return (
+    <header className="grid min-h-[var(--site-vh)] @3xl:grid-cols-2">
+      <div className="flex flex-col justify-between gap-12 px-6 pb-10 pt-24 @3xl:px-12 @3xl:pb-14">
+        <p className="in eyebrow" style={{ "--d": 0 } as CSSProperties}>{household ? `For ${household}` : s.subtitle || "Save the date"}</p>
+        <h1 className="h-font text-[clamp(3.2rem,12cqw,9rem)] font-bold leading-[.88] tracking-[-.05em] @3xl:text-[clamp(3rem,7.5cqw,9rem)]">
+          {parts.map((p, i) => <span key={i} className="in block" style={{ "--d": i + 1 } as CSSProperties}>{p}{i === 0 && parts.length === 2 && <span style={{ color: "var(--site-accent)" }}>&nbsp;+</span>}</span>)}
+        </h1>
+        <div className="in flex flex-wrap items-end justify-between gap-6" style={{ "--d": 3 } as CSSProperties}>
+          {d && <div className="h-font text-[clamp(1.6rem,5cqw,3rem)] font-semibold tabular-nums tracking-tight @3xl:text-[clamp(1.4rem,3cqw,2.6rem)]">
+            {String(d.getMonth() + 1).padStart(2, "0")}.{String(d.getDate()).padStart(2, "0")}.{String(d.getFullYear()).slice(2)}
+          </div>}
+          {rsvpCta && <a href="#rsvp" className="btn">RSVP →</a>}
+        </div>
+      </div>
+      <div className="relative min-h-[55vh] overflow-hidden @3xl:min-h-0" style={{ background: "var(--site-muted)" }}>
+        {s.imageUrl
+          ? <img src={s.imageUrl} alt="" className="zoom absolute inset-0 h-full w-full object-cover" />
+          : <div className="h-font absolute inset-0 grid place-items-center text-[30cqw] font-bold leading-none opacity-[.07] @3xl:text-[18cqw]">{monogram(names)}</div>}
+      </div>
+    </header>
+  );
+}
+
+function GoldenHero({ s, names, event, rsvpCta, household }: HeroProps) {
+  const [a, b] = splitNames(names);
+  const img = !!s.imageUrl;
+  return (
+    <header className={`relative flex min-h-[var(--site-vh)] items-center justify-center overflow-hidden px-6 py-28 text-center ${img ? "text-white" : ""}`}>
+      {img ? <>
+        <img src={s.imageUrl} alt="" className="parallax absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, color-mix(in oklab, var(--site-accent) calc(var(--site-overlay) * 100%), transparent) 0%, rgb(0 0 0 / calc(var(--site-overlay) * .3)) 45%, rgb(20 10 0 / calc(var(--site-overlay) * 1.4)) 100%)", mixBlendMode: "multiply" }} />
+        <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 120%, color-mix(in oklab, var(--site-accent) 55%, transparent), transparent 60%)" }} />
+      </> : <div className="sun pointer-events-none absolute left-1/2 top-[42%] h-[90cqw] w-[90cqw] -translate-x-1/2 -translate-y-1/2 rounded-full @3xl:h-[55cqw] @3xl:w-[55cqw]" />}
+      <div className="relative">
+        <p className="in eyebrow" style={{ "--d": 0 } as CSSProperties}>{household ? `Dear ${household}, you're invited` : s.subtitle || "Join us"}</p>
+        <h1 className="h-font mt-6 text-[clamp(3.4rem,13cqw,10rem)] font-normal italic leading-[.92] tracking-[-.02em]">
+          <span className="in block" style={{ "--d": 1 } as CSSProperties}>{a}</span>
+          {b && <><span className="in block text-[.45em] not-italic opacity-90" style={{ "--d": 2 } as CSSProperties}>and</span><span className="in block" style={{ "--d": 3 } as CSSProperties}>{b}</span></>}
+        </h1>
+        {event.date && <p className="in mt-8 text-lg tracking-wide opacity-90" style={{ "--d": 4 } as CSSProperties}>{fmtDate(event.date, event.locale)}</p>}
+        {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={{ "--d": 5 } as CSSProperties}>Kindly RSVP</a>}
+      </div>
+    </header>
+  );
+}
+
+function MidnightHero({ s, names, event, rsvpCta, household }: HeroProps) {
+  const [a, b] = splitNames(names);
+  return (
+    <header className="relative flex min-h-[var(--site-vh)] items-center justify-center overflow-hidden px-5 py-28 text-center">
+      {s.imageUrl && <>
+        <img src={s.imageUrl} alt="" className="parallax absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0" style={{ background: "color-mix(in oklab, var(--site-bg) calc(var(--site-overlay) * 100% + 20%), transparent)" }} />
+      </>}
+      <div className="stars absolute inset-0 opacity-70" />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 30%, color-mix(in oklab, var(--site-accent) 14%, transparent), transparent 65%)" }} />
+      <div className="in deco-frame relative w-full max-w-3xl px-6 py-14 @3xl:px-16 @3xl:py-20" style={{ "--d": 0 } as CSSProperties}>
+        <DecoCorner className="left-2 top-2" /><DecoCorner className="right-2 top-2 rotate-90" />
+        <DecoCorner className="bottom-2 right-2 rotate-180" /><DecoCorner className="bottom-2 left-2 -rotate-90" />
+        <p className="eyebrow">{household ? `The honour of your presence, ${household}` : s.subtitle || "Together with their families"}</p>
+        <Deco className="mx-auto my-8" />
+        <h1 className="h-font text-[clamp(2.4rem,9cqw,6.5rem)] leading-[1.02] tracking-[.06em]" style={{ color: "var(--site-accent)" }}>
+          <span className="in block" style={{ "--d": 1 } as CSSProperties}>{a}</span>
+          {b && <><span className="in my-2 block text-[.4em] tracking-[.4em] opacity-80" style={{ "--d": 2, color: "var(--site-fg)" } as CSSProperties}>&amp;</span><span className="in block" style={{ "--d": 3 } as CSSProperties}>{b}</span></>}
+        </h1>
+        <Deco className="mx-auto my-8" />
+        {event.date && <p className="in text-sm uppercase tracking-[.35em]" style={{ "--d": 4 } as CSSProperties}>{fmtDate(event.date, event.locale)}</p>}
+        {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={{ "--d": 5 } as CSSProperties}>RSVP</a>}
+      </div>
+    </header>
+  );
+}
+
+const HEROES: Record<TemplateId, (p: HeroProps) => ReactNode> = {
+  editorial: EditorialHero, garden: GardenHero, minimal: MinimalHero, golden: GoldenHero, midnight: MidnightHero,
+};
+
+/* ---------------- Section frame ---------------- */
+function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: string; n: number; title?: string; alt: boolean; children: ReactNode; wide?: boolean }) {
+  const cls = `sec ${alt ? "sec-alt" : ""}`;
+  if (t === "minimal") {
+    return (
+      <section id={id} className={cls}>
+        <div className="mx-auto grid max-w-6xl gap-10 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-16">
+          <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
+            <div className="eyebrow mb-4 font-mono">({String(n).padStart(2, "0")})</div>
+            {title && <h2 className="h-font sec-title rv">{title}</h2>}
+          </div>
+          <div className="rv min-w-0">{children}</div>
+        </div>
+      </section>
+    );
+  }
+  const heading = title && (
+    t === "editorial" ? (
+      <div className="rv mb-14 @3xl:mb-20">
+        <div className="eyebrow mb-5 flex items-center gap-4"><span style={{ color: "var(--site-accent)" }}>{String(n).padStart(2, "0")}</span><span className="h-px w-16 bg-current opacity-40" /></div>
+        <h2 className="h-font sec-title">{title}</h2>
+      </div>
+    ) : t === "garden" ? (
+      <div className="rv mb-12 text-center"><Leaf /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "golden" ? (
+      <div className="rv mb-12 text-center">
+        <div className="mx-auto mb-5 h-3 w-3 rounded-full" style={{ background: "var(--site-accent)", boxShadow: "0 0 0 6px color-mix(in oklab, var(--site-accent) 20%, transparent)" }} />
+        <h2 className="h-font sec-title">{title}</h2>
+      </div>
+    ) : (
+      <div className="rv mb-14 text-center"><h2 className="h-font sec-title">{title}</h2><Deco className="mx-auto mt-6" /></div>
+    )
+  );
+  return (
+    <section id={id} className={cls}>
+      <div className={`mx-auto ${wide ? "max-w-6xl" : t === "editorial" ? "max-w-5xl" : "max-w-3xl"}`}>
+        {heading}
+        <div className="rv">{children}</div>
       </div>
     </section>
   );
 }
 
-const fmtDate = (d: string, locale: string) => new Date(d + "T12:00:00").toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-
-export function SiteSections({ event, sessions, sections, theme, rsvp, invalidToken }: {
-  event: SiteEvent; sessions: SessionRow[]; sections: SiteSection[]; theme: Theme; rsvp: RsvpData | null; invalidToken: boolean;
+/* ---------------- Page ---------------- */
+export function SiteSections({ event, sessions, sections, style, rsvp, invalidToken, preview, vh }: {
+  event: SiteEvent; sessions: SessionRow[]; sections: SiteSection[]; style: ResolvedStyle; rsvp: RsvpData | null; invalidToken: boolean;
+  /** Dashboard preview: placeholder RSVP card and a fixed "viewport" height for full-screen heroes. */
+  preview?: boolean; vh?: string;
 }) {
-  const style = { ...theme.vars, "--site-heading": theme.headingFont, background: "var(--site-bg)", color: "var(--site-fg)" } as CSSProperties;
+  const t = style.template.id;
+  const names = (sections.find((s) => s.type === "hero") as HeroSection | undefined)?.title || event.hosts || event.title;
+  const hero = sections.find((s): s is HeroSection => s.type === "hero");
   const firstStart = sessions.find((s) => s.starts_at)?.starts_at ?? (event.date ? event.date + "T18:00:00" : null);
-  let alt = false;
+  const hasRsvp = sections.some((s) => s.type === "rsvp");
+  const darkNav = !!hero?.imageUrl && (t === "editorial" || t === "golden");
+  const links = sections.map((s) => [s.id, navLabel(s)] as const).filter((x): x is [string, string] => !!x[1]).slice(0, 5);
+  const rows = t === "editorial" || t === "minimal";
 
+  let alt = false, n = 0;
   return (
-    <main style={style} className="min-h-screen">
+    <div className="site min-h-screen" data-t={t} style={{ ...styleVars(style), ...(darkNav ? { "--nav-fg0": "#fff" } : {}), ...(vh ? { "--site-vh": vh } : {}) } as CSSProperties}>
+      <link rel="stylesheet" href={fontsHref([style.headingFont, style.bodyFont])} precedence="site-fonts" />
+      <nav className="site-nav">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
+          <a href="#top" className="h-font text-lg tracking-wide">{monogram(names)}</a>
+          <div className="hidden items-center gap-7 text-[.72rem] uppercase tracking-[.22em] @3xl:flex">
+            {links.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
+          </div>
+          {hasRsvp && <a href="#rsvp" className="text-[.72rem] font-medium uppercase tracking-[.22em] underline decoration-[var(--site-accent)] decoration-2">RSVP</a>}
+        </div>
+      </nav>
+      <div id="top" />
       {sections.map((s) => {
-        alt = s.type === "hero" ? false : !alt;
+        if (s.type === "hero") {
+          alt = true;
+          const Hero = HEROES[t];
+          return <Hero key={s.id} s={s} names={names} event={event} rsvpCta={hasRsvp} household={rsvp?.householdName} overlay={style.overlay > 0} />;
+        }
+        alt = !alt;
+        if (s.type !== "countdown") n++;
         switch (s.type) {
-          case "hero":
-            return (
-              <header key={s.id} className="relative flex min-h-[85vh] items-center justify-center overflow-hidden px-6 text-center">
-                {s.imageUrl && <img src={s.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-                {s.imageUrl && <div className="absolute inset-0 bg-black/35" />}
-                <div className={`relative ${s.imageUrl ? "text-white" : ""}`}>
-                  {rsvp && <p className="mb-4 text-sm uppercase tracking-[0.3em] opacity-80">{rsvp.householdName}</p>}
-                  <h1 className="text-6xl md:text-8xl" style={{ fontFamily: "var(--site-heading)" }}>{s.title || event.hosts || event.title}</h1>
-                  {s.subtitle && <p className="mt-6 text-xl opacity-90">{s.subtitle}</p>}
-                  {event.date && <p className="mt-4 text-lg capitalize tracking-wide opacity-80">{fmtDate(event.date, event.locale)}</p>}
-                  {rsvp && <a href="#rsvp" className="mt-10 inline-block rounded-full px-8 py-3 text-white" style={{ background: "var(--site-accent)" }}>RSVP</a>}
-                </div>
-              </header>
-            );
           case "countdown":
-            return firstStart ? <Section key={s.id} muted={alt}><Countdown target={firstStart} /></Section> : null;
+            return firstStart ? (
+              <section key={s.id} id={s.id} className={`sec ${alt ? "sec-alt" : ""} ${t === "midnight" ? "relative overflow-hidden" : ""}`}>
+                {t === "midnight" && <div className="stars absolute inset-0 opacity-40" />}
+                <div className="rv relative mx-auto max-w-5xl">
+                  <p className={`eyebrow mb-8 ${t === "minimal" ? "" : "text-center"}`}>{t === "golden" ? "Counting the sunsets" : "Until we celebrate"}</p>
+                  <Countdown target={firstStart} />
+                </div>
+              </section>
+            ) : null;
           case "text":
-            return <Section key={s.id} title={s.title} muted={alt}><p className="whitespace-pre-line text-center text-lg leading-relaxed">{s.body}</p></Section>;
+            return (
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt}>
+                <p className={`whitespace-pre-line text-lg leading-[1.85] @3xl:text-xl ${t === "editorial" ? "dropcap @3xl:columns-2 @3xl:gap-14" : t === "minimal" ? "" : "text-center"}`}>{s.body}</p>
+              </Section>
+            );
           case "schedule":
             return (
-              <Section key={s.id} title={s.title} muted={alt}>
-                <div className="grid gap-6 md:grid-cols-2">
-                  {sessions.map((x) => (
-                    <div key={x.id} className="rounded-2xl p-6 text-center" style={{ background: "var(--site-bg)", border: "1px solid var(--site-muted)" }}>
-                      <h3 className="text-2xl" style={{ fontFamily: "var(--site-heading)" }}>{x.name}</h3>
-                      {x.starts_at && <p className="mt-2 text-lg" style={{ color: "var(--site-accent)" }}>{new Date(x.starts_at).toLocaleString(event.locale, { timeZone: event.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>}
-                      {x.venue_name && <p className="mt-2 font-medium">{x.venue_name}</p>}
-                      {x.address && <p className="text-sm opacity-70">{x.address}</p>}
-                      {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm underline" style={{ color: "var(--site-accent)" }}>View map</a>}
-                    </div>
-                  ))}
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt} wide={!rows}>
+                <div className={rows ? "" : `grid gap-6 ${sessions.length > 1 ? "@3xl:grid-cols-2" : "mx-auto max-w-xl"}`}>
+                  {sessions.map((x) => {
+                    const start = x.starts_at ? new Date(x.starts_at) : null;
+                    const time = start?.toLocaleTimeString(event.locale, { timeZone: event.timezone, hour: "numeric", minute: "2-digit" });
+                    const day = start?.toLocaleDateString(event.locale, { timeZone: event.timezone, weekday: "long", month: "long", day: "numeric" });
+                    return rows ? (
+                      <div key={x.id} className="grid gap-3 border-t py-8 @3xl:grid-cols-[12rem_1fr_auto] @3xl:items-baseline @3xl:gap-10" style={{ borderColor: t === "minimal" ? "var(--site-fg)" : "var(--line)" }}>
+                        <div className="h-font text-4xl tabular-nums tracking-tight" style={{ color: "var(--site-accent)" }}>{time ?? "TBA"}</div>
+                        <div>
+                          <h3 className="h-font text-3xl @3xl:text-4xl">{x.name}</h3>
+                          {day && <p className="eyebrow mt-2">{day}</p>}
+                          {x.venue_name && <p className="mt-4 text-lg">{x.venue_name}</p>}
+                          {x.address && <p className="opacity-70">{x.address}</p>}
+                        </div>
+                        {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="btn btn-ghost self-start !px-5 !py-2.5">Map ↗</a>}
+                      </div>
+                    ) : (
+                      <div key={x.id} className="card text-center">
+                        <p className="eyebrow">{day}</p>
+                        <h3 className="h-font mt-4 text-3xl @3xl:text-4xl" style={t === "midnight" ? { color: "var(--site-accent)", letterSpacing: ".08em" } : undefined}>{x.name}</h3>
+                        {time && <p className="h-font mt-3 text-2xl italic" style={{ color: t === "midnight" ? undefined : "var(--site-accent)" }}>{time}</p>}
+                        {(x.venue_name || x.address) && <div className="mx-auto my-6 h-px w-12" style={{ background: "var(--site-accent)" }} />}
+                        {x.venue_name && <p className="text-lg font-medium">{x.venue_name}</p>}
+                        {x.address && <p className="mt-1 text-sm opacity-70">{x.address}</p>}
+                        {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="mt-6 inline-block text-sm uppercase tracking-[.2em] underline" style={{ color: "var(--site-accent)" }}>Directions</a>}
+                      </div>
+                    );
+                  })}
                 </div>
               </Section>
             );
           case "gifts":
             return (
-              <Section key={s.id} title={s.title} muted={alt}>
-                {s.text && <p className="mb-8 whitespace-pre-line text-center">{s.text}</p>}
-                <div className="flex flex-wrap justify-center gap-3">
-                  {s.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="rounded-full border px-6 py-2" style={{ borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>{l.label}</a>)}
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt}>
+                {s.text && <p className={`mb-10 whitespace-pre-line text-lg leading-relaxed ${rows ? "" : "text-center"}`}>{s.text}</p>}
+                <div className={`flex flex-wrap gap-3 ${rows ? "" : "justify-center"}`}>
+                  {s.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="btn btn-ghost">{l.label} ↗</a>)}
                 </div>
               </Section>
             );
           case "gallery":
             return s.images.length ? (
-              <Section key={s.id} title={s.title} muted={alt}>
-                <div className="columns-2 gap-3 md:columns-3">{s.images.map((u) => <img key={u} src={u} alt="" className="mb-3 w-full rounded-lg" loading="lazy" />)}</div>
-              </Section>
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt} wide><Gallery images={s.images} template={t} /></Section>
             ) : null;
           case "faq":
             return s.items.length ? (
-              <Section key={s.id} title={s.title} muted={alt}>
-                <div className="space-y-3">{s.items.map((f, i) => (
-                  <details key={i} className="rounded-xl p-4" style={{ background: "var(--site-bg)" }}><summary className="cursor-pointer font-medium">{f.q}</summary><p className="mt-2 opacity-80">{f.a}</p></details>
-                ))}</div>
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt}>
+                <div className="border-t" style={{ borderColor: "var(--line)" }}>
+                  {s.items.map((f, i) => <details key={i}><summary className="h-font">{f.q}</summary><p>{f.a}</p></details>)}
+                </div>
               </Section>
             ) : null;
           case "rsvp":
             return (
-              <Section key={s.id} title={s.title} muted={alt}>
-                <div id="rsvp">
-                  {s.text && <p className="mb-8 text-center">{s.text}</p>}
-                  {rsvp ? (
-                    <RsvpForm slug={event.slug} data={rsvp} sessions={sessions.map((x) => ({ id: x.id, name: x.name }))} deadline={event.rsvpDeadline} open={event.active} />
-                  ) : (
-                    <p className="text-center opacity-70">{invalidToken ? "We couldn't find your invitation. Please check the link you received." : "Use the personal link you received by email or WhatsApp to RSVP."}</p>
-                  )}
-                </div>
+              <Section key={s.id} t={t} id="rsvp" n={n} title={s.title} alt={alt}>
+                {s.text && <p className={`mb-10 text-lg ${rows ? "" : "text-center"}`}>{s.text}</p>}
+                {rsvp ? (
+                  <RsvpForm slug={event.slug} data={rsvp} sessions={sessions.map((x) => ({ id: x.id, name: x.name }))} deadline={event.rsvpDeadline} open={event.active} />
+                ) : (
+                  <div className="card text-center">
+                    <p className="opacity-80">
+                      {preview ? "Each household sees its personal RSVP form here, with everyone in their party."
+                        : invalidToken ? "We couldn't find your invitation. Please check the link you received."
+                          : "Use the personal link you received by email or WhatsApp to RSVP."}
+                    </p>
+                  </div>
+                )}
               </Section>
             );
         }
       })}
-      <footer className="py-10 text-center text-xs opacity-50">Made with Celebra</footer>
-    </main>
+      <footer className="px-6 py-16 text-center" style={{ borderTop: "1px solid var(--line)" }}>
+        <div className="h-font text-3xl">{monogram(names)}</div>
+        {event.date && <p className="eyebrow mt-3">{fmtDate(event.date, event.locale, { month: "long", day: "numeric", year: "numeric" })}</p>}
+        <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebra</p>
+      </footer>
+    </div>
   );
 }

@@ -5,7 +5,7 @@ import type { RsvpStatus } from "@/lib/types";
 import type { RsvpData } from "./sections";
 
 const OPTIONS: { v: Exclude<RsvpStatus, "pending">; l: string }[] = [{ v: "yes", l: "Yes, I'll be there" }, { v: "maybe", l: "Maybe" }, { v: "no", l: "Can't make it" }];
-const inp = "w-full rounded-lg border px-3 py-2 text-sm bg-white/80";
+const inp = "w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2 text-sm text-inherit placeholder:opacity-50 [&>option]:text-black";
 
 export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: string; data: RsvpData; sessions: { id: string; name: string }[]; deadline: string | null; open: boolean }) {
   const [statuses, setStatuses] = useState<Record<string, RsvpStatus>>(() =>
@@ -43,7 +43,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
   return (
     <div className="space-y-6">
       {data.guests.map((g) => (
-        <div key={g.id} className="rounded-2xl p-5" style={{ background: "var(--site-bg)" }}>
+        <div key={g.id} className="card rounded-2xl !p-5">
           <div className="mb-3 text-lg font-medium">{g.name}</div>
           {sessions.map((s) => (
             <div key={s.id} className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -54,7 +54,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
                   return (
                     <button key={o.v} type="button" onClick={() => setStatuses((st) => ({ ...st, [`${g.id}:${s.id}`]: o.v }))}
                       className="rounded-full border px-3 py-1 text-sm transition"
-                      style={active ? { background: "var(--site-accent)", color: "#fff", borderColor: "var(--site-accent)" } : { borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>
+                      style={active ? { background: "var(--site-accent)", color: "var(--site-on-accent)", borderColor: "var(--site-accent)" } : { borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>
                       {o.l}
                     </button>
                   );
@@ -72,7 +72,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
                     return (
                       <button key={m} type="button" onClick={() => setMeals((x) => ({ ...x, [g.id]: active ? "" : m }))}
                         className="rounded-full border px-3 py-1 text-sm transition"
-                        style={active ? { background: "var(--site-accent)", color: "#fff", borderColor: "var(--site-accent)" } : { borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>
+                        style={active ? { background: "var(--site-accent)", color: "var(--site-on-accent)", borderColor: "var(--site-accent)" } : { borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>
                         {m}
                       </button>
                     );
@@ -96,7 +96,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
       ))}
 
       {anyYes && data.plusOnesLeft > 0 && (
-        <div className="rounded-2xl p-5" style={{ background: "var(--site-bg)" }}>
+        <div className="card rounded-2xl !p-5">
           <div className="mb-2 font-medium">Plus-ones ({data.plusOnesLeft - plusOnes.length} available)</div>
           {plusOnes.map((p, i) => (
             <div key={i} className="mb-2 grid grid-cols-2 gap-2">
@@ -110,7 +110,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
 
       <div className="text-center">
         <button type="button" disabled={pending || !complete} onClick={submit}
-          className="rounded-full px-10 py-3 text-white disabled:opacity-50" style={{ background: "var(--site-accent)" }}>
+          className="btn disabled:opacity-50">
           {pending ? "Sending…" : "Send RSVP"}
         </button>
         {!complete && <p className="mt-2 text-xs opacity-60">Please answer for each person and each event.</p>}
