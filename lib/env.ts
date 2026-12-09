@@ -11,8 +11,13 @@ export const env = {
   appUrl: () => (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   cronSecret: () => process.env.CRON_SECRET ?? "",
   sender: () =>
-    process.env.SENDER_API_KEY
-      ? { apiKey: process.env.SENDER_API_KEY, fromEmail: req("EMAIL_FROM"), fromName: process.env.EMAIL_FROM_NAME ?? "Invitations" }
+    process.env.SENDER_API_KEY?.trim()
+      ? {
+          // Tolerate keys pasted with surrounding spaces, quotes or a "Bearer " prefix.
+          apiKey: process.env.SENDER_API_KEY.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, ""),
+          fromEmail: req("EMAIL_FROM").trim(),
+          fromName: process.env.EMAIL_FROM_NAME?.trim() || "Invitations",
+        }
       : null,
   whatsapp: () =>
     process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
