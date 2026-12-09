@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { resolveStyle, styleSchema } from "@/lib/site/templates";
+import { FONTS, paletteSchema, resolveStyle, styleSchema, styleVars, TEMPLATES } from "@/lib/site/templates";
 import { buildEmailHtml, emailSafeImage } from "@/lib/messaging/email-html";
 import { emailLook } from "@/lib/messaging/email-look";
+
+describe("templates", () => {
+  it("every template has valid palettes and curated fonts", () => {
+    for (const t of Object.values(TEMPLATES)) {
+      expect(t.palettes).toHaveLength(4);
+      for (const p of t.palettes) expect(paletteSchema.safeParse(p.palette).success).toBe(true);
+      for (const f of [t.headingFont, t.bodyFont, t.accentFont].filter(Boolean)) expect(FONTS[f!]).toBeDefined();
+    }
+  });
+
+  it("resolves the new designs and keeps legacy ids", () => {
+    for (const id of ["riviera", "vintage", "boho", "romantic", "tropical"]) expect(resolveStyle(id, {}).template.id).toBe(id);
+    expect(resolveStyle("classic", {}).template.id).toBe("editorial");
+    expect(resolveStyle("nope", {}).template.id).toBe("editorial");
+    expect(styleVars(resolveStyle("editorial", {}))["--site-script"]).toBeUndefined();
+    expect(styleVars(resolveStyle("romantic", {}))["--site-script"]).toContain("Allura");
+  });
+});
 
 describe("couple logo", () => {
   it("accepts https URLs and site paths, rejects anything else", () => {
