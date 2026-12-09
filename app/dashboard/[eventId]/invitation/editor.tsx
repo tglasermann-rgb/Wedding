@@ -45,9 +45,13 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
 
   function save() {
     startSave(async () => {
-      const r = await saveInvitation(eventId, s);
-      setMsg({ ok: r.ok, text: r.ok ? "Saved. Your guests will see this design." : r.message });
-      if (r.ok) setSaved(JSON.stringify(s));
+      try {
+        const r = await saveInvitation(eventId, s);
+        setMsg({ ok: r.ok, text: r.ok ? "Saved. Your guests will see this design." : r.message });
+        if (r.ok) setSaved(JSON.stringify(s));
+      } catch {
+        setMsg({ ok: false, text: "Couldn't save — please reload the page and try again." });
+      }
     });
   }
   const saveRef = useRef(save); saveRef.current = save;
@@ -72,9 +76,14 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
 
   async function test() {
     setBusy("test");
-    const r = await sendTestInvitation(eventId);
-    setBusy(null);
-    setMsg({ ok: r.ok, text: r.message });
+    try {
+      const r = await sendTestInvitation(eventId);
+      setMsg({ ok: r.ok, text: r.message });
+    } catch {
+      setMsg({ ok: false, text: "Couldn't send the test — please reload the page and try again." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -149,7 +158,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
           {!inv.cardImageUrl && (
             <Panel n={3} title="Wording">
               <div className="grid gap-3 sm:grid-cols-2">
-                <TextField label="Small line above the names" value={inv.intro} placeholder="Together with their families" onChange={(v) => look("card", { intro: v })} />
+                <TextField label="Small line above the names" value={inv.intro} placeholder="Together with their families" maxLength={120} onChange={(v) => look("card", { intro: v })} />
                 <TextField label="Line under the names" value={inv.line} onChange={(v) => look("card", { line: v })} />
               </div>
               <label className="mt-3 flex items-center gap-2 text-sm">

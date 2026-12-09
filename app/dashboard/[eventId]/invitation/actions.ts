@@ -8,7 +8,12 @@ import { buildEnvelopeEmailHtml } from "@/lib/messaging/email-html";
 
 export async function saveInvitation(eventId: string, input: InvitationSettings) {
   const { supabase, event } = await requireEvent(eventId, { edit: true });
-  const invitation = invitationSchema.parse(input);
+  const parsed = invitationSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, message: `Please check “${issue?.path.join(".") || "the form"}”: ${issue?.message ?? "invalid value"}` };
+  }
+  const invitation = parsed.data;
   const { error } = await supabase.from("event_sites").upsert({ event_id: eventId, invitation, updated_at: new Date().toISOString() });
   if (error) return { ok: false, message: error.message };
   revalidatePath(`/${event.slug}/invite`);

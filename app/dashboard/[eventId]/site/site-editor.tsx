@@ -51,11 +51,12 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
 
   const save = (published = s.published) => start(async () => {
     try {
-      await saveSite(eventId, { ...s, published });
+      const r = await saveSite(eventId, { ...s, published });
+      if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
       setS((st) => ({ ...st, published }));
       setDirty(false);
       setMsg({ ok: true, text: published && !s.published ? "Published — your site is live!" : "All changes saved" });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    } catch { setMsg({ ok: false, text: "Couldn't save — please reload the page and try again." }); }
   });
 
   // ⌘S / Ctrl+S saves; warn before leaving with unsaved edits.
