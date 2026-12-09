@@ -5,6 +5,7 @@ import { renderTemplate } from "@/lib/messaging/render-template";
 import type { SessionRow } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { countRecipients, sendComposed } from "./compose-actions";
+import { ManualWhatsApp } from "./manual-whatsapp";
 
 type Channel = "whatsapp" | "email";
 type Status = "pending" | "maybe" | "yes" | "no";
@@ -13,12 +14,12 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
   {
     id: "save", label: "Save the date", emoji: "📅", audience: [], wa: "save_the_date",
     subject: "Save the date — {{event_title}}",
-    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nAll the details: {{site_link}}",
+    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
   },
   {
     id: "invite", label: "Invitation", emoji: "💌", audience: [], wa: "event_invitation",
     subject: "{{hosts}} — You're invited!",
-    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you!\n\nPlease let us know if you can make it: {{rsvp_link}}",
+    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
   },
   {
     id: "reminder", label: "RSVP reminder", emoji: "⏰", audience: ["pending", "maybe"], wa: "rsvp_reminder",
@@ -39,12 +40,14 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
 
 const VARS: [string, string][] = [
   ["first_name", "First name"], ["household", "Household"], ["event_title", "Event"], ["hosts", "Hosts"],
-  ["event_date", "Date"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
+  ["event_date", "Date"], ["invite_link", "Invitation"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview }: {
   eventId: string;
+  envelopePreview?: string;
+  waAuto?: boolean;
   sessions: SessionRow[];
   sample: Record<string, string>;
   sendingEnabled: boolean;
@@ -58,6 +61,8 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
   const [kids, setKids] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [waMode, setWaMode] = useState<"mine" | "auto">(waAuto ? "auto" : "mine");
+  const manual = channel === "whatsapp" && waMode === "mine";
   const [count, setCount] = useState<{ recipients: number; skipped: number } | null>(null);
   const [, startCount] = useTransition();
   const [state, formAction, sending] = useActionState(sendComposed.bind(null, eventId), null);
@@ -112,6 +117,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
       <form ref={formRef} action={formAction} className="grid lg:grid-cols-[1.1fr_1fr]">
         <input type="hidden" name="channel" value={channel} />
         <input type="hidden" name="preset" value={preset.label} />
+        <input type="hidden" name="preset_id" value={preset.id} />
         <input type="hidden" name="wa_template_name" value={preset.wa} />
         {rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
@@ -141,6 +147,19 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
               ))}
             </div>
             {channel === "whatsapp" && (
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                {([["mine", "From my WhatsApp"], ["auto", "Automatic (Celebrate number)"]] as const).map(([m, l]) => (
+                  <button key={m} type="button" onClick={() => setWaMode(m)} className={`rounded-full px-3.5 py-1.5 font-medium transition ${waMode === m ? "bg-[#128c7e] text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
+                ))}
+              </div>
+            )}
+            {manual && (
+              <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, so it feels personal and replies come straight to you. We open WhatsApp with each guest&rsquo;s message ready; you tap send.</p>
+            )}
+            {channel === "whatsapp" && !manual && !waAuto && (
+              <p className="mt-2 text-xs text-amber-700">The Celebrate WhatsApp number isn&rsquo;t connected yet. Use &ldquo;From my WhatsApp&rdquo; for now.</p>
+            )}
+            {channel === "whatsapp" && !manual && (
               <p className="mt-2 text-xs text-stone-500">WhatsApp sends through your approved template <code className="rounded bg-stone-100 px-1">{preset.wa}</code>; the words above fill in its blanks in order.</p>
             )}
           </div>
@@ -170,18 +189,22 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
                 {count === null ? "Counting…" : <><b className="font-display text-2xl tabular-nums">{count.recipients}</b> <span className="text-stone-600">{count.recipients === 1 ? "person" : "people"} will get it</span></>}
                 {count && count.skipped > 0 && <span className="block text-xs text-stone-500">{count.skipped} skipped: no {channel === "email" ? "email" : "phone"} on file</span>}
               </p>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>
+              {!manual && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>}
             </div>
-            {schedule && <input type="datetime-local" name="scheduled_at" required className="mt-3 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />}
+            {schedule && !manual && <input type="datetime-local" name="scheduled_at" required className="mt-3 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />}
             <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
               <input type="checkbox" name="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 accent-[#2e1f3a]" />
               <span>I confirm these guests know me and expect to hear from me about this event.</span>
             </label>
-            <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
+{manual ? (
+              <ManualWhatsApp eventId={eventId} count={count?.recipients ?? 0} consent={consent} buildForm={() => new FormData(formRef.current!)} />
+            ) : (
+                        <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
               <Icon name="send" width={18} height={18} />
               {sending ? "Sending…" : schedule ? "Schedule message" : `Send to ${count?.recipients ?? 0}`}
             </button>
-            {!sendingEnabled && <p className="mt-2 text-center text-xs text-stone-500">This event is a draft, so nothing actually goes out until it&rsquo;s activated.</p>}
+            )}
+            {!sendingEnabled && !manual && <p className="mt-2 text-center text-xs text-stone-500">This event is a draft, so nothing actually goes out until it&rsquo;s activated.</p>}
             {state?.message && <p role="status" className={`mt-3 rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-olive/15 text-emerald-800" : "bg-red-50 text-red-700"}`}>{state.message}</p>}
           </div>
         </div>
@@ -200,9 +223,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
                   {linkified}
                   <span className="ml-2 text-[10px] text-stone-400">9:41 ✓✓</span>
                 </div>
-                <div className="mt-1 grid max-w-[88%] grid-cols-3 gap-1">
+                {!manual && <div className="mt-1 grid max-w-[88%] grid-cols-3 gap-1">
                   {["Yes", "No", "Maybe"].map((b) => <span key={b} className="rounded-lg bg-white py-1.5 text-center text-sm font-semibold text-[#128c7e] shadow-sm">{b}</span>)}
-                </div>
+                </div>}
               </div>
             </div>
           ) : (
@@ -211,12 +234,24 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
                 <p><b className="text-stone-700">{sample.hosts}</b> &lt;invitations&gt;</p>
                 <p className="mt-0.5 text-sm font-semibold text-stone-900">{previewSubject || "(no subject)"}</p>
               </div>
+              {envelopePreview && (preset.id === "invite" || preset.id === "save") ? (
+                <div key={preset.id + channel} className="slide-up px-5 py-6 text-center">
+                  <p className="text-[10px] uppercase tracking-[.3em] text-stone-500">You&rsquo;re invited</p>
+                  <p className="mb-4 font-serif text-lg">{sample.hosts}</p>
+                  { }
+                  <img src={envelopePreview} alt="Envelope" className="w-full rounded-md shadow" />
+                  <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">Open your invitation</span>
+                  <p className="mt-4 whitespace-pre-wrap text-left text-xs leading-relaxed text-stone-600">{linkified}</p>
+                  <a href="invitation" className="mt-4 block text-xs font-semibold text-aubergine underline">Design the envelope & card →</a>
+                </div>
+              ) : (
               <div key={preset.id + channel} className="slide-up px-6 py-6 text-center">
                 <p className="font-display text-2xl font-bold tracking-tight text-aubergine">{sample.hosts}</p>
                 <p className="mt-4 whitespace-pre-wrap text-left text-sm leading-relaxed text-stone-700">{linkified}</p>
                 <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">RSVP</span>
                 <p className="mt-6 text-[11px] text-stone-400">Sent with celebra<span className="text-marigold">te</span></p>
               </div>
+              )}
             </div>
           )}
         </div>

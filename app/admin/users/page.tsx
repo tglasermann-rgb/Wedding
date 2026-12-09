@@ -71,10 +71,14 @@ export default async function AdminUsersPage() {
                         <div className="font-medium">{name || u.email}</div>
                         {name && <div className="text-xs text-stone-500">{u.email}</div>}
                         {!u.last_sign_in_at && <div className="mt-1 text-xs text-stone-500">Hasn’t logged in yet</div>}
-                        <ActionForm action={resetPassword} className="mt-1">
-                          <input type="hidden" name="user_id" value={u.id} />
-                          <button className="text-xs underline">Reset password</button>
-                        </ActionForm>
+                        {u.id === me.id ? (
+                          <Link href="/account" className="mt-1 inline-block text-xs font-semibold text-aubergine underline">Change my password</Link>
+                        ) : (
+                          <ActionForm action={resetPassword} className="mt-1">
+                            <input type="hidden" name="user_id" value={u.id} />
+                            <button className="text-xs underline">Reset password</button>
+                          </ActionForm>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex flex-col items-start gap-1">

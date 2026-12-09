@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 
 export const TABS = [
   ["", "Home", "home"], ["/guests", "Guests", "guests"], ["/seating", "Seating", "seating"], ["/timeline", "Timeline", "timeline"],
-  ["/tasks", "Tasks", "tasks"], ["/messages", "Messages", "messages"], ["/site", "Website", "website"], ["/photos", "Photos", "photos"],
+  ["/tasks", "Tasks", "tasks"], ["/messages", "Messages", "messages"], ["/invitation", "Invitation", "invitation"], ["/site", "Website", "website"], ["/photos", "Photos", "photos"],
   ["/checkin", "Check-in", "checkin"], ["/settings", "Settings", "settings"],
 ] as const;
 /** Bottom tab bar on phones: the four most used tabs, the rest live under "More". */

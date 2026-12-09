@@ -40,6 +40,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
     event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { dateStyle: "long" }) : "",
     rsvp_link: `${app}/${event.slug}?i=${hh?.token ?? "…"}`,
     site_link: `${app}/${event.slug}`,
+    invite_link: `${app}/${event.slug}/invite?i=${hh?.token ?? "…"}`,
   };
   const tpls = (templates ?? []) as TemplateRow[];
   const providers = { email: env.sender() ? "Sender" : "test mode (console)", whatsapp: env.whatsapp() ? "Cloud API" : "not configured" };
@@ -61,7 +62,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         </div>
       </header>
 
-      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} />}
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} />}
 
       {canEdit && (
         <details className="group rounded-3xl border border-stone-200 bg-white">

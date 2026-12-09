@@ -5,7 +5,10 @@ import { loadGuests, rsvpLink } from "../data";
 import type { EventRow, MessageRow, MessageStatus, TemplateRow } from "../types";
 import { resolveAudience, type Audience } from "./audience";
 import { consoleEmailProvider, type EmailProvider } from "./email-provider";
-import { buildEmailHtml } from "./email-html";
+import { buildEmailHtml, buildEnvelopeEmailHtml } from "./email-html";
+import { emailColors, invHash } from "../invitation";
+import { envelopeImageUrl, loadInvitation, type LoadedInvitation } from "../invitation-data";
+import { emailLook, type EmailLook } from "./email-look";
 import { renderTemplate, templateVariables, type TemplateVars } from "./render-template";
 import { senderProvider } from "./sender";
 import { nextStatus, STATUS_TIMESTAMP } from "./status";
@@ -31,7 +34,9 @@ export async function enqueue(
   const guests = await loadGuests(sb, p.eventId);
   const { recipients, skippedNoContact } = resolveAudience(guests, p.audience, tpl.channel);
 
-  const { count: used } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("event_id", p.eventId);
+  // Messages the host sent from their own WhatsApp (provider "manual") don't use credits.
+  const { count: used } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("event_id", p.eventId)
+    .or("provider_message_id.is.null,provider_message_id.neq.manual");
   const remaining = (event.limits?.max_messages ?? 0) - (used ?? 0);
   if (recipients.length > remaining) throw new Error(`Not enough message credits left (${Math.max(remaining, 0)} remaining).`);
 
@@ -57,7 +62,16 @@ async function varsFor(sb: SupabaseClient, m: MessageRow, event: EventRow): Prom
     event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString(event.locale, { dateStyle: "long" }) : "",
     rsvp_link: hh ? rsvpLink(app, event.slug, hh.token) : `${app}/${event.slug}`,
     site_link: `${app}/${event.slug}`,
+    invite_link: `${app}/${event.slug}/invite${hh ? `?i=${hh.token}` : ""}`,
+    token: hh?.token ?? "",
   };
+}
+
+const invitations = new Map<string, Promise<LoadedInvitation | null>>();
+/** Invitation design + event details, loaded once per event per dispatch run. */
+function invitationFor(sb: SupabaseClient, eventId: string) {
+  if (!invitations.has(eventId)) invitations.set(eventId, loadInvitation(sb, { eventId }));
+  return invitations.get(eventId)!;
 }
 
 /** Claim and send up to `batch` queued messages. Called by the cron route. */
@@ -65,20 +79,22 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
   const { data: claimed, error } = await sb.rpc("claim_messages", { batch });
   if (error) throw error;
   const msgs = (claimed ?? []) as MessageRow[];
+  invitations.clear();
   const email = emailProvider();
   const wa = env.whatsapp();
   const app = env.appUrl();
-  const cache = new Map<string, { event: EventRow; tpl: TemplateRow }>();
+  const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook }>();
   let sent = 0, failed = 0;
 
   for (const m of msgs) {
     const key = `${m.event_id}:${m.template_id}`;
     if (!cache.has(key)) {
-      const [{ data: event }, { data: tpl }] = await Promise.all([
+      const [{ data: event }, { data: tpl }, { data: site }] = await Promise.all([
         sb.from("events").select("*").eq("id", m.event_id).single<EventRow>(),
         sb.from("message_templates").select("*").eq("id", m.template_id).single<TemplateRow>(),
+        sb.from("event_sites").select("theme_id, style").eq("event_id", m.event_id).maybeSingle<{ theme_id: string | null; style: unknown }>(),
       ]);
-      if (event && tpl) cache.set(key, { event, tpl });
+      if (event && tpl) cache.set(key, { event, tpl, look: emailLook(site, app) });
     }
     const ctx = cache.get(key);
     if (!ctx) { await sb.from("messages").update({ status: "failed", error: "Template was deleted" }).eq("id", m.id); failed++; continue; }
@@ -89,13 +105,28 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
     if (m.channel === "email") {
       const subject = renderTemplate(ctx.tpl.subject ?? ctx.event.title, vars);
       const unsubscribeUrl = `${app}/api/t/u/${m.id}`;
-      const html = buildEmailHtml({
+      const invite = ctx.tpl.layout === "envelope" ? await invitationFor(sb, ctx.event.id) : null;
+      const html = invite
+        ? buildEnvelopeEmailHtml({
+            hosts: invite.data.hosts,
+            envelopeUrl: envelopeImageUrl(ctx.event.slug, String(vars.token || "") || null, invHash(invite.inv)),
+            inviteUrl: String(vars.invite_link),
+            dateText: invite.data.dateText,
+            venue: invite.data.venue,
+            message: body,
+            ...emailColors(invite.inv),
+            trackClick: (u) => `${app}/api/t/c/${m.id}?u=${encodeURIComponent(u)}`,
+            pixelUrl: `${app}/api/t/o/${m.id}`,
+            unsubscribeUrl,
+          })
+        : buildEmailHtml({
         title: ctx.event.hosts ?? ctx.event.title,
         bodyText: body,
         ctaUrl: String(vars.rsvp_link),
         trackClick: (u) => `${app}/api/t/c/${m.id}?u=${encodeURIComponent(u)}`,
         pixelUrl: `${app}/api/t/o/${m.id}`,
         unsubscribeUrl,
+        ...ctx.look,
       });
       result = await email.send({ to: m.to_address, subject, html, text: `${body}\n\n—\nUnsubscribe: ${unsubscribeUrl}`, unsubscribeUrl });
       await sb.from("messages").update({ subject, body }).eq("id", m.id);
