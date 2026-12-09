@@ -1,0 +1,13 @@
+@keyframes scan-line { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(64vw * .7)); } }
+@media (min-width: 640px) { @keyframes scan-line { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(200px); } } }
+.scan-line { animation: scan-line 2.4s ease-in-out infinite; box-shadow: 0 0 12px 2px rgba(242, 158, 56, .7); }
+
+@keyframes checkin-pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
+.checkin-pop { animation: checkin-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+
+@keyframes checkin-flash { from { opacity: .9; } to { opacity: 0; } }
+.checkin-flash { animation: checkin-flash .9s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line, .checkin-pop, .checkin-flash { animation: none !important; }
+}

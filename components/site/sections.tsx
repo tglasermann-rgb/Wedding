@@ -6,6 +6,7 @@ import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
+import { EntryPass, type EntryPassData } from "./entry-pass";
 
 export interface SiteEvent { slug: string; title: string; hosts: string | null; date: string | null; timezone: string; locale: string; rsvpDeadline: string | null; active: boolean }
 export interface RsvpData {
@@ -255,8 +256,10 @@ function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: 
 }
 
 /* ---------------- Page ---------------- */
-export function SiteSections({ event, sessions, sections, style, rsvp, invalidToken, preview, vh }: {
+export function SiteSections({ event, sessions, sections, style, rsvp, invalidToken, preview, vh, pass }: {
   event: SiteEvent; sessions: SessionRow[]; sections: SiteSection[]; style: ResolvedStyle; rsvp: RsvpData | null; invalidToken: boolean;
+  /** Entry pass (QR + table) for a household with at least one "yes". */
+  pass?: EntryPassData | null;
   /** Dashboard preview: placeholder RSVP card and a fixed "viewport" height for full-screen heroes. */
   preview?: boolean; vh?: string;
 }) {
@@ -368,7 +371,10 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <Section key={s.id} t={t} id="rsvp" n={n} title={s.title} alt={alt}>
                 {s.text && <p className={`mb-10 text-lg ${rows ? "" : "text-center"}`}>{s.text}</p>}
                 {rsvp ? (
-                  <RsvpForm slug={event.slug} data={rsvp} sessions={sessions.map((x) => ({ id: x.id, name: x.name }))} deadline={event.rsvpDeadline} open={event.active} />
+                  <>
+                    <RsvpForm slug={event.slug} data={rsvp} sessions={sessions.map((x) => ({ id: x.id, name: x.name }))} deadline={event.rsvpDeadline} open={event.active} />
+                    {pass && <EntryPass pass={pass} />}
+                  </>
                 ) : (
                   <div className="card text-center">
                     <p className="opacity-80">
