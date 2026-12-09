@@ -42,12 +42,12 @@ export default function PrivacyPage() {
               <p><strong>Guests</strong>, as entered by the host or by the guest when replying:</p>
               <ul>
                 <li>name, household, email address and phone number;</li>
-                <li>RSVP answers: whether you are coming, to which parts of the event, meal choice, and any notes such as dietary needs or allergies;</li>
+                <li>RSVP answers: whether you are coming, to which parts of the event, and any answers to the couple’s own questions;</li>
                 <li>table and seat assignments, and the time you checked in at the event;</li>
                 <li>delivery information for the invitations sent to you, such as whether an email was delivered, opened or a link clicked, and whether a WhatsApp message was delivered or read.</li>
               </ul>
               <p>
-                Dietary notes can sometimes reveal health or religious information. Only share what you are comfortable with; it is used only to plan the event and is visible
+                Answers to the couple’s questions can sometimes reveal health or religious information. Only share what you are comfortable with; it is used only to plan the event and is visible
                 only to the hosts.
               </p>
               <p><strong>Photos:</strong> pictures guests upload to an event album and the name they choose to add.</p>
