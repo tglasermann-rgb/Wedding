@@ -22,10 +22,11 @@ async function font(family: string, text: string): Promise<ArrayBuffer | null> {
  * The couple's logo turned into a wax impression: a dark copy (the pressed-in shape) and a light copy
  * (the highlight on its lower edge), as PNG data URIs. Uses the logo's transparency, so PNG/SVG logos work best.
  */
+let lastLogoError = "";
 async function logoImpression(url: string): Promise<{ dark: string; light: string } | null> {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) return null;
+    if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) { lastLogoError = `fetch ${r.status}`; return null; }
     const input = Buffer.from(await r.arrayBuffer());
     if (input.length > 5_000_000) return null;
     const sharp = (await import("sharp")).default;
@@ -39,7 +40,8 @@ async function logoImpression(url: string): Promise<{ dark: string; light: strin
       return `data:image/png;base64,${png.toString("base64")}`;
     };
     return { dark: await tint(0, 0.4), light: await tint(255, 0.22) };
-  } catch {
+  } catch (e) {
+    lastLogoError = String((e as Error)?.message ?? e).slice(0, 180).replace(/[^\x20-\x7e]/g, "");
     return null;
   }
 }
@@ -118,7 +120,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       width: W,
       height: H,
       fonts: script ? [{ name: "Script", data: script, style: "normal", weight: 400 }] : undefined,
-      headers: { "Cache-Control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=604800" },
+      headers: { "X-Seal-Logo": inv.sealMark !== "logo" ? "off" : logo ? "ok" : lastLogoError || "none", "Cache-Control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=604800" },
     },
   );
 }
