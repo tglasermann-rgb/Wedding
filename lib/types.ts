@@ -22,6 +22,10 @@ export interface EventRow {
   status: EventStatus;
   rsvp_deadline: string | null;
   limits: { max_guests: number; max_messages: number };
+  meal_options: string[];
+  final_count_due: string | null;
+  final_count: number | null;
+  final_count_at: string | null;
   created_at: string;
 }
 
@@ -62,6 +66,9 @@ export interface GuestRow {
   notes: string | null;
   email_opt_out: boolean;
   whatsapp_opt_out: boolean;
+  meal: string | null;
+  tags: string[];
+  needs: string[];
 }
 
 export interface RsvpRow {
@@ -117,6 +124,57 @@ export interface SeatingTableRow {
   x: number;
   y: number;
   rotation: number;
+  preset: string | null;
+  size_in: number | null;
+  one_sided: boolean;
+}
+
+export interface LayoutRow {
+  id: string;
+  event_id: string;
+  name: string;
+  width: number;
+  height: number;
+  share_token: string;
+  share_enabled: boolean;
+  share_seating: boolean;
+}
+
+export interface LayoutItemRow {
+  id: string;
+  layout_id: string;
+  event_id: string;
+  kind: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation: number;
+}
+
+export interface TimelineItemRow {
+  id: string;
+  event_id: string;
+  day: string | null;
+  start_time: string;
+  end_time: string | null;
+  title: string;
+  notes: string | null;
+  location: string | null;
+  people: string | null;
+}
+
+export interface TaskRow {
+  id: string;
+  event_id: string;
+  title: string;
+  notes: string | null;
+  category: string | null;
+  assignee: string | null;
+  due_date: string | null;
+  done_at: string | null;
+  created_at: string;
 }
 
 export interface SeatAssignmentRow {

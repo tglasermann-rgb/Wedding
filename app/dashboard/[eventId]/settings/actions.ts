@@ -9,9 +9,13 @@ const opt = z.string().optional().transform((v) => v || null);
 
 export async function updateEvent(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, event } = await requireEvent(eventId, { edit: true });
-  const p = z.object({ title: z.string().min(2), hosts: opt, event_date: opt, rsvp_deadline: opt, timezone: z.string().min(3) }).safeParse(Object.fromEntries(fd));
+  const p = z.object({
+    title: z.string().min(2), hosts: opt, event_date: opt, rsvp_deadline: opt, final_count_due: opt, timezone: z.string().min(3),
+    meal_options: z.string().optional().transform((v) => [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 12)),
+  }).safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { error } = await supabase.from("events").update(p.data).eq("id", eventId);
+  revalidatePath(`/dashboard/${eventId}`, "layout");
   revalidatePath(path(eventId));
   revalidatePath(`/${event.slug}`);
   return error ? { ok: false, message: error.message } : { ok: true, message: "Saved." };

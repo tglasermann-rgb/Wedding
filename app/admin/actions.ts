@@ -9,7 +9,7 @@ import { DEFAULT_TEMPLATES } from "@/lib/messaging/defaults";
 import type { ActionState } from "@/components/action-form";
 import type { EventType } from "@/lib/types";
 
-const RESERVED = ["login", "dashboard", "admin", "api", "auth", "app", "www", "help"];
+const RESERVED = ["login", "dashboard", "admin", "api", "auth", "app", "www", "help", "plan"];
 
 const createSchema = z.object({
   title: z.string().min(2),

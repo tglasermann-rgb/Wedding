@@ -10,7 +10,8 @@ export interface RsvpData {
   token: string;
   householdName: string;
   plusOnesLeft: number;
-  guests: { id: string; name: string; dietary: string; statuses: Record<string, RsvpStatus> }[];
+  guests: { id: string; name: string; dietary: string; meal: string; statuses: Record<string, RsvpStatus> }[];
+  mealOptions: string[];
   questions: { id: string; label: string; kind: "text" | "select"; options: string[] }[];
   answers: Record<string, string>;
 }

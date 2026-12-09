@@ -82,7 +82,11 @@ const guestUpdate = z.object({
   email: z.string().email().nullable().optional().or(z.literal("").transform(() => null)),
   phone: z.string().nullable().optional(),
   dietary: z.string().nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
   is_child: z.boolean().optional(),
+  meal: z.string().max(60).nullable().optional(),
+  tags: z.array(z.string().min(1).max(40)).max(30).optional(),
+  needs: z.array(z.string().min(1).max(40)).max(20).optional(),
 });
 
 export async function updateGuest(eventId: string, input: z.input<typeof guestUpdate>): Promise<ActionState> {
@@ -116,4 +120,12 @@ export async function deleteGuest(eventId: string, guestId: string) {
   const ids = (empty ?? []).filter((h) => !(h.guests as unknown[]).length).map((h) => h.id);
   if (ids.length) await supabase.from("households").delete().in("id", ids);
   revalidatePath(path(eventId));
+}
+
+/** Lock in the final head count for the caterer and venue. */
+export async function confirmFinalCount(eventId: string, count: number | null) {
+  const { supabase } = await requireEvent(eventId, { edit: true });
+  await supabase.from("events").update({ final_count: count, final_count_at: count === null ? null : new Date().toISOString() }).eq("id", eventId);
+  revalidatePath(path(eventId));
+  revalidatePath(`/dashboard/${eventId}`);
 }

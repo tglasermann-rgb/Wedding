@@ -9,6 +9,7 @@ export const rsvpSubmissionSchema = z.object({
   plusOnes: z.array(z.object({ firstName: z.string().min(1).max(80), lastName: z.string().max(80).optional() })).default([]),
   answers: z.array(z.object({ questionId: z.string().uuid(), guestId: z.string().uuid(), value: z.string().max(1000) })).default([]),
   dietary: z.array(z.object({ guestId: z.string().uuid(), value: z.string().max(300) })).default([]),
+  meals: z.array(z.object({ guestId: z.string().uuid(), value: z.string().max(60) })).default([]),
 });
 export type RsvpSubmission = z.infer<typeof rsvpSubmissionSchema>;
 
@@ -32,7 +33,7 @@ export function validateRsvp(sub: RsvpSubmission, ctx: RsvpContext): RsvpError |
     if (!ctx.householdGuestIds.includes(r.guestId)) return "unknown_guest";
     if (!ctx.sessionIds.includes(r.sessionId)) return "unknown_session";
   }
-  for (const a of [...sub.answers, ...sub.dietary]) if (!ctx.householdGuestIds.includes(a.guestId)) return "unknown_guest";
+  for (const a of [...sub.answers, ...sub.dietary, ...sub.meals]) if (!ctx.householdGuestIds.includes(a.guestId)) return "unknown_guest";
   if (ctx.existingPlusOnes + sub.plusOnes.length > ctx.maxPlusOnes) return "too_many_plus_ones";
   return null;
 }

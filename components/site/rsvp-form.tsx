@@ -11,6 +11,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
   const [statuses, setStatuses] = useState<Record<string, RsvpStatus>>(() =>
     Object.fromEntries(data.guests.flatMap((g) => sessions.map((s) => [`${g.id}:${s.id}`, g.statuses[s.id] ?? "pending"]))));
   const [dietary, setDietary] = useState<Record<string, string>>(() => Object.fromEntries(data.guests.map((g) => [g.id, g.dietary])));
+  const [meals, setMeals] = useState<Record<string, string>>(() => Object.fromEntries(data.guests.map((g) => [g.id, g.meal])));
   const [answers, setAnswers] = useState<Record<string, string>>(data.answers);
   const [plusOnes, setPlusOnes] = useState<{ firstName: string; lastName: string }[]>([]);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -30,6 +31,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
         plusOnes: plusOnes.filter((p) => p.firstName.trim()).map((p) => ({ firstName: p.firstName.trim(), lastName: p.lastName.trim() || undefined })),
         answers: Object.entries(answers).map(([k, value]) => { const [questionId, guestId] = k.split(":"); return { questionId, guestId, value }; }),
         dietary: Object.entries(dietary).map(([guestId, value]) => ({ guestId, value })),
+        meals: Object.entries(meals).filter(([, v]) => v).map(([guestId, value]) => ({ guestId, value })),
       });
       setResult(r);
       if (r.ok) setPlusOnes([]);
@@ -62,6 +64,21 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
           ))}
           {sessions.some((s) => statuses[`${g.id}:${s.id}`] === "yes") && (
             <div className="mt-3 space-y-2">
+              {data.mealOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="mr-1 text-sm opacity-80">Meal</span>
+                  {data.mealOptions.map((m) => {
+                    const active = meals[g.id] === m;
+                    return (
+                      <button key={m} type="button" onClick={() => setMeals((x) => ({ ...x, [g.id]: active ? "" : m }))}
+                        className="rounded-full border px-3 py-1 text-sm transition"
+                        style={active ? { background: "var(--site-accent)", color: "#fff", borderColor: "var(--site-accent)" } : { borderColor: "var(--site-accent)", color: "var(--site-accent)" }}>
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <input className={inp} placeholder="Allergies or dietary needs (optional)" value={dietary[g.id] ?? ""} onChange={(e) => setDietary((d) => ({ ...d, [g.id]: e.target.value }))} />
               {data.questions.map((q) => {
                 const k = `${q.id}:${g.id}`;
