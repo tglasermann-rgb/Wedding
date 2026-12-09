@@ -86,4 +86,30 @@ select assert((select count(*) from claim_messages(1)) = 1, 'claims batch size')
 select assert((select count(*) from claim_messages(10)) = 1, 'claims the remaining one');
 select assert((select count(*) from claim_messages(10)) = 0, 'nothing left to claim');
 
+-- Billing: members read their own billing; only the server or an admin changes status and limits
+insert into event_billing (event_id, plan, stripe_customer_id, status) values
+  ('e0000000-0000-0000-0000-00000000000a', 'complete', 'cus_a', 'active'),
+  ('e0000000-0000-0000-0000-00000000000b', 'essential', 'cus_b', 'active');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select assert((select count(*) from event_billing) = 1 and (select stripe_customer_id from event_billing) = 'cus_a', 'owner sees only her billing');
+update events set title = 'Boda de Ana' where id = 'e0000000-0000-0000-0000-00000000000a';
+select assert((select title from events where id = 'e0000000-0000-0000-0000-00000000000a') = 'Boda de Ana', 'owner can still edit details');
+do $$ begin
+  update events set status = 'active' where id = 'e0000000-0000-0000-0000-00000000000a';
+  raise exception 'ASSERT FAILED: owner activated her own event';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update events set limits = '{"max_guests": 99999, "max_messages": 99999}' where id = 'e0000000-0000-0000-0000-00000000000a';
+  raise exception 'ASSERT FAILED: owner raised her own limits';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update event_billing set status = 'active', plan = 'destination';
+  if exists (select 1 from event_billing where plan = 'destination') then raise exception 'ASSERT FAILED: owner changed her plan'; end if;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+update events set status = 'active' where id = 'e0000000-0000-0000-0000-00000000000a';
+select assert((select status::text from events where id = 'e0000000-0000-0000-0000-00000000000a') = 'active', 'admin can activate');
+reset role;
+
 select 'ALL RLS TESTS PASSED' as result;

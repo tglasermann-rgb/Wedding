@@ -21,7 +21,10 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
     <main className="min-h-screen overflow-x-clip bg-linen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Link href="/" aria-label="Celebrate home"><Logo size={30} /></Link>
-        <Link href="/login" className="text-sm font-medium text-stone-600 hover:text-aubergine">Log in</Link>
+        <nav className="flex items-center gap-6 text-sm">
+          <Link href="/pricing" className="font-medium text-stone-600 hover:text-aubergine">Pricing</Link>
+          <Link href="/login" className="font-medium text-stone-600 hover:text-aubergine">Log in</Link>
+        </nav>
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-24 pt-4 lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:pt-10">

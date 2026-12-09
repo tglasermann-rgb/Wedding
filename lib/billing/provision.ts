@@ -1,0 +1,128 @@
+import "server-only";
+import type Stripe from "stripe";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { env } from "@/lib/env";
+import { createEventWithDefaults, findOrCreateUser } from "@/lib/events/create";
+import { emailProvider } from "@/lib/messaging/dispatcher";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { eventStatusFor, parseCheckoutDetails, planForPrice, PLANS, slugCandidates, type PlanId } from "./plans";
+import { stripe } from "./stripe";
+
+const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id ?? null);
+
+function periodEnd(sub: Stripe.Subscription): string | null {
+  const end = sub.items.data[0]?.current_period_end;
+  return end ? new Date(end * 1000).toISOString() : null;
+}
+
+/** Handles one verified Stripe webhook event. Safe to run twice for the same event. */
+export async function handleStripeEvent(evt: Stripe.Event): Promise<string> {
+  switch (evt.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+      return provisionCheckout(evt.data.object);
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return syncSubscription(evt.data.object.id);
+    default:
+      return `ignored ${evt.type}`;
+  }
+}
+
+/** A paid checkout becomes an active event with its owner, and the owner gets a link to log in. */
+export async function provisionCheckout(session: Stripe.Checkout.Session): Promise<string> {
+  if (session.mode !== "subscription" || session.status !== "complete") return "not a completed subscription checkout";
+  if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") return "payment pending";
+  const s = stripe();
+  if (!s) throw new Error("Stripe is not configured");
+  const admin = createAdminClient();
+
+  const { data: done } = await admin.from("event_billing").select("event_id").eq("stripe_checkout_session_id", session.id).maybeSingle();
+  if (done) return `already provisioned ${done.event_id}`;
+
+  const parsed = parseCheckoutDetails(session.metadata ?? {});
+  if (!parsed.ok) throw new Error(`Checkout ${session.id} has bad metadata: ${parsed.error}`);
+  const d = parsed.details;
+  const subscriptionId = idOf(session.subscription);
+  const customerId = idOf(session.customer);
+  if (!subscriptionId || !customerId) throw new Error(`Checkout ${session.id} has no subscription or customer`);
+  const sub = await s.subscriptions.retrieve(subscriptionId);
+  const plan: PlanId = planForPrice(sub.items.data[0]?.price.id, env.stripe()?.prices ?? {}) ?? d.plan;
+
+  let eventId: string | null = null;
+  let slug = d.slug;
+  for (const candidate of slugCandidates(d.slug)) {
+    const r = await createEventWithDefaults(admin, {
+      title: d.title, hosts: d.hosts, slug: candidate, type: d.type, event_date: d.event_date || null,
+      status: eventStatusFor(sub.status), limits: PLANS[plan].limits,
+    });
+    if ("id" in r) { eventId = r.id; slug = candidate; break; }
+    if (r.error !== "taken") throw new Error(r.error);
+  }
+  if (!eventId) throw new Error(`No free web address for ${d.slug}`);
+
+  const { error: billErr } = await admin.from("event_billing").insert({
+    event_id: eventId, plan, stripe_customer_id: customerId, stripe_subscription_id: subscriptionId,
+    stripe_checkout_session_id: session.id, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub),
+  });
+  if (billErr) {
+    // A parallel delivery of the same webhook got there first: keep its event, drop ours.
+    await admin.from("events").delete().eq("id", eventId);
+    if (billErr.code === "23505") return "provisioned by a parallel delivery";
+    throw new Error(billErr.message);
+  }
+
+  const email = (session.customer_details?.email ?? d.email).toLowerCase();
+  const owner = await findOrCreateUser(admin, email);
+  if (owner) await admin.from("event_members").upsert({ event_id: eventId, user_id: owner.id, role: "owner" });
+  else await admin.from("event_invites").insert({ event_id: eventId, email, role: "owner" });
+  await s.subscriptions.update(subscriptionId, { metadata: { ...sub.metadata, event_id: eventId, slug } }).catch(() => undefined);
+  await sendLoginEmail(admin, email, eventId, d.hosts, slug, true).catch((e) => console.error("welcome email failed", e));
+  return `provisioned ${eventId} (${slug})`;
+}
+
+/** Mirrors a subscription's current state (read fresh from Stripe, so event order doesn't matter). */
+export async function syncSubscription(subscriptionId: string): Promise<string> {
+  const s = stripe();
+  if (!s) throw new Error("Stripe is not configured");
+  const admin = createAdminClient();
+  const { data: bill } = await admin.from("event_billing").select("event_id, plan").eq("stripe_subscription_id", subscriptionId).maybeSingle();
+  if (!bill) return "no event for this subscription yet";
+  const sub = await s.subscriptions.retrieve(subscriptionId);
+  const plan = planForPrice(sub.items.data[0]?.price.id, env.stripe()?.prices ?? {}) ?? (bill.plan as PlanId);
+
+  await admin.from("event_billing").update({
+    plan, status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub), updated_at: new Date().toISOString(),
+  }).eq("event_id", bill.event_id);
+
+  const { data: ev } = await admin.from("events").select("status").eq("id", bill.event_id).single();
+  const patch: Record<string, unknown> = {};
+  if (ev && ev.status !== "archived") patch.status = eventStatusFor(sub.status);
+  if (plan !== bill.plan && PLANS[plan]) patch.limits = PLANS[plan].limits;
+  if (Object.keys(patch).length) await admin.from("events").update(patch).eq("id", bill.event_id);
+  return `synced ${bill.event_id}: ${sub.status}, ${plan}`;
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Emails a one-time login link straight into the event's dashboard. */
+export async function sendLoginEmail(admin: SupabaseClient, email: string, eventId: string, hosts: string, slug: string, welcome: boolean) {
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !data.properties?.hashed_token) throw new Error(error?.message ?? "Could not create a login link");
+  const app = env.appUrl();
+  const link = `${app}/auth/callback?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink&next=${encodeURIComponent(`/dashboard/${eventId}`)}`;
+  const heading = welcome ? `Welcome to Celebrate, ${hosts}!` : "Your login link";
+  const html = `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#faf5ef;font-family:Helvetica,Arial,sans-serif;color:#2e1f3a;line-height:1.55">
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:12px;padding:32px"><tr><td>
+<h1 style="margin:0 0 16px;font-size:24px">${esc(heading)}</h1>
+<p style="margin:0 0 16px">${welcome ? "Your payment went through and your celebration is ready. " : ""}Use the button below to open your dashboard. It works once and expires in an hour; you can always get a new one at <a href="${app}/login" style="color:#2e1f3a">${esc(app.replace(/^https?:\/\//, ""))}/login</a>.</p>
+<p style="text-align:center;margin:28px 0"><a href="${esc(link)}" style="background:#2e1f3a;color:#faf5ef;padding:13px 30px;border-radius:999px;text-decoration:none;font-weight:600">Open my dashboard</a></p>
+<p style="margin:0;color:#7b6c7e;font-size:14px">Your website will live at <b>${esc(app.replace(/^https?:\/\//, ""))}/${esc(slug)}</b>.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  const r = await emailProvider().send({
+    to: email, subject: welcome ? "Your celebration is ready 🎉" : "Your Celebrate login link", html,
+    text: `${heading}\n\nOpen your dashboard: ${link}\n\nThe link works once and expires in an hour. You can get a new one at ${app}/login.`,
+  });
+  if (!r.ok) throw new Error(r.error ?? "Email failed");
+}

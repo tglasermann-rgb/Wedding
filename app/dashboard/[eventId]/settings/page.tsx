@@ -3,6 +3,7 @@ import { loadSessions } from "@/lib/data";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, Input } from "@/components/ui";
+import { BillingCard } from "./billing-card";
 import { addQuestion, deleteQuestion, deleteSession, saveSession, updateEvent } from "./actions";
 
 function toLocalInput(iso: string | null, tz: string) {
@@ -14,7 +15,7 @@ function toLocalInput(iso: string | null, tz: string) {
 
 export default async function SettingsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit, role } = await requireEvent(eventId);
   const [sessions, { data: questions }, { data: members }, { data: invites }] = await Promise.all([
     loadSessions(supabase, eventId),
     supabase.from("rsvp_questions").select("*").eq("event_id", eventId).order("sort"),
@@ -23,6 +24,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
   ]);
 
   return (
+    <div className="space-y-6">
+    <BillingCard supabase={supabase} eventId={eventId} isOwner={role === "owner"} />
     <fieldset disabled={!canEdit} className="grid gap-6 lg:grid-cols-2">
       <Card title="Event details">
         <ActionForm action={updateEvent.bind(null, eventId)} className="space-y-3">
@@ -88,5 +91,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
         </ul>
       </Card>
     </fieldset>
+    </div>
   );
 }

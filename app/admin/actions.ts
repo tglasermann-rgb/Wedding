@@ -3,14 +3,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { EVENT_TYPES } from "@/lib/event-types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_TEMPLATES } from "@/lib/messaging/defaults";
+import { createEventWithDefaults, findOrCreateUser } from "@/lib/events/create";
+import { isReservedSlug } from "@/lib/billing/plans";
 import type { ActionState } from "@/components/action-form";
 import type { EventType } from "@/lib/types";
 import { generatePassword } from "@/lib/password";
-
-const RESERVED = ["login", "dashboard", "admin", "api", "auth", "app", "www", "help", "plan"];
 
 const createSchema = z.object({
   title: z.string().min(2),
@@ -29,39 +27,21 @@ export async function createEvent(_: ActionState, fd: FormData): Promise<ActionS
   const p = createSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const d = p.data;
-  if (RESERVED.includes(d.slug)) return { ok: false, message: "That slug is reserved" };
-  const preset = EVENT_TYPES[d.type as EventType];
-
-  const { data: ev, error } = await supabase
-    .from("events")
-    .insert({
-      title: d.title, hosts: d.hosts || null, slug: d.slug, type: d.type, event_date: d.event_date || null,
-      status: d.activate ? "active" : "draft", limits: { max_guests: d.max_guests, max_messages: d.max_messages },
-    })
-    .select("id")
-    .single();
-  if (error) return { ok: false, message: error.code === "23505" ? "That slug is already taken" : error.message };
-
-  await supabase.from("event_sessions").insert(preset.defaultSessions.map((name, i) => ({ event_id: ev.id, name, sort: i })));
-  await supabase.from("event_sites").insert({
-    event_id: ev.id, theme_id: preset.defaultTheme, sections: preset.defaultSections({ title: d.title, hosts: d.hosts ?? "" }),
+  if (isReservedSlug(d.slug)) return { ok: false, message: "That slug is reserved" };
+  const created = await createEventWithDefaults(supabase, {
+    title: d.title, hosts: d.hosts || null, slug: d.slug, type: d.type as EventType, event_date: d.event_date || null,
+    status: d.activate ? "active" : "draft", limits: { max_guests: d.max_guests, max_messages: d.max_messages },
   });
-  await supabase.from("venue_layouts").insert({ event_id: ev.id, name: "Main venue" });
-  await supabase.from("message_templates").insert(DEFAULT_TEMPLATES.map((t) => ({ ...t, event_id: ev.id })));
+  if ("error" in created) return { ok: false, message: created.error === "taken" ? "That slug is already taken" : created.error };
+
   // Give the owner an account with a password (no email needed). Existing accounts keep their password.
   const admin = createAdminClient();
   const ownerEmail = d.owner_email.toLowerCase();
   const password = generatePassword();
-  let ownerId: string | undefined;
-  let isNew = false;
-  const { data: created } = await admin.auth.admin.createUser({ email: ownerEmail, password, email_confirm: true });
-  if (created.user) { ownerId = created.user.id; isNew = true; }
-  else {
-    const { data: list } = await admin.auth.admin.listUsers({ perPage: 1000 });
-    ownerId = list.users.find((u) => u.email?.toLowerCase() === ownerEmail)?.id;
-  }
-  if (ownerId) await admin.from("event_members").upsert({ event_id: ev.id, user_id: ownerId, role: "owner" });
-  else await supabase.from("event_invites").insert({ event_id: ev.id, email: ownerEmail, role: "owner" });
+  const owner = await findOrCreateUser(admin, ownerEmail, password);
+  const isNew = owner?.isNew ?? false;
+  if (owner) await admin.from("event_members").upsert({ event_id: created.id, user_id: owner.id, role: "owner" });
+  else await supabase.from("event_invites").insert({ event_id: created.id, email: ownerEmail, role: "owner" });
 
   revalidatePath("/admin", "layout");
   return isNew

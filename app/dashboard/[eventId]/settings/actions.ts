@@ -1,7 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
+import { stripe } from "@/lib/billing/stripe";
+import { env } from "@/lib/env";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState } from "@/components/action-form";
 
 const path = (id: string) => `/dashboard/${id}/settings`;
@@ -65,4 +69,15 @@ function zonedToUtc(local: string, tz: string): string {
     .formatToParts(asUtc).reduce<Record<string, string>>((a, p) => ((a[p.type] = p.value), a), {});
   const tzWall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
   return new Date(asUtc.getTime() - (tzWall - asUtc.getTime())).toISOString();
+}
+
+/** Opens Stripe's billing portal (card, invoices, plan change, cancel) for the event's owner. */
+export async function openBillingPortal(eventId: string) {
+  const { role } = await requireEvent(eventId);
+  if (role !== "owner") throw new Error("Only the event’s owner can manage billing.");
+  const s = stripe();
+  const { data: bill } = await createAdminClient().from("event_billing").select("stripe_customer_id").eq("event_id", eventId).maybeSingle();
+  if (!s || !bill?.stripe_customer_id) throw new Error("This event has no billing account.");
+  const portal = await s.billingPortal.sessions.create({ customer: bill.stripe_customer_id, return_url: `${env.appUrl()}${path(eventId)}` });
+  redirect(portal.url);
 }

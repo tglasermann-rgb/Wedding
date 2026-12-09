@@ -25,4 +25,17 @@ export const env = {
       : null,
   whatsappAppSecret: () => process.env.WHATSAPP_APP_SECRET ?? "",
   whatsappVerifyToken: () => process.env.WHATSAPP_VERIFY_TOKEN ?? "",
+  /** Stripe billing; null until STRIPE_SECRET_KEY is set (the pricing page then takes requests instead). */
+  stripe: () =>
+    process.env.STRIPE_SECRET_KEY?.trim()
+      ? {
+          secretKey: process.env.STRIPE_SECRET_KEY.trim(),
+          webhookSecret: process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "",
+          prices: {
+            essential: process.env.STRIPE_PRICE_ESSENTIAL?.trim() || undefined,
+            complete: process.env.STRIPE_PRICE_COMPLETE?.trim() || undefined,
+            destination: process.env.STRIPE_PRICE_DESTINATION?.trim() || undefined,
+          },
+        }
+      : null,
 };
