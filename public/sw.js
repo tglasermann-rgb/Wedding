@@ -1,6 +1,6 @@
-// Celebra service worker: makes the app installable and keeps static assets warm.
+// Celebrate service worker: makes the app installable and keeps static assets warm.
 // Pages and data are always fetched live (never cached), so nobody sees stale guest data.
-const STATIC = "celebra-static-v1";
+const STATIC = "celebrate-static-v1";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {

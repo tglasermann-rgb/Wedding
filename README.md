@@ -1,6 +1,6 @@
-# Celebra
+# Celebrate
 
-**Gather everyone you love.** Celebra is a multi-event SaaS for weddings, bar and bat mitzvahs, brit milahs, quinceañeras and every other celebration. Each client gets:
+**Gather everyone you love.** Celebrate is a multi-event SaaS for weddings, bar and bat mitzvahs, brit milahs, quinceañeras and every other celebration. Each client gets:
 
 - A **public event website** (`/{slug}`) with themes and editable sections: schedule, map, registry, gallery, FAQ, and an **RSVP with a personal link** per household (`/{slug}?i=TOKEN`): yes / no / maybe for each part of the day, plus-ones, dietary needs and custom questions.
 - A **dashboard** (`/dashboard/{eventId}`): live overview; guests (add by hand, CSV/Excel import, inline editing, export); messages by **email (Sender)** and **WhatsApp (Cloud API)** with per-guest status (sent → delivered → opened/read → replied), scheduled sends and automatic reminders; an optional **seating editor** (round tables of 8/10/12, square, banquet) with drag and drop, "keep together / keep apart" rules and printing.
@@ -18,14 +18,14 @@ Route A, "The Table": a circle of people seen from above. Nine dots gather into 
 | Olive | `#6B7F5A` | Attending / success |
 | Linen | `#FAF5EF` | Page background |
 
-Domain: **getcelebra.com** (the brand name stays Celebra). Contact: `hello@getcelebra.com`, sender: `invitations@getcelebra.com`.
+Domain: **getcelebra.com** (the brand name stays Celebrate). Contact: `hello@getcelebra.com`, sender: `invitations@getcelebra.com`.
 
 Type: **Bricolage Grotesque** for headings (`font-display`), **Figtree** for text and UI (`font-sans`). Voice: warm, calm, hospitable.
 
 - Tokens live in `app/globals.css`. Tailwind's `stone` and `emerald` ramps are re-tinted to the brand, so existing utilities follow it.
 - Logo component: `components/brand/logo.tsx` (`<Logo />`, `<Mark />`, variants `color` / `inverse` / `mono`).
 - SVG files: `public/brand/*` and the favicon at `app/icon.svg`.
-- Event websites keep their own themes (`lib/site/themes.ts`); Celebra appears only as a small "Made with Celebra" footer.
+- Event websites keep their own themes (`lib/site/themes.ts`); Celebrate appears only as a small "Made with Celebrate" footer.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ supabase/migrations         schema + RLS
 ### WhatsApp (Cloud API)
 
 1. In Meta for Developers, create a Business app with the WhatsApp product and register the platform's number.
-2. Create and get approval for a template (category *Utility*), e.g. `event_invitation` in `en_US`, with a body using `{{1}}`, `{{2}}`… in the same order the variables appear in the Celebra template, and quick-reply buttons **Yes / No / Maybe** (payloads `RSVP_YES`, `RSVP_NO`, `RSVP_MAYBE`, or just the text).
+2. Create and get approval for a template (category *Utility*), e.g. `event_invitation` in `en_US`, with a body using `{{1}}`, `{{2}}`… in the same order the variables appear in the Celebrate template, and quick-reply buttons **Yes / No / Maybe** (payloads `RSVP_YES`, `RSVP_NO`, `RSVP_MAYBE`, or just the text).
 3. Webhook: URL `https://YOUR_DOMAIN/api/webhooks/whatsapp`, verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to `messages`.
 4. Replies update the guest's RSVP automatically; "STOP" unsubscribes them from WhatsApp. Spanish replies ("sí", "no", "tal vez", "baja") are still understood.
 

@@ -385,7 +385,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
       <footer className="px-6 py-16 text-center" style={{ borderTop: "1px solid var(--line)" }}>
         <div className="h-font text-3xl">{monogram(names)}</div>
         {event.date && <p className="eyebrow mt-3">{fmtDate(event.date, event.locale, { month: "long", day: "numeric", year: "numeric" })}</p>}
-        <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebra</p>
+        <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebrate</p>
       </footer>
     </div>
   );

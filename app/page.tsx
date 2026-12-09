@@ -51,7 +51,7 @@ export default function Home() {
   return (
     <main className="min-h-screen overflow-x-hidden">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
-        <Link href="/" aria-label="Celebra home"><Logo size={30} /></Link>
+        <Link href="/" aria-label="Celebrate home"><Logo size={30} /></Link>
         <nav className="flex items-center gap-6 text-sm">
           <a href="#how" className="hidden text-stone-600 hover:text-aubergine sm:inline">How it works</a>
           <a href="#features" className="hidden text-stone-600 hover:text-aubergine sm:inline">Features</a>
@@ -65,7 +65,7 @@ export default function Home() {
             Gather everyone you love.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-stone-600">
-            Celebra gives your celebration a beautiful website, a personal RSVP link for every household and invitations over WhatsApp and email, with one calm dashboard to keep track of it all.
+            Celebrate gives your celebration a beautiful website, a personal RSVP link for every household and invitations over WhatsApp and email, with one calm dashboard to keep track of it all.
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <a href={`mailto:${CONTACT}`} className="rounded-full bg-aubergine px-7 py-3 font-semibold text-linen hover:bg-stone-800">Create your page</a>
@@ -121,7 +121,7 @@ export default function Home() {
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-stone-500">
         <Logo size={22} />
         <span>{CONTACT}</span>
-        <span>© {new Date().getFullYear()} Celebra</span>
+        <span>© {new Date().getFullYear()} Celebrate</span>
       </footer>
     </main>
   );

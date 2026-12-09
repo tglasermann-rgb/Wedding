@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/dashboard",
-    name: "Celebra — Event planner",
-    short_name: "Celebra",
+    name: "Celebrate — Event planner",
+    short_name: "Celebrate",
     description: "Guests, RSVPs, seating, timeline and your event website — in your pocket.",
     start_url: "/dashboard",
     scope: "/",

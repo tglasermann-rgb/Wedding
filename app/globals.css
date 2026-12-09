@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Celebra brand tokens (route A, "The Table").
+ * Celebrate brand tokens (route A, "The Table").
  * Aubergine ink, marigold accent, blush and olive supports, linen ground.
  * Tailwind's stone ramp is re-tinted toward aubergine and emerald toward olive,
  * so every existing stone-* / emerald-* utility in the app follows the brand.

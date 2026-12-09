@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Celebra — Gather everyone you love", template: "%s · Celebra" },
+  title: { default: "Celebrate — Gather everyone you love", template: "%s · Celebrate" },
   description: "A beautiful website for your celebration, personal RSVPs for every household, WhatsApp and email invitations, and one calm dashboard for it all.",
-  applicationName: "Celebra",
-  appleWebApp: { capable: true, title: "Celebra", statusBarStyle: "default" },
+  applicationName: "Celebrate",
+  appleWebApp: { capable: true, title: "Celebrate", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
   formatDetection: { telephone: false },
 };
