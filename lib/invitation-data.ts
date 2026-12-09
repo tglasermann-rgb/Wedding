@@ -31,12 +31,12 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
   if (!event) return null;
 
   const [{ data: site }, { data: sessions }, hh] = await Promise.all([
-    sb.from("event_sites").select("published,sections,invitation").eq("event_id", event.id).maybeSingle(),
+    sb.from("event_sites").select("published,sections,invitation,style").eq("event_id", event.id).maybeSingle(),
     sb.from("event_sessions").select("*").eq("event_id", event.id).order("sort").order("starts_at"),
     token ? sb.from("households").select("name,token").eq("event_id", event.id).eq("token", token).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const sess = (sessions ?? []) as SessionRow[];
-  const inv = resolveInvitation(site?.invitation, event);
+  const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
   const app = env.appUrl();
   const main = sess.find((s) => s.starts_at) ?? sess[0] ?? null;
   const start = main?.starts_at ? new Date(main.starts_at) : null;
@@ -73,3 +73,11 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
 export const inviteUrl = (slug: string, token?: string | null) => `${env.appUrl()}/${slug}/invite${token ? `?i=${token}` : ""}`;
 export const envelopeImageUrl = (slug: string, token: string | null | undefined, v: string) =>
   `${env.appUrl()}/api/envelope/${slug}?${token ? `i=${token}&` : ""}v=${v}`;
+
+/** The website logo as an absolute URL (site paths like /clients/x.png are made absolute), or "". */
+export function siteLogo(style: unknown): string {
+  const u = (style as { logoUrl?: unknown } | null)?.logoUrl;
+  if (typeof u !== "string" || !u) return "";
+  if (u.startsWith("https://")) return u;
+  return /^\/(?!\/)/.test(u) ? `${env.appUrl()}${u}` : "";
+}

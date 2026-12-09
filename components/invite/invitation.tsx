@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cardVars, ENVELOPES, envelopeWords, linerBackground, SEALS, type ResolvedInvitation } from "@/lib/invitation";
+import { cardVars, ENVELOPES, envelopeWords, linerBackground, SEALS, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
+import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import "./invite.css";
 
 export interface InviteData {
@@ -38,8 +39,10 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     "--env-shade": env.shade,
     "--env-ink": env.ink,
     "--wax": SEALS[inv.seal].wax,
+    ...(inv.backdrop === "photo" && data.photoUrl ? { "--backdrop-photo": `url("${data.photoUrl.replace(/"/g, "%22")}")` } : {}),
   } as React.CSSProperties;
-  const liner = linerBackground(inv.liner, inv.accentColor, env.paper);
+  const liner = linerBackground(inv.liner, inv.accentColor, env.paper, { photoUrl: data.photoUrl, initials: inv.initials });
+  const stamp = stampSvg(inv.stamp, inv.accentColor);
 
   function open() {
     if (phase !== "closed") return;
@@ -63,7 +66,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
   }
 
   return (
-    <div className="inv-root" data-phase={phase} data-embed={embed || undefined} style={vars}>
+    <div className="inv-root" data-phase={phase} data-embed={embed || undefined} data-backdrop={inv.backdrop} style={vars}>
       {inv.musicUrl && <audio ref={audio} src={inv.musicUrl} loop preload="auto" />}
 
       <div className="inv-stage">
@@ -74,9 +77,12 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
             <small>{inv.intro || "You're invited"}</small>
             <b>{data.hosts}</b>
           </span>
-          <span className="inv-pocket"><span className="inv-name">{envelopeWords(inv.envelopeText, data.guestName)}</span></span>
+          <span className="inv-pocket">
+            <span className="inv-name">{envelopeWords(inv.envelopeText, data.guestName)}</span>
+            {stamp && <span className="inv-stamp" style={{ backgroundImage: `url("${svgDataUri(stamp)}")` }} />}
+          </span>
           <span className="inv-flap"><i className="inv-flap-face" /><i className="inv-flap-liner" style={{ background: liner }} /></span>
-          <span className="inv-seal"><span>{inv.initials}</span></span>
+          <span className="inv-seal"><SealMark inv={inv} /></span>
         </button>
         <p className="inv-hint">Tap to open</p>
       </div>
@@ -85,7 +91,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
         <div className="inv-open">
           <Card data={data} inv={inv} />
           <Actions data={data} onReplay={replay} />
-          <Petals color={inv.accentColor} />
+          {inv.effect !== "none" && <Effect kind={inv.effect} color={inv.accentColor} />}
         </div>
       )}
 
@@ -110,7 +116,8 @@ function Card({ data, inv }: { data: InviteData; inv: ResolvedInvitation }) {
   const d = inv.design;
   const photo = inv.showPhoto && data.photoUrl ? data.photoUrl : null;
   return (
-    <article className="inv-card" data-d={d}>
+    <article className="inv-card" data-d={d} data-shape={inv.shape} data-texture={inv.texture}>
+      {inv.texture !== "smooth" && <i className="inv-tex" aria-hidden />}
       {d === "photo" && photo && (
         <>
           { }
@@ -155,25 +162,65 @@ function Actions({ data, onReplay }: { data: InviteData; onReplay: () => void })
   );
 }
 
-function Petals({ color }: { color: string }) {
-  const petals = useMemo(
-    () => Array.from({ length: 22 }, (_, i) => ({
+/** What is pressed into the wax: the couple's logo (embossed), their initials, or a motif. */
+function SealMark({ inv }: { inv: ResolvedInvitation }) {
+  if (inv.sealMark === "logo" && inv.sealImageUrl) {
+    const url = `url("${inv.sealImageUrl.replace(/"/g, "%22")}")`;
+    return <i className="inv-seal-logo" style={{ maskImage: url, WebkitMaskImage: url }} />;
+  }
+  if (inv.sealMark === "heart" || inv.sealMark === "floral" || inv.sealMark === "star") {
+    return (
+      <svg className="inv-seal-shape" viewBox="0 0 100 100" aria-hidden>
+        <path d={SEAL_PATHS[inv.sealMark]} />
+      </svg>
+    );
+  }
+  return <span>{inv.initials}</span>;
+}
+
+const EFFECT_COUNT: Record<Exclude<EffectId, "none">, number> = { petals: 22, confetti: 46, gold: 34, hearts: 20, stars: 36, bubbles: 22, butterflies: 12 };
+
+/** Something lovely falling (or floating) once the card is out. */
+function Effect({ kind, color }: { kind: Exclude<EffectId, "none">; color: string }) {
+  const bits = useMemo(() => {
+    const palette =
+      kind === "confetti" ? [color, "#e8b44c", "#e58ea0", "#7fb8d8", "#9ccf8a", "#ffffff"]
+      : kind === "gold" ? ["#c99a3c", "#f3dc96", "#b5873a", "#e9cf86"]
+      : kind === "petals" ? ["#f2c9c2", color, "#f6e7c8"]
+      : kind === "butterflies" ? [color, "#e9a6b8", "#9bc3e0", "#f3d27a"]
+      : [color, "#ffffff"];
+    return Array.from({ length: EFFECT_COUNT[kind] }, (_, i) => ({
       left: `${(i * 37) % 100}%`,
-      delay: `${(i % 7) * 0.35}s`,
-      dur: `${6 + (i % 5)}s`,
+      top: `${(i * 61) % 100}%`,
+      delay: `${(i % 9) * 0.33}s`,
+      dur: `${(kind === "bubbles" || kind === "butterflies" ? 7 : 5) + (i % 5)}s`,
       dx: `${((i * 53) % 120) - 60}px`,
       rot: `${360 + ((i * 97) % 360)}deg`,
-      petal: i % 3 === 0 ? "#f2c9c2" : i % 3 === 1 ? color : "#f6e7c8",
-      scale: 0.7 + (i % 4) * 0.15,
-    })),
-    [color],
-  );
+      c: palette[i % palette.length],
+      scale: 0.6 + (i % 4) * 0.18,
+    }));
+  }, [kind, color]);
   return (
-    <div className="inv-petals" aria-hidden>
-      {petals.map((p, i) => (
-        <i key={i} style={{ left: p.left, animationDelay: p.delay, animationDuration: p.dur, scale: String(p.scale), "--dx": p.dx, "--rot": p.rot, "--petal": p.petal } as React.CSSProperties} />
+    <div className="inv-fx" data-fx={kind} aria-hidden>
+      {bits.map((b, i) => (
+        <i
+          key={i}
+          style={{ left: b.left, top: kind === "stars" ? b.top : undefined, animationDelay: b.delay, animationDuration: b.dur, scale: String(b.scale), "--dx": b.dx, "--rot": b.rot, "--c": b.c } as React.CSSProperties}
+        >
+          {kind === "hearts" ? "♥" : kind === "butterflies" ? <Butterfly /> : null}
+        </i>
       ))}
     </div>
+  );
+}
+
+function Butterfly() {
+  return (
+    <svg viewBox="0 0 40 32" width="38" height="30" aria-hidden>
+      <g className="wing-l"><path d="M20 16C14 2 2 2 3 10s9 8 17 6zM20 17c-7 0-14 3-12 9s9 1 12-9z" fill="currentColor" /></g>
+      <g className="wing-r"><path d="M20 16c6-14 18-14 17-6s-9 8-17 6zM20 17c7 0 14 3 12 9s-9 1-12-9z" fill="currentColor" /></g>
+      <path d="M20 9v16" stroke="#3a2a1a" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
   );
 }
 
