@@ -31,3 +31,28 @@ export function buildEmailHtml(opts: {
 <p style="margin:20px 0 0;font-size:12px;color:${t.fg};opacity:.6">Sent with <span style="font-weight:600">celebra<span style="color:#f29e38">te</span></span>${opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:${t.fg};text-decoration:underline">Unsubscribe</a>` : ""}</p>
 </td></tr></table><img src="${esc(opts.pixelUrl)}" width="1" height="1" alt="" style="display:none"></body></html>`;
 }
+
+/** Invitation email: the sealed envelope with the guest's name, linking to the animated invitation page. */
+export function buildEnvelopeEmailHtml(opts: {
+  hosts: string; envelopeUrl: string; inviteUrl: string; dateText: string; venue: string; message: string;
+  bg: string; fg: string; accent: string; onAccent: string;
+  trackClick: (url: string) => string; pixelUrl: string; unsubscribeUrl?: string;
+}) {
+  const link = esc(opts.trackClick(opts.inviteUrl));
+  const msg = opts.message.trim()
+    ? `<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:${opts.fg};opacity:.85">${esc(opts.message.trim()).replace(/https?:\/\/[^\s<]+/g, "").replace(/\n/g, "<br>")}</p>`
+    : "";
+  const details = [opts.dateText, opts.venue].filter(Boolean).map(esc).join(" &middot; ");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:${opts.bg};font-family:Georgia,'Times New Roman',serif;color:${opts.fg}">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:${opts.bg}"><tr><td align="center" style="padding:36px 16px">
+<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%"><tr><td align="center">
+<p style="margin:0 0 6px;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:${opts.fg};opacity:.6">You're invited</p>
+<p style="margin:0 0 26px;font-size:26px;color:${opts.fg}">${esc(opts.hosts)}</p>
+<a href="${link}" style="display:block;text-decoration:none"><img src="${esc(opts.envelopeUrl)}" width="600" alt="Open your invitation from ${esc(opts.hosts)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:8px"></a>
+<p style="margin:30px 0 0"><a href="${link}" style="display:inline-block;background:${opts.accent};color:${opts.onAccent};padding:15px 36px;border-radius:999px;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:600;letter-spacing:.06em">Open your invitation</a></p>
+${details ? `<p style="margin:22px 0 0;font-size:15px;color:${opts.fg};opacity:.8">${details}</p>` : ""}
+${msg}
+</td></tr></table>
+<p style="margin:36px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:${opts.fg};opacity:.55">Sent with <span style="font-weight:600">celebra<span style="color:#f29e38">te</span></span>${opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:${opts.fg};text-decoration:underline">Unsubscribe</a>` : ""}</p>
+</td></tr></table><img src="${esc(opts.pixelUrl)}" width="1" height="1" alt="" style="display:none"></body></html>`;
+}

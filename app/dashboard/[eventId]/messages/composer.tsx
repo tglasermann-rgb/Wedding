@@ -14,12 +14,12 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
   {
     id: "save", label: "Save the date", emoji: "📅", audience: [], wa: "save_the_date",
     subject: "Save the date — {{event_title}}",
-    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nAll the details: {{site_link}}",
+    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
   },
   {
     id: "invite", label: "Invitation", emoji: "💌", audience: [], wa: "event_invitation",
     subject: "{{hosts}} — You're invited!",
-    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you!\n\nPlease let us know if you can make it: {{rsvp_link}}",
+    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
   },
   {
     id: "reminder", label: "RSVP reminder", emoji: "⏰", audience: ["pending", "maybe"], wa: "rsvp_reminder",
@@ -40,12 +40,13 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
 
 const VARS: [string, string][] = [
   ["first_name", "First name"], ["household", "Household"], ["event_title", "Event"], ["hosts", "Hosts"],
-  ["event_date", "Date"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
+  ["event_date", "Date"], ["invite_link", "Invitation"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview }: {
   eventId: string;
+  envelopePreview?: string;
   waAuto?: boolean;
   sessions: SessionRow[];
   sample: Record<string, string>;
@@ -116,6 +117,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
       <form ref={formRef} action={formAction} className="grid lg:grid-cols-[1.1fr_1fr]">
         <input type="hidden" name="channel" value={channel} />
         <input type="hidden" name="preset" value={preset.label} />
+        <input type="hidden" name="preset_id" value={preset.id} />
         <input type="hidden" name="wa_template_name" value={preset.wa} />
         {rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
@@ -232,12 +234,24 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 <p><b className="text-stone-700">{sample.hosts}</b> &lt;invitations&gt;</p>
                 <p className="mt-0.5 text-sm font-semibold text-stone-900">{previewSubject || "(no subject)"}</p>
               </div>
+              {envelopePreview && (preset.id === "invite" || preset.id === "save") ? (
+                <div key={preset.id + channel} className="slide-up px-5 py-6 text-center">
+                  <p className="text-[10px] uppercase tracking-[.3em] text-stone-500">You&rsquo;re invited</p>
+                  <p className="mb-4 font-serif text-lg">{sample.hosts}</p>
+                  { }
+                  <img src={envelopePreview} alt="Envelope" className="w-full rounded-md shadow" />
+                  <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">Open your invitation</span>
+                  <p className="mt-4 whitespace-pre-wrap text-left text-xs leading-relaxed text-stone-600">{linkified}</p>
+                  <a href="invitation" className="mt-4 block text-xs font-semibold text-aubergine underline">Design the envelope & card →</a>
+                </div>
+              ) : (
               <div key={preset.id + channel} className="slide-up px-6 py-6 text-center">
                 <p className="font-display text-2xl font-bold tracking-tight text-aubergine">{sample.hosts}</p>
                 <p className="mt-4 whitespace-pre-wrap text-left text-sm leading-relaxed text-stone-700">{linkified}</p>
                 <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">RSVP</span>
                 <p className="mt-6 text-[11px] text-stone-400">Sent with celebra<span className="text-marigold">te</span></p>
               </div>
+              )}
             </div>
           )}
         </div>
