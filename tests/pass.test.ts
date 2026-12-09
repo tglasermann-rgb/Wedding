@@ -6,7 +6,7 @@ describe("entry pass", () => {
     expect(passUrl("https://x.com", "demo", "abc123")).toBe("https://x.com/demo?i=abc123");
   });
   it("reads the token from a scanned link or a bare token", () => {
-    expect(tokenFromScan("https://getcelebra.com/demo?i=4f9a01cc77")).toBe("4f9a01cc77");
+    expect(tokenFromScan("https://celebrate.host/demo?i=4f9a01cc77")).toBe("4f9a01cc77");
     expect(tokenFromScan("  4f9a01cc77 ")).toBe("4f9a01cc77");
   });
   it("rejects anything else", () => {
