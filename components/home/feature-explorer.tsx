@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChecklistDemo, GuestsDemo, InviteDemo, RsvpDemo, SeatingDemo, TimelineDemo, WebsiteDemo } from "./demos";
 
 const FEATURES = [
-  { id: "site", icon: "🌐", label: "Event website", title: "A website that feels like you", body: "Pick a theme, add your story, schedule, travel, registry and FAQ. Gorgeous on every phone. Try switching the theme.", Demo: WebsiteDemo },
+  { id: "site", icon: "🌐", label: "Event website", title: "A website that feels like you", body: "Pick a designer template and colors, add your story, schedule, travel, registry and FAQ. Gorgeous on every phone. Try another template.", Demo: WebsiteDemo },
   { id: "invite", icon: "💬", label: "WhatsApp invites", title: "Invitations they actually open", body: "Every household gets a personal invitation on WhatsApp or email, with one-tap replies and gentle reminders. Tap a reply.", Demo: InviteDemo },
   { id: "rsvp", icon: "💌", label: "Smart RSVPs", title: "RSVPs for the whole family", body: "Each guest answers for each part of the day, picks a meal and answers your own questions. Toggle someone off.", Demo: RsvpDemo },
   { id: "guests", icon: "📋", label: "Guest list", title: "Know who's coming, live", body: "Attending, pending, kids and dietary needs at a glance. Remind the stragglers in one click. Tap the chart.", Demo: GuestsDemo },

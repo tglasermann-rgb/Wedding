@@ -1,43 +1,57 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { THEMES } from "@/lib/site/themes";
+import { TEMPLATES, fontStack, fontsHref, onColor, type TemplateId } from "@/lib/site/templates";
 import { fmtTime, liveState } from "@/lib/planner";
 import { Confetti } from "./confetti";
 
 /* ---------------------------------------------------------------- Website */
 
+const TEMPLATE_FONTS = fontsHref(Object.values(TEMPLATES).flatMap((t) => [t.headingFont, t.bodyFont]));
+
 export function WebsiteDemo() {
-  const [themeId, setThemeId] = useState<keyof typeof THEMES>("classic");
+  const [templateId, setTemplateId] = useState<TemplateId>("editorial");
+  const [paletteIdx, setPaletteIdx] = useState(0);
   const [page, setPage] = useState("Story");
-  const theme = THEMES[themeId];
-  const v = theme.vars;
+  const tpl = TEMPLATES[templateId];
+  const v = tpl.palettes[paletteIdx]?.palette ?? tpl.palettes[0].palette;
+  const onAccent = onColor(v.accent);
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Theme</span>
-        {Object.values(THEMES).map((t) => (
-          <button key={t.id} onClick={() => setThemeId(t.id)} className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition ${themeId === t.id ? "bg-aubergine text-linen" : "bg-white ring-1 ring-stone-200 hover:ring-stone-400"}`}>
-            <span className="size-3 rounded-full ring-2 ring-white" style={{ background: t.vars["--site-accent"] }} />
+      <link rel="stylesheet" href={TEMPLATE_FONTS} precedence="default" />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Template</span>
+        {Object.values(TEMPLATES).map((t) => (
+          <button key={t.id} onClick={() => { setTemplateId(t.id); setPaletteIdx(0); }} className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition ${templateId === t.id ? "bg-aubergine text-linen" : "bg-white ring-1 ring-stone-200 hover:ring-stone-400"}`}>
+            <span className="size-3 rounded-full ring-2 ring-white" style={{ background: t.palettes[0].palette.accent }} />
             {t.name}
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-stone-200 transition-colors duration-500" style={{ background: v["--site-bg"], color: v["--site-fg"] }}>
-        <div className="flex items-center gap-1.5 border-b px-4 py-2.5" style={{ borderColor: v["--site-muted"] }}>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Colors</span>
+        {tpl.palettes.map((p, i) => (
+          <button key={p.name} onClick={() => setPaletteIdx(i)} title={p.name} aria-label={p.name} className={`flex overflow-hidden rounded-full ring-2 transition hover:scale-110 ${paletteIdx === i ? "ring-marigold" : "ring-transparent"}`}>
+            {[p.palette.bg, p.palette.accent, p.palette.fg].map((c) => <span key={c} className="size-5" style={{ background: c }} />)}
+          </button>
+        ))}
+        <span className="text-xs text-stone-500">{tpl.palettes[paletteIdx]?.name}</span>
+      </div>
+      <div className="overflow-hidden rounded-2xl shadow-lg ring-1 ring-stone-200 transition-colors duration-500" style={{ background: v.bg, color: v.fg, fontFamily: fontStack(tpl.bodyFont) }}>
+        <div className="flex items-center gap-1.5 border-b px-4 py-2.5" style={{ borderColor: v.muted }}>
           <span className="size-2.5 rounded-full bg-[#ff5f57]" /><span className="size-2.5 rounded-full bg-[#febc2e]" /><span className="size-2.5 rounded-full bg-[#28c840]" />
-          <span className="ml-3 truncate rounded-md px-3 py-0.5 text-[11px] opacity-70" style={{ background: v["--site-muted"] }}>getcelebra.com/anna-and-david</span>
+          <span className="ml-3 truncate rounded-md px-3 py-0.5 font-sans text-[11px] opacity-70" style={{ background: v.muted }}>getcelebra.com/anna-and-david</span>
         </div>
         <div className="px-6 py-8 text-center sm:px-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em]" style={{ color: v["--site-accent"] }}>Save the date</p>
-          <p key={themeId} className="slide-up mt-2 text-4xl sm:text-5xl" style={{ fontFamily: theme.headingFont }}>Anna &amp; David</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.25em]" style={{ color: v.accent }}>{tpl.tagline}</p>
+          <p key={templateId} className="slide-up mt-2 text-4xl sm:text-5xl" style={{ fontFamily: fontStack(tpl.headingFont) }}>Anna &amp; David</p>
           <p className="mt-2 text-sm opacity-70">Saturday, March 13, 2027 · Hacienda Los Olivos</p>
           <nav className="mt-6 flex flex-wrap justify-center gap-1.5 text-xs font-medium">
             {["Story", "Schedule", "Travel", "Registry", "FAQ"].map((p) => (
-              <button key={p} onClick={() => setPage(p)} className="rounded-full px-3 py-1.5 transition" style={page === p ? { background: v["--site-accent"], color: "#fff" } : { background: v["--site-muted"] }}>{p}</button>
+              <button key={p} onClick={() => setPage(p)} className="rounded-full px-3 py-1.5 transition" style={page === p ? { background: v.accent, color: onAccent } : { background: v.muted }}>{p}</button>
             ))}
           </nav>
-          <div key={page + themeId} className="slide-up mx-auto mt-6 max-w-sm rounded-xl p-4 text-left text-sm" style={{ background: v["--site-muted"] }}>
+          <div key={page + templateId} className="slide-up mx-auto mt-6 max-w-sm rounded-xl p-4 text-left text-sm" style={{ background: v.muted }}>
             {page === "Story" && <p>We met at a friend&rsquo;s birthday in 2019 and haven&rsquo;t stopped talking since. We can&rsquo;t wait to celebrate with you.</p>}
             {page === "Schedule" && (
               <ul className="space-y-1.5">
@@ -48,7 +62,7 @@ export function WebsiteDemo() {
             {page === "Registry" && <p>Your presence is the gift. If you&rsquo;d like, we have a honeymoon fund and a small list at Crate &amp; Barrel.</p>}
             {page === "FAQ" && <p><b>Kids welcome?</b> Yes! There&rsquo;s a kids&rsquo; menu and a play corner.</p>}
           </div>
-          <button className="mt-6 rounded-full px-6 py-2.5 text-sm font-semibold text-white" style={{ background: v["--site-accent"] }}>RSVP</button>
+          <button className="mt-6 rounded-full px-6 py-2.5 text-sm font-semibold" style={{ background: v.accent, color: onAccent }}>RSVP</button>
         </div>
       </div>
     </div>

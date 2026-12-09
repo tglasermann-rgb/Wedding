@@ -4,7 +4,7 @@ import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { parseSections } from "@/lib/site/schema";
-import { getTheme } from "@/lib/site/themes";
+import { fontsHref, fontStack, resolveStyle, styleVars } from "@/lib/site/templates";
 import type { EventRow, RsvpStatus, SessionRow } from "@/lib/types";
 import { SiteSections, type RsvpData } from "@/components/site/sections";
 
@@ -68,12 +68,13 @@ export default async function EventSite({ params, searchParams }: { params: Prom
     const { data } = await sb.rpc("is_event_member", { eid: d.event.id });
     canPreview = data === true;
   }
-  const theme = getTheme(d.site?.theme_id);
+  const style = resolveStyle(d.site?.theme_id, d.site?.style);
   if (!d.site?.published && !canPreview) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-8 text-center" style={{ ...theme.vars, background: "var(--site-bg)", color: "var(--site-fg)" } as React.CSSProperties}>
+      <main className="flex min-h-screen items-center justify-center p-8 text-center" style={{ ...styleVars(style), background: "var(--site-bg)", color: "var(--site-fg)" } as React.CSSProperties}>
+        <link rel="stylesheet" href={fontsHref([style.headingFont])} precedence="site-fonts" />
         <div>
-          <h1 className="text-5xl" style={{ fontFamily: theme.headingFont }}>{d.event.hosts ?? d.event.title}</h1>
+          <h1 className="text-5xl" style={{ fontFamily: fontStack(style.headingFont) }}>{d.event.hosts ?? d.event.title}</h1>
           <p className="mt-4 opacity-70">Coming soon…</p>
         </div>
       </main>
@@ -86,7 +87,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
       event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: d.event.timezone, locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}
       sessions={d.sessions}
       sections={parseSections(d.site?.sections).filter((s) => !s.hidden)}
-      theme={theme}
+      style={style}
       rsvp={rsvp}
       invalidToken={!!token && !rsvp}
     />

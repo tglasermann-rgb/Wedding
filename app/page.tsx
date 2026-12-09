@@ -9,7 +9,7 @@ const CONTACT = "hello@getcelebra.com";
 const MARQUEE = ["Weddings", "Bar Mitzvahs", "Bat Mitzvahs", "Quinceañeras", "Brit Milahs", "Anniversaries", "Birthdays", "Baby showers", "Engagement parties", "Graduations"];
 
 const STEPS = [
-  { n: "1", t: "Build your page", d: "Pick a theme and fill in the story, schedule, venue and FAQ. Ready in an afternoon.", icon: "🎨" },
+  { n: "1", t: "Build your page", d: "Pick a template and fill in the story, schedule, venue and FAQ. Ready in an afternoon.", icon: "🎨" },
   { n: "2", t: "Send the invites", d: "One personal link per household by WhatsApp or email. Reminders go out for you.", icon: "💌" },
   { n: "3", t: "Watch the yeses", d: "Replies land in your guest list live. Seat everyone and run the day from your phone.", icon: "🎉" },
 ];
