@@ -20,12 +20,27 @@ export function senderProvider(opts: { apiKey: string; fromEmail: string; fromNa
             subject: msg.subject,
             html: msg.html,
             text: msg.text ?? "",
-            ...(msg.replyTo ? { headers: { "Reply-To": msg.replyTo } } : {}),
+            ...(msg.replyTo || msg.unsubscribeUrl
+              ? {
+                  headers: {
+                    ...(msg.replyTo ? { "Reply-To": msg.replyTo } : {}),
+                    ...(msg.unsubscribeUrl
+                      ? { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+                      : {}),
+                  },
+                }
+              : {}),
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { success?: boolean; emailId?: string; message?: string };
-        if (!res.ok || data.success === false)
-          return { ok: false, error: data.message ?? `HTTP ${res.status}`, retryable: res.status === 429 || res.status >= 500 };
+        const raw = await res.text();
+        let data: { success?: boolean; emailId?: string; message?: string; errors?: unknown } = {};
+        try { data = JSON.parse(raw); } catch {}
+        if (!res.ok || data.success === false) {
+          const detail = data.errors ? ` ${JSON.stringify(data.errors)}` : "";
+          const error = `${data.message ?? raw.slice(0, 200) ?? ""} (HTTP ${res.status})${detail}`.trim();
+          console.error("[sender] send failed", error);
+          return { ok: false, error, retryable: res.status === 429 || res.status >= 500 };
+        }
         return { ok: true, providerId: data.emailId };
       } catch (e) {
         return { ok: false, error: (e as Error).message, retryable: true };

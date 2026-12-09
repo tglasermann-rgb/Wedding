@@ -88,14 +88,16 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
     let result;
     if (m.channel === "email") {
       const subject = renderTemplate(ctx.tpl.subject ?? ctx.event.title, vars);
+      const unsubscribeUrl = `${app}/api/t/u/${m.id}`;
       const html = buildEmailHtml({
         title: ctx.event.hosts ?? ctx.event.title,
         bodyText: body,
         ctaUrl: String(vars.rsvp_link),
         trackClick: (u) => `${app}/api/t/c/${m.id}?u=${encodeURIComponent(u)}`,
         pixelUrl: `${app}/api/t/o/${m.id}`,
+        unsubscribeUrl,
       });
-      result = await email.send({ to: m.to_address, subject, html, text: body });
+      result = await email.send({ to: m.to_address, subject, html, text: `${body}\n\n—\nUnsubscribe: ${unsubscribeUrl}`, unsubscribeUrl });
       await sb.from("messages").update({ subject, body }).eq("id", m.id);
     } else if (!wa) {
       result = { ok: false, error: "WhatsApp is not configured", retryable: false };
