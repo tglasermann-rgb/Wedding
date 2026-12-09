@@ -31,7 +31,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date"><Input type="date" name="event_date" defaultValue={event.event_date ?? ""} /></Field>
             <Field label="RSVP deadline"><Input type="date" name="rsvp_deadline" defaultValue={event.rsvp_deadline ?? ""} /></Field>
+            <Field label="Final head count due" hint="When the caterer needs your number"><Input type="date" name="final_count_due" defaultValue={event.final_count_due ?? ""} /></Field>
           </div>
+          <Field label="Meal choices" hint="comma-separated; guests pick one when they RSVP. Leave empty to not ask."><Input name="meal_options" defaultValue={(event.meal_options ?? []).join(", ")} /></Field>
           <Field label="Time zone" hint="e.g. America/New_York, America/Los_Angeles, Asia/Jerusalem"><Input name="timezone" defaultValue={event.timezone} /></Field>
           <SubmitButton>Save</SubmitButton>
         </ActionForm>
@@ -72,11 +74,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
           ))}
         </ul>
         <ActionForm action={addQuestion.bind(null, eventId)} className="space-y-2">
-          <Field label="Question"><Input name="label" placeholder="Which entrée would you like?" /></Field>
-          <Field label="Options" hint="comma-separated; leave empty for a free-text answer"><Input name="options" placeholder="Beef, Fish, Vegetarian" /></Field>
+          <Field label="Question"><Input name="label" placeholder="Will you need a shuttle from the hotel?" /></Field>
+          <Field label="Options" hint="comma-separated; leave empty for a free-text answer"><Input name="options" placeholder="Yes, No" /></Field>
           <SubmitButton size="sm" variant="secondary">Add</SubmitButton>
         </ActionForm>
-        <p className="mt-2 text-xs text-stone-500">Dietary restrictions are always asked.</p>
+        <p className="mt-2 text-xs text-stone-500">Meal choice (see Event details) and dietary restrictions are always asked.</p>
       </Card>
 
       <Card title="Access">

@@ -1,39 +1,41 @@
-import Link from "next/link";
 import { requireEvent } from "@/lib/auth";
 import { loadGuests } from "@/lib/data";
+import { env } from "@/lib/env";
 import { guestStatus } from "@/lib/messaging/audience";
-import type { SeatAssignmentRow, SeatingConstraintRow, SeatingTableRow } from "@/lib/types";
+import type { LayoutItemRow, LayoutRow, SeatAssignmentRow, SeatingConstraintRow, SeatingTableRow } from "@/lib/types";
 import { EditorLoader } from "./editor-loader";
 
 export default async function SeatingPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, canEdit } = await requireEvent(eventId);
-  let { data: layout } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").limit(1).maybeSingle();
-  if (!layout && canEdit) ({ data: layout } = await supabase.from("venue_layouts").insert({ event_id: eventId }).select("*").single());
-  if (!layout) return <p>No venue set up yet.</p>;
+  const { supabase, event, canEdit } = await requireEvent(eventId);
+  let { data: layout } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").limit(1).maybeSingle<LayoutRow>();
+  if (!layout && canEdit) ({ data: layout } = await supabase.from("venue_layouts").insert({ event_id: eventId, name: "Main hall" }).select("*").single<LayoutRow>());
+  if (!layout) return <p>No floor plan yet.</p>;
 
-  const [guests, { data: tables }, { data: assignments }, { data: constraints }] = await Promise.all([
+  const [guests, { data: tables }, { data: items }, { data: assignments }, { data: constraints }] = await Promise.all([
     loadGuests(supabase, eventId),
     supabase.from("seating_tables").select("*").eq("layout_id", layout.id),
+    supabase.from("layout_items").select("*").eq("layout_id", layout.id),
     supabase.from("seat_assignments").select("*").eq("layout_id", layout.id),
     supabase.from("seating_constraints").select("*").eq("event_id", eventId),
   ]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex justify-end"><Link href={`/dashboard/${eventId}/seating/print`} className="text-sm underline">Print table list</Link></div>
-      <EditorLoader
-        eventId={eventId}
-        layout={{ id: layout.id, width: layout.width, height: layout.height }}
-        canEdit={canEdit}
-        guests={guests.map((g) => ({
-          id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), householdId: g.household_id, household: g.household.name,
-          status: guestStatus(g), isChild: g.is_child, tags: g.household.tags,
-        }))}
-        initialTables={(tables ?? []) as SeatingTableRow[]}
-        initialAssignments={(assignments ?? []) as SeatAssignmentRow[]}
-        initialConstraints={(constraints ?? []) as SeatingConstraintRow[]}
-      />
-    </div>
+    <EditorLoader
+      eventId={eventId}
+      eventTitle={event.hosts ?? event.title}
+      appUrl={env.appUrl()}
+      layout={layout}
+      canEdit={canEdit}
+      guests={guests.map((g) => ({
+        id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), householdId: g.household_id, household: g.household.name,
+        side: g.household.side, status: guestStatus(g), isChild: g.is_child, meal: g.meal,
+        tags: [...new Set([...(g.tags ?? []), ...g.household.tags])], needs: g.needs ?? [],
+      }))}
+      initialTables={(tables ?? []) as SeatingTableRow[]}
+      initialItems={(items ?? []) as LayoutItemRow[]}
+      initialAssignments={(assignments ?? []) as SeatAssignmentRow[]}
+      initialConstraints={(constraints ?? []) as SeatingConstraintRow[]}
+    />
   );
 }

@@ -8,7 +8,7 @@ const ctx: RsvpContext = {
   householdGuestIds: [G], sessionIds: [S], maxPlusOnes: 1, existingPlusOnes: 0,
 };
 const sub = (p: Partial<RsvpSubmission> = {}): RsvpSubmission => ({
-  token: "abcdefghij", responses: [{ guestId: G, sessionId: S, status: "yes" }], plusOnes: [], answers: [], dietary: [], ...p,
+  token: "abcdefghij", responses: [{ guestId: G, sessionId: S, status: "yes" }], plusOnes: [], answers: [], dietary: [], meals: [], ...p,
 });
 
 describe("validateRsvp", () => {
