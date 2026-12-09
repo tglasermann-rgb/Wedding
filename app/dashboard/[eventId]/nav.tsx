@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 
 export const TABS = [
@@ -19,6 +20,10 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
   const [sheet, setSheet] = useState(false);
   useEffect(() => setSheet(false), [path]);
   const moreActive = TABS.some(([h]) => !PRIMARY.includes(h) && isActive(h));
+  // The phone tab bar and "More" sheet are portaled to <body>: the sidebar header uses
+  // backdrop-filter, which would otherwise pin these position:fixed layers to the header.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   return (
     <>
@@ -37,6 +42,7 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
         })}
       </nav>
 
+      {mounted && createPortal(<>
       {/* Bottom tab bar (phones, installed app) */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">
@@ -73,6 +79,7 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
           </div>
         </div>
       )}
+      </>, document.body)}
     </>
   );
 }
