@@ -16,5 +16,5 @@ export function templateVariables(tpl: string): string[] {
 }
 
 export const AVAILABLE_VARS = [
-  "first_name", "last_name", "household", "event_title", "hosts", "event_date", "rsvp_link", "site_link",
+  "first_name", "last_name", "household", "event_title", "hosts", "event_date", "rsvp_link", "site_link", "invite_link",
 ] as const;

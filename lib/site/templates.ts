@@ -27,6 +27,21 @@ export const FONTS = {
   Figtree: { spec: "Figtree:wght@400;500;600", kind: "sans" },
   "Josefin Sans": { spec: "Josefin+Sans:wght@300;400;600", kind: "sans" },
   Karla: { spec: "Karla:wght@400;500;600", kind: "sans" },
+  "Gilda Display": { spec: "Gilda+Display", kind: "serif" },
+  "IM Fell English": { spec: "IM+Fell+English:ital@0;1", kind: "serif" },
+  "Yeseva One": { spec: "Yeseva+One", kind: "display" },
+  "Tenor Sans": { spec: "Tenor+Sans", kind: "sans" },
+  Quicksand: { spec: "Quicksand:wght@400;500;600", kind: "sans" },
+  Mulish: { spec: "Mulish:wght@300;400;500;600", kind: "sans" },
+  "Nunito Sans": { spec: "Nunito+Sans:wght@300;400;600", kind: "sans" },
+  "IM Fell English SC": { spec: "IM+Fell+English+SC", kind: "display" },
+  "Playfair Display SC": { spec: "Playfair+Display+SC:ital,wght@0,400;0,700;1,400", kind: "display" },
+  "Cormorant SC": { spec: "Cormorant+SC:wght@400;500;600", kind: "display" },
+  Allura: { spec: "Allura", kind: "script" },
+  "Alex Brush": { spec: "Alex+Brush", kind: "script" },
+  Tangerine: { spec: "Tangerine:wght@400;700", kind: "script" },
+  Italianno: { spec: "Italianno", kind: "script" },
+  Sacramento: { spec: "Sacramento", kind: "script" },
 } as const satisfies Record<string, { spec: string; kind: "serif" | "sans" | "display" | "script" }>;
 
 export type FontName = keyof typeof FONTS;
@@ -54,7 +69,7 @@ export const styleSchema = z.object({
 });
 export type SiteStyle = z.infer<typeof styleSchema>;
 
-export type TemplateId = "editorial" | "garden" | "minimal" | "golden" | "midnight";
+export type TemplateId = "editorial" | "garden" | "minimal" | "golden" | "midnight" | "riviera" | "vintage" | "boho" | "romantic" | "tropical";
 
 export interface Template {
   id: TemplateId;
@@ -65,6 +80,8 @@ export interface Template {
   headingFont: FontName;
   bodyFont: FontName;
   overlay: number;
+  /** Fixed decorative face for flourishes (script "&", small-caps eyebrows). Not user-editable. */
+  accentFont?: FontName;
   palettes: { name: string; palette: Palette }[];
 }
 
@@ -144,6 +161,86 @@ export const TEMPLATES: Record<TemplateId, Template> = {
       { name: "Sapphire", palette: { bg: "#0b1a3a", fg: "#eef0f7", accent: "#d9b871", muted: "#112450" } },
     ],
   },
+  riviera: {
+    id: "riviera",
+    name: "Riviera",
+    tagline: "Lemons, painted tiles and la dolce vita",
+    mood: "Mediterranean · Sunny · Tiled",
+    headingFont: "Gilda Display",
+    bodyFont: "Karla",
+    accentFont: "Italianno",
+    overlay: 0,
+    palettes: [
+      { name: "Amalfi", palette: { bg: "#fbf8f1", fg: "#16305a", accent: "#1f4fa0", muted: "#f8eecb" } },
+      { name: "Positano", palette: { bg: "#fcf6ee", fg: "#3d2417", accent: "#c95530", muted: "#f6e2cb" } },
+      { name: "Capri", palette: { bg: "#f6fafb", fg: "#0d3a4d", accent: "#13829a", muted: "#dcedf1" } },
+      { name: "Limoncello", palette: { bg: "#fffcee", fg: "#2b3818", accent: "#5c7a24", muted: "#f8eda8" } },
+    ],
+  },
+  vintage: {
+    id: "vintage",
+    name: "Heirloom",
+    tagline: "Letterpress, ornaments and an oval portrait",
+    mood: "Vintage · Classic · Ornate",
+    headingFont: "IM Fell English",
+    bodyFont: "EB Garamond",
+    accentFont: "IM Fell English SC",
+    overlay: 0,
+    palettes: [
+      { name: "Parchment", palette: { bg: "#f5eddd", fg: "#2f2419", accent: "#8b3a2b", muted: "#e9dcc3" } },
+      { name: "Sepia", palette: { bg: "#f3ece1", fg: "#3a2c1f", accent: "#7d5d38", muted: "#e5d9c5" } },
+      { name: "Ink & sage", palette: { bg: "#f1f1e8", fg: "#23291f", accent: "#4f6446", muted: "#e1e4d4" } },
+      { name: "Navy letterpress", palette: { bg: "#f4f0e7", fg: "#1c2541", accent: "#2f4b7e", muted: "#e4dfd0" } },
+    ],
+  },
+  boho: {
+    id: "boho",
+    name: "Desert Boho",
+    tagline: "Terracotta arches, rainbows and pampas",
+    mood: "Boho · Earthy · Sun-baked",
+    headingFont: "Yeseva One",
+    bodyFont: "Quicksand",
+    accentFont: "Sacramento",
+    overlay: 15,
+    palettes: [
+      { name: "Terracotta", palette: { bg: "#f7eee3", fg: "#4a2a1c", accent: "#c0643f", muted: "#eedcc7" } },
+      { name: "Sand dune", palette: { bg: "#f6f0e7", fg: "#3d3226", accent: "#a87f55", muted: "#e9dcc9" } },
+      { name: "Desert sage", palette: { bg: "#f2efe5", fg: "#33372b", accent: "#7f9160", muted: "#e2e2cf" } },
+      { name: "Rust & clay", palette: { bg: "#f4e8de", fg: "#3b1f17", accent: "#9c3d22", muted: "#e9d0bf" } },
+    ],
+  },
+  romantic: {
+    id: "romantic",
+    name: "Rosé",
+    tagline: "Blush tones, flowing script, soft florals",
+    mood: "Romantic · Soft · Modern",
+    headingFont: "Playfair Display",
+    bodyFont: "Mulish",
+    accentFont: "Allura",
+    overlay: 0,
+    palettes: [
+      { name: "Blush", palette: { bg: "#fcf5f3", fg: "#4b2e33", accent: "#c4848d", muted: "#f6e3e0" } },
+      { name: "Champagne", palette: { bg: "#fbf7f1", fg: "#3f3127", accent: "#b48f5e", muted: "#f2e8da" } },
+      { name: "Mauve", palette: { bg: "#f8f2f4", fg: "#3d2a36", accent: "#9a6884", muted: "#ecdee5" } },
+      { name: "Peony", palette: { bg: "#fdf5f6", fg: "#46212c", accent: "#cf6683", muted: "#f9e0e6" } },
+    ],
+  },
+  tropical: {
+    id: "tropical",
+    name: "Paradise",
+    tagline: "Palm shadows, sea glass and ocean air",
+    mood: "Tropical · Beach · Breezy",
+    headingFont: "Tenor Sans",
+    bodyFont: "Nunito Sans",
+    accentFont: "Tangerine",
+    overlay: 30,
+    palettes: [
+      { name: "Sea glass", palette: { bg: "#f3f8f5", fg: "#12352f", accent: "#2b8a74", muted: "#dcefe6" } },
+      { name: "Lagoon", palette: { bg: "#f2f8fa", fg: "#0f3140", accent: "#1a87a3", muted: "#d8ecf2" } },
+      { name: "Coral reef", palette: { bg: "#fdf8f3", fg: "#2b2a26", accent: "#dc6b52", muted: "#f5e6d8" } },
+      { name: "Jungle night", palette: { bg: "#0f2a23", fg: "#eaf2ea", accent: "#e6b567", muted: "#153a30" } },
+    ],
+  },
 };
 
 export const TEMPLATE_IDS = Object.keys(TEMPLATES) as TemplateId[];
@@ -190,5 +287,6 @@ export function styleVars(s: ResolvedStyle): Record<string, string> {
     "--site-heading": fontStack(s.headingFont),
     "--site-body": fontStack(s.bodyFont),
     "--site-overlay": String(s.overlay / 100),
+    ...(s.template.accentFont ? { "--site-script": fontStack(s.template.accentFont) } : {}),
   };
 }

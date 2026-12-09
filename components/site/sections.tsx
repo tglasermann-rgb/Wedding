@@ -8,8 +8,12 @@ import { Countdown } from "./countdown";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
 import { EntryPass, type EntryPassData } from "./entry-pass";
+import { fmtDate, HeroLogo, monogram, splitNames, type HeroProps, type HeroSection, type SiteEvent } from "./kit";
+import { BohoHero, RivieraHero, RomanticHero, TropicalHero, VintageHero, roman } from "./heroes";
+import { BloomRule, Flourish, PalmCrown, Rainbow, TileBand, TileMedallion } from "./ornaments";
 
-export interface SiteEvent { slug: string; title: string; hosts: string | null; date: string | null; timezone: string; locale: string; rsvpDeadline: string | null; active: boolean }
+export type { SiteEvent };
+
 export interface RsvpData {
   token: string;
   householdName: string;
@@ -20,20 +24,6 @@ export interface RsvpData {
   answers: Record<string, string>;
 }
 
-type HeroSection = Extract<SiteSection, { type: "hero" }>;
-
-const fmtDate = (d: string, locale: string, o: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric", year: "numeric" }) =>
-  new Date(d + "T12:00:00").toLocaleDateString(locale, o);
-
-/** "Ana & Leo" → ["Ana", "Leo"]; anything else stays one line. */
-function splitNames(s: string): string[] {
-  const parts = s.split(/\s+(?:&|and|y|\+)\s+/i).map((x) => x.trim()).filter(Boolean);
-  return parts.length === 2 ? parts : [s];
-}
-const monogram = (s: string) => {
-  const n = splitNames(s);
-  return n.length === 2 ? `${n[0][0]} & ${n[1][0]}` : s.split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
-};
 const navLabel = (s: SiteSection) => {
   switch (s.type) {
     case "text": case "schedule": case "gifts": case "gallery": case "faq": return s.title;
@@ -78,13 +68,6 @@ function DecoCorner({ className }: { className: string }) {
 }
 
 /* ---------------- Heroes ---------------- */
-interface HeroProps { s: HeroSection; names: string; event: SiteEvent; rsvpCta: boolean; household?: string; overlay: boolean; logo: string }
-
-/** The couple's logo on the cover. `d` is its place in the entrance animation. */
-function HeroLogo({ src, d, className = "" }: { src: string; d: number; className?: string }) {
-  return src ? <img src={src} alt="" className={`in logo mx-auto block w-auto object-contain ${className}`} style={{ "--d": d } as CSSProperties} /> : null;
-}
-
 function EditorialHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const [a, b] = splitNames(names);
   const img = !!s.imageUrl;
@@ -221,6 +204,17 @@ function MidnightHero({ s, names, event, rsvpCta, household, logo }: HeroProps) 
 
 const HEROES: Record<TemplateId, (p: HeroProps) => ReactNode> = {
   editorial: EditorialHero, garden: GardenHero, minimal: MinimalHero, golden: GoldenHero, midnight: MidnightHero,
+  riviera: RivieraHero, vintage: VintageHero, boho: BohoHero, romantic: RomanticHero, tropical: TropicalHero,
+};
+
+/** Countdown eyebrow per template. */
+const COUNTDOWN_LINE: Partial<Record<TemplateId, string>> = {
+  golden: "Counting the sunsets",
+  riviera: "Until we say sì",
+  vintage: "Until the happy day",
+  boho: "Counting down the desert days",
+  romantic: "Until forever begins",
+  tropical: "Counting the tides",
 };
 
 /* ---------------- Section frame ---------------- */
@@ -252,12 +246,30 @@ function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: 
         <div className="mx-auto mb-5 h-3 w-3 rounded-full" style={{ background: "var(--site-accent)", boxShadow: "0 0 0 6px color-mix(in oklab, var(--site-accent) 20%, transparent)" }} />
         <h2 className="h-font sec-title">{title}</h2>
       </div>
+    ) : t === "riviera" ? (
+      <div className="rv mb-12 text-center"><TileMedallion className="mx-auto mb-4 h-12 w-12" /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "vintage" ? (
+      <div className="rv mb-12 text-center">
+        <p className="s-font mb-3 text-sm tracking-[.3em]" style={{ color: "var(--site-accent)" }}>Chapter {roman(n)}</p>
+        <h2 className="h-font sec-title">{title}</h2>
+        <Flourish className="mx-auto mt-5 h-5 w-40" />
+      </div>
+    ) : t === "boho" ? (
+      <div className="rv mb-12 text-center"><Rainbow className="mx-auto mb-5 w-16" /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "romantic" ? (
+      <div className="rv mb-12 text-center"><BloomRule className="mx-auto mb-3 w-40" /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "tropical" ? (
+      <div className="rv mb-12 text-center">
+        <PalmCrown className="mx-auto mb-3 w-24" />
+        <h2 className="h-font sec-title">{title}</h2>
+      </div>
     ) : (
       <div className="rv mb-14 text-center"><h2 className="h-font sec-title">{title}</h2><Deco className="mx-auto mt-6" /></div>
     )
   );
   return (
     <section id={id} className={cls}>
+      {t === "riviera" && alt && <TileBand size={18} className="absolute inset-x-0 top-0" />}
       <div className={`mx-auto ${wide ? "max-w-6xl" : t === "editorial" ? "max-w-5xl" : "max-w-3xl"}`}>
         {heading}
         <div className="rv">{children}</div>
@@ -279,14 +291,14 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   const hero = sections.find((s): s is HeroSection => s.type === "hero");
   const firstStart = sessions.find((s) => s.starts_at)?.starts_at ?? (event.date ? event.date + "T18:00:00" : null);
   const hasRsvp = sections.some((s) => s.type === "rsvp");
-  const darkNav = !!hero?.imageUrl && (t === "editorial" || t === "golden");
+  const darkNav = !!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical");
   const links = sections.map((s) => [s.id, navLabel(s)] as const).filter((x): x is [string, string] => !!x[1]).slice(0, 5);
   const rows = t === "editorial" || t === "minimal";
 
   let alt = false, n = 0;
   return (
     <div className="site min-h-screen" data-t={t} style={{ ...styleVars(style), ...(darkNav ? { "--nav-fg0": "#fff" } : {}), ...(vh ? { "--site-vh": vh } : {}) } as CSSProperties}>
-      <link rel="stylesheet" href={fontsHref([style.headingFont, style.bodyFont])} precedence="site-fonts" />
+      <link rel="stylesheet" href={fontsHref(style.template.accentFont ? [style.headingFont, style.bodyFont, style.template.accentFont] : [style.headingFont, style.bodyFont])} precedence="site-fonts" />
       <nav className="site-nav">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
           <a href="#top" className="h-font text-lg tracking-wide" aria-label={names}>{style.logoUrl ? <img src={style.logoUrl} alt="" className="logo h-10 w-auto" /> : monogram(names)}</a>
@@ -311,7 +323,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <section key={s.id} id={s.id} className={`sec ${alt ? "sec-alt" : ""} ${t === "midnight" ? "relative overflow-hidden" : ""}`}>
                 {t === "midnight" && <div className="stars absolute inset-0 opacity-40" />}
                 <div className="rv relative mx-auto max-w-5xl">
-                  <p className={`eyebrow mb-8 ${t === "minimal" ? "" : "text-center"}`}>{t === "golden" ? "Counting the sunsets" : "Until we celebrate"}</p>
+                  <p className={`eyebrow mb-8 ${t === "minimal" ? "" : "text-center"}`}>{COUNTDOWN_LINE[t] ?? "Until we celebrate"}</p>
                   <Countdown target={firstStart} />
                 </div>
               </section>

@@ -1,0 +1,55 @@
+import { stampSvg } from "@/lib/invitation-art";
+import { describe, expect, it } from "vitest";
+import { envelopeWords, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
+
+describe("invitation", () => {
+  it("derives initials", () => {
+    expect(initialsFrom("Sofia & Mateo")).toBe("S&M");
+    expect(initialsFrom("Ariana and Mark")).toBe("A&M");
+    expect(initialsFrom("The Cohen family")).toBe("TC");
+  });
+  it("fills defaults per event type", () => {
+    const r = resolveInvitation({}, { type: "wedding", hosts: "Niki & Tom", title: "Wedding" });
+    expect(r).toMatchObject({ envelope: "ivory", seal: "burgundy", initials: "N&T", intro: "Together with their families" });
+    expect(r.cardColor).toBe("#fbf8f2");
+    expect(resolveInvitation({ design: "celestial", cardColor: "#ffffff" }, { type: "wedding", hosts: "A & B", title: "W" })).toMatchObject({ cardColor: "#ffffff", accentColor: "#d9c48a" });
+    expect(envelopeWords("To dear {guest}", "The Ruiz family")).toBe("To dear The Ruiz family");
+    expect(envelopeWords("{guest}", null)).toBe("Our dear guest");
+    expect(resolveInvitation({ envelope: "nope" }, { type: "generic", hosts: null, title: "Party" }).envelope).toBe("ivory");
+  });
+  it("builds calendar windows and ics", () => {
+    const w = eventWindow("2027-06-15", [{ starts_at: "2027-06-15T23:30:00Z" }])!;
+    expect(w.allDay).toBe(false);
+    expect(+w.end - +w.start).toBe(4 * 3600e3);
+    expect(eventWindow("2027-06-15", [])!.allDay).toBe(true);
+    const ics = icsFile({ uid: "x@celebrate.host", title: "A, B", ...w, location: "Miami; FL" });
+    expect(ics).toContain("DTSTART:20270615T233000Z");
+    expect(ics).toContain("SUMMARY:A\\, B");
+    expect(ics).toContain("LOCATION:Miami\; FL");
+  });
+});
+
+describe("invitation extras", () => {
+  const ev = { type: "wedding" as const, hosts: "Niki & Tom", title: "x" };
+  it("puts the wedding logo on the seal by default once there is one", () => {
+    expect(resolveInvitation({}, ev).sealMark).toBe("initials");
+    const withLogo = resolveInvitation({}, ev, "https://x.supabase.co/logo.png");
+    expect(withLogo.sealMark).toBe("logo");
+    expect(withLogo.sealImageUrl).toBe("https://x.supabase.co/logo.png");
+    expect(resolveInvitation({ sealMark: "heart" }, ev, "https://x.supabase.co/logo.png").sealMark).toBe("heart");
+    expect(resolveInvitation({ sealImageUrl: "https://x.supabase.co/own.png" }, ev, "https://x.supabase.co/logo.png").sealImageUrl).toBe("https://x.supabase.co/own.png");
+  });
+  it("keeps old saved invitations looking the same", () => {
+    const r = resolveInvitation({ design: "foil" }, ev);
+    expect([r.shape, r.texture, r.effect, r.backdrop, r.stamp, r.envelopeFont, r.namesFont]).toEqual(["rect", "smooth", "petals", "glow", "none", "Pinyon Script", ""]);
+  });
+  it("rejects unknown option values", () => {
+    expect(invitationSchema.safeParse({ shape: "hexagon" }).success).toBe(false);
+    expect(invitationSchema.safeParse({ namesFont: "Comic Sans" }).success).toBe(false);
+    expect(invitationSchema.safeParse({ shape: "arch", effect: "butterflies", namesFont: "" }).success).toBe(true);
+  });
+  it("draws stamps", () => {
+    expect(stampSvg("none", "#b8903c")).toBe("");
+    expect(stampSvg("love", "#b8903c")).toContain("<svg");
+  });
+});

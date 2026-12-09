@@ -8,6 +8,11 @@ const GRID: Record<TemplateId, string> = {
   minimal: "-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-4 [scrollbar-width:none] [&>*]:w-[78%] [&>*]:shrink-0 [&>*]:snap-center @3xl:[&>*]:w-[38%]",
   golden: "columns-2 gap-4 @3xl:columns-3 [&>*]:mb-4",
   midnight: "grid grid-cols-2 gap-4 @3xl:grid-cols-3",
+  riviera: "grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-5",
+  vintage: "grid grid-cols-2 gap-5 @3xl:grid-cols-3 @3xl:gap-8 [&>*:nth-child(odd)]:-rotate-[1.5deg] [&>*:nth-child(even)]:rotate-[1.2deg]",
+  boho: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6",
+  romantic: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6 [&>*:nth-child(3n+2)]:translate-y-6",
+  tropical: "grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-5",
 };
 const ITEM: Record<TemplateId, string> = {
   editorial: "aspect-square",
@@ -15,6 +20,11 @@ const ITEM: Record<TemplateId, string> = {
   minimal: "aspect-[4/5]",
   golden: "rounded-[1.5rem]",
   midnight: "aspect-[4/5] p-1.5 border border-[color-mix(in_oklab,var(--site-accent)_60%,transparent)]",
+  riviera: "aspect-square rounded-lg border-2 border-[var(--site-accent)] p-1",
+  vintage: "aspect-[4/5] bg-[var(--site-bg)] p-2.5 pb-7 shadow-[0_12px_30px_-16px_rgb(60_40_20/.55)] [&>img]:[filter:sepia(.25)]",
+  boho: "aspect-[3/4] rounded-t-full",
+  romantic: "aspect-[4/5] rounded-t-[999px] rounded-b-2xl",
+  tropical: "aspect-square rounded-tl-[2.5rem] rounded-br-[2.5rem] rounded-tr-md rounded-bl-md",
 };
 
 export function Gallery({ images, template }: { images: string[]; template: TemplateId }) {
@@ -32,7 +42,7 @@ export function Gallery({ images, template }: { images: string[]; template: Temp
       <div className={GRID[template]}>
         {images.map((u, i) => (
           <button key={u + i} type="button" onClick={() => setOpen(i)} className={`rv-img group block w-full overflow-hidden ${ITEM[template]}`}>
-            <img src={u} alt="" loading="lazy" className={`w-full object-cover transition duration-700 group-hover:scale-105 ${template === "golden" ? "h-auto rounded-[1.5rem]" : "h-full"} ${template === "garden" ? "arch" : ""}`} />
+            <img src={u} alt="" loading="lazy" className={`w-full object-cover transition duration-700 group-hover:scale-105 ${template === "golden" ? "h-auto rounded-[1.5rem]" : "h-full"}${template === "riviera" ? " rounded-md" : ""} ${template === "garden" ? "arch" : ""}`} />
           </button>
         ))}
       </div>

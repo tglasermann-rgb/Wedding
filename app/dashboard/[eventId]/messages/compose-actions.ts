@@ -51,6 +51,8 @@ export async function sendComposed(eventId: string, state: ActionState, fd: Form
       body: p.body,
       wa_template_name: p.channel === "whatsapp" ? p.wa_template_name || "event_invitation" : null,
       wa_language: "en_US",
+      // Invitations and save-the-dates arrive as the sealed envelope with the guest's name.
+      layout: p.channel === "email" && ["invite", "save"].includes(String(fd.get("preset_id"))) ? "envelope" : "letter",
     }).select("id").single();
     if (error) throw error;
     fd.set("templateId", tpl.id);
@@ -98,9 +100,10 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
         event_title: event.title, hosts: event.hosts ?? event.title, event_date: date,
         rsvp_link: g.household?.token ? rsvpLink(app, event.slug, g.household.token) : `${app}/${event.slug}`,
         site_link: `${app}/${event.slug}`,
+        invite_link: `${app}/${event.slug}/invite${g.household?.token ? `?i=${g.household.token}` : ""}`,
       });
       const last = (prior ?? []).filter((p) => p.guest_id === g.id && p.body === text).map((p) => p.sent_at as string).sort().pop() ?? null;
-      rows.push({ guestId: g.id, name: [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
+      rows.push({ guestId: g.id, name: g.household?.name || [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
     }
     return { ok: true, rows };
   } catch (e) {

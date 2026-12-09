@@ -14,38 +14,39 @@ const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; s
   {
     id: "save", label: "Save the date", emoji: "📅", audience: [], wa: "save_the_date",
     subject: "Save the date — {{event_title}}",
-    body: "Hi {{first_name}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nAll the details: {{site_link}}",
+    body: "Dear {{household}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
   },
   {
     id: "invite", label: "Invitation", emoji: "💌", audience: [], wa: "event_invitation",
     subject: "{{hosts}} — You're invited!",
-    body: "Hi {{first_name}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you!\n\nPlease let us know if you can make it: {{rsvp_link}}",
+    body: "Dear {{household}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
   },
   {
     id: "reminder", label: "RSVP reminder", emoji: "⏰", audience: ["pending", "maybe"], wa: "rsvp_reminder",
     subject: "Will you join us? Please RSVP",
-    body: "Hi {{first_name}}, just a friendly reminder to RSVP for {{event_title}} on {{event_date}}. It only takes a minute: {{rsvp_link}}",
+    body: "Dear {{household}}, just a friendly reminder to RSVP for {{event_title}} on {{event_date}}. It only takes a minute: {{rsvp_link}}",
   },
   {
     id: "details", label: "Final details", emoji: "📍", audience: ["yes"], wa: "event_details",
     subject: "Everything you need for {{event_date}}",
-    body: "Hi {{first_name}}! We're so excited to see you at {{event_title}} on {{event_date}}. Your entry pass, the schedule and directions are all here: {{rsvp_link}}",
+    body: "Dear {{household}}! We're so excited to see you at {{event_title}} on {{event_date}}. Your entry pass, the schedule and directions are all here: {{rsvp_link}}",
   },
   {
     id: "thanks", label: "Thank you", emoji: "🙏", audience: ["yes"], wa: "thank_you",
     subject: "Thank you for celebrating with us",
-    body: "Dear {{first_name}}, thank you for being part of {{event_title}}. It meant the world to us. 💛\n\nWith love, {{hosts}}",
+    body: "Dear {{household}}, thank you for being part of {{event_title}}. It meant the world to us. 💛\n\nWith love, {{hosts}}",
   },
 ];
 
 const VARS: [string, string][] = [
-  ["first_name", "First name"], ["household", "Household"], ["event_title", "Event"], ["hosts", "Hosts"],
-  ["event_date", "Date"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
+  ["first_name", "First name"], ["household", "Invitation name"], ["event_title", "Event"], ["hosts", "Hosts"],
+  ["event_date", "Date"], ["invite_link", "Invitation"], ["rsvp_link", "RSVP link"], ["site_link", "Website"],
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview }: {
   eventId: string;
+  envelopePreview?: string;
   waAuto?: boolean;
   sessions: SessionRow[];
   sample: Record<string, string>;
@@ -116,6 +117,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
       <form ref={formRef} action={formAction} className="grid lg:grid-cols-[1.1fr_1fr]">
         <input type="hidden" name="channel" value={channel} />
         <input type="hidden" name="preset" value={preset.label} />
+        <input type="hidden" name="preset_id" value={preset.id} />
         <input type="hidden" name="wa_template_name" value={preset.wa} />
         {rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
@@ -209,7 +211,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
 
         {/* Live preview */}
         <div className="border-t border-stone-100 bg-stone-50 p-6 lg:border-l lg:border-t-0">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Preview · as {sample.first_name} sees it</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">Preview · as {sample.household} sees it</p>
           {channel === "whatsapp" ? (
             <div className="mx-auto max-w-sm overflow-hidden rounded-[28px] bg-[#efe7de] shadow-lg ring-1 ring-stone-200">
               <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
@@ -232,12 +234,24 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 <p><b className="text-stone-700">{sample.hosts}</b> &lt;invitations&gt;</p>
                 <p className="mt-0.5 text-sm font-semibold text-stone-900">{previewSubject || "(no subject)"}</p>
               </div>
+              {envelopePreview && (preset.id === "invite" || preset.id === "save") ? (
+                <div key={preset.id + channel} className="slide-up px-5 py-6 text-center">
+                  <p className="text-[10px] uppercase tracking-[.3em] text-stone-500">You&rsquo;re invited</p>
+                  <p className="mb-4 font-serif text-lg">{sample.hosts}</p>
+                  { }
+                  <img src={envelopePreview} alt="Envelope" className="w-full rounded-md shadow" />
+                  <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">Open your invitation</span>
+                  <p className="mt-4 whitespace-pre-wrap text-left text-xs leading-relaxed text-stone-600">{linkified}</p>
+                  <a href="invitation" className="mt-4 block text-xs font-semibold text-aubergine underline">Design the envelope & card →</a>
+                </div>
+              ) : (
               <div key={preset.id + channel} className="slide-up px-6 py-6 text-center">
                 <p className="font-display text-2xl font-bold tracking-tight text-aubergine">{sample.hosts}</p>
                 <p className="mt-4 whitespace-pre-wrap text-left text-sm leading-relaxed text-stone-700">{linkified}</p>
                 <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">RSVP</span>
                 <p className="mt-6 text-[11px] text-stone-400">Sent with celebra<span className="text-marigold">te</span></p>
               </div>
+              )}
             </div>
           )}
         </div>

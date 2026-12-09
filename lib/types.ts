@@ -92,6 +92,7 @@ export interface TemplateRow {
   body: string;
   wa_template_name: string | null;
   wa_language: string | null;
+  layout?: "letter" | "envelope";
 }
 
 export interface MessageRow {
