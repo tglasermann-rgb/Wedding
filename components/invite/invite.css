@@ -1,0 +1,231 @@
+/* Digital invitation: an envelope that opens, a card that rises, then the full invitation. */
+.inv-root {
+  container-type: inline-size; color: var(--card-ink); position: relative; min-height: 100svh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 48px 16px 96px; color: var(--card-ink); font-family: var(--card-body);
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--page-bg) 60%, #fff 0%) 0%, var(--page-bg) 70%);
+}
+.inv-root[data-embed] { min-height: 100%; height: 100%; padding: 32px 12px 72px; }
+
+/* ---------- Envelope stage ---------- */
+.inv-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; transition: opacity .6s ease, transform .8s ease; }
+.inv-root[data-phase="open"] .inv-stage { display: none; }
+.inv-to { font-family: var(--card-heading); letter-spacing: .28em; text-transform: uppercase; font-size: 11px; opacity: .6; }
+
+.inv-env {
+  position: relative; width: min(100%, 520px); aspect-ratio: 1.45; border: 0; padding: 0; background: none; cursor: pointer;
+  animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both; -webkit-tap-highlight-color: transparent;
+}
+.inv-root[data-embed] .inv-env { width: 100%; }
+.inv-env:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 8px; border-radius: 8px; }
+.inv-root[data-phase="closed"] .inv-env { animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both, inv-float 5s ease-in-out 1.2s infinite; }
+.inv-root[data-phase="closed"] .inv-env:hover .inv-seal { transform: translate(-50%, -50%) scale(1.06) rotate(-4deg); }
+
+.inv-env-back {
+  position: absolute; inset: 0; border-radius: 6px; background: var(--env-shade); overflow: hidden;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .35), 0 12px 24px -12px rgba(0, 0, 0, .25);
+}
+.inv-env-liner { position: absolute; left: 3.5%; right: 3.5%; top: 3.5%; height: 70%; clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%); }
+
+.inv-peek {
+  position: absolute; left: 7%; right: 7%; top: 7%; bottom: 7%; z-index: 2; border-radius: 3px; background: var(--card-bg); color: var(--card-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7%; gap: 4px; text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: transform 1.05s cubic-bezier(.22, .9, .25, 1) 1.05s;
+}
+.inv-peek::before { content: ""; position: absolute; inset: 7px; border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent); border-radius: 2px; }
+.inv-peek b { font-family: var(--card-heading); font-weight: 400; font-size: clamp(18px, 5cqi, 30px); line-height: 1.1; padding: 0 10%; }
+.inv-peek small { font-size: 9px; letter-spacing: .25em; text-transform: uppercase; opacity: .65; }
+
+.inv-pocket {
+  position: absolute; inset: 0; z-index: 3; border-radius: 6px;
+  clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%);
+  background:
+    linear-gradient(to top right, transparent 49.7%, rgba(0, 0, 0, .07) 50%, transparent 50.6%) left bottom / 50.2% 100% no-repeat,
+    linear-gradient(to top left, transparent 49.7%, rgba(0, 0, 0, .07) 50%, transparent 50.6%) right bottom / 50.2% 100% no-repeat,
+    linear-gradient(180deg, var(--env-paper), color-mix(in srgb, var(--env-paper) 88%, #000));
+}
+.inv-name {
+  position: absolute; left: 8%; right: 8%; bottom: 13%; text-align: center; color: var(--env-ink);
+  font-family: 'Pinyon Script', 'Great Vibes', cursive; font-size: clamp(24px, 7cqi, 42px); line-height: 1.15;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.inv-flap { position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .85s cubic-bezier(.45, 0, .2, 1) .3s, z-index 0s .72s; }
+.inv-flap > i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px 6px 0 0; }
+.inv-flap-face { background: linear-gradient(180deg, color-mix(in srgb, var(--env-paper) 92%, #fff), var(--env-paper) 70%, color-mix(in srgb, var(--env-paper) 90%, #000)); }
+.inv-flap-liner { transform: rotateX(180deg); }
+
+.inv-seal {
+  position: absolute; left: 50%; top: 60%; z-index: 5; width: 19%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 48% 52% 47% 53% / 51% 47% 53% 49%;
+  background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--wax) 60%, #fff) 0%, var(--wax) 42%, color-mix(in srgb, var(--wax) 70%, #000) 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .35), inset 0 -3px 6px rgba(0, 0, 0, .25), inset 0 2px 3px rgba(255, 255, 255, .25);
+  display: grid; place-items: center; transition: transform .45s cubic-bezier(.5, -0.4, .5, 1.4), opacity .4s ease;
+}
+.inv-seal::before { content: ""; position: absolute; inset: 13%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+.inv-seal span { font-family: var(--card-heading); color: rgba(255, 255, 255, .82); font-size: clamp(12px, 3.6cqi, 22px); letter-spacing: .02em; text-shadow: 0 -1px 0 rgba(0, 0, 0, .35); }
+
+.inv-hint { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; opacity: .75; animation: inv-pulse 2.4s ease-in-out infinite; }
+.inv-hint::before, .inv-hint::after { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .5; }
+
+/* Opening sequence */
+.inv-root[data-phase="opening"] .inv-seal { transform: translate(-50%, -50%) scale(1.35) rotate(12deg); opacity: 0; }
+.inv-root[data-phase="opening"] .inv-flap { transform: rotateX(180deg); z-index: 1; }
+.inv-root[data-phase="opening"] .inv-peek { transform: translateY(-68%); z-index: 2; }
+.inv-root[data-phase="opening"] .inv-hint { opacity: 0; animation: none; transition: opacity .3s; }
+.inv-root[data-phase="opening"] .inv-env { animation: inv-settle 2.6s ease both; cursor: default; }
+
+/* ---------- The invitation card ---------- */
+.inv-open { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; animation: inv-card-in 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.inv-card {
+  position: relative; width: min(100%, 560px); padding: clamp(36px, 8cqi, 64px) clamp(24px, 6cqi, 56px); text-align: center;
+  background: var(--card-bg); color: var(--card-ink); border-radius: 4px;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .35), 0 10px 30px -15px rgba(0, 0, 0, .2);
+}
+.inv-card::before { content: ""; position: absolute; inset: 14px; border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent); pointer-events: none; }
+.inv-card::after { content: ""; position: absolute; inset: 19px; border: 1px solid color-mix(in srgb, var(--card-accent) 25%, transparent); pointer-events: none; }
+.inv-photo { width: min(62%, 260px); aspect-ratio: 4 / 5; object-fit: cover; margin: 0 auto 28px; border-radius: 999px 999px 4px 4px; display: block; }
+.inv-intro { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; opacity: .7; margin: 0 0 18px; }
+.inv-hosts { font-family: var(--card-heading); font-weight: 400; font-size: clamp(38px, 10cqi, 64px); line-height: 1.02; margin: 0; }
+.inv-line { font-style: italic; font-size: clamp(15px, 3.8cqi, 18px); opacity: .85; margin: 18px auto 0; max-width: 34ch; }
+.inv-orn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 28px 0; color: var(--card-accent); }
+.inv-orn::before, .inv-orn::after { content: ""; width: 56px; height: 1px; background: currentColor; opacity: .6; }
+.inv-date { font-family: var(--card-date); font-size: clamp(18px, 4.6cqi, 24px); letter-spacing: .12em; text-transform: uppercase; margin: 0; }
+.inv-time { margin: 6px 0 0; opacity: .8; }
+.inv-venue { margin: 22px 0 0; font-weight: 600; letter-spacing: .04em; }
+.inv-address { margin: 4px 0 0; opacity: .75; font-size: 14px; }
+.inv-reply { margin: 26px 0 0; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
+
+.inv-actions { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 420px); animation: inv-fade 1s ease .5s both; }
+.inv-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 15px 28px; border-radius: 999px; font-weight: 600; letter-spacing: .06em;
+  background: var(--card-accent); color: var(--card-on-accent); text-decoration: none; transition: transform .2s ease, box-shadow .2s ease;
+  box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--card-accent) 70%, transparent);
+}
+.inv-btn:hover { transform: translateY(-2px); }
+.inv-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: 14px; }
+.inv-links a { color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--card-accent) 70%, transparent); }
+.inv-links span { opacity: .6; }
+.inv-replay { font-size: 12px; opacity: .55; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Falling petals once the card is out */
+.inv-petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.inv-petals i {
+  position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 80% 0 80% 0; opacity: .8;
+  background: var(--petal, var(--card-accent)); animation: inv-fall linear forwards;
+}
+
+/* Music */
+.inv-music {
+  position: fixed; right: 18px; bottom: 18px; z-index: 30; width: 48px; height: 48px; border-radius: 999px; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--card-bg) 85%, transparent); color: var(--card-ink); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .35); display: grid; place-items: center;
+}
+.inv-root[data-embed] .inv-music { position: absolute; }
+.inv-bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+.inv-bars i { width: 3px; height: 100%; background: currentColor; border-radius: 2px; transform-origin: bottom; transform: scaleY(.3); }
+.inv-music[data-playing] .inv-bars i { animation: inv-eq 1s ease-in-out infinite; }
+.inv-music[data-playing] .inv-bars i:nth-child(2) { animation-delay: -.3s; }
+.inv-music[data-playing] .inv-bars i:nth-child(3) { animation-delay: -.6s; }
+
+@keyframes inv-arrive { from { opacity: 0; transform: translateY(40px) rotate(-4deg) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes inv-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(-.6deg); } }
+@keyframes inv-settle { 0% { transform: none; } 70% { transform: translateY(18%) scale(.98); opacity: 1; } 100% { transform: translateY(40%) scale(.94); opacity: 0; } }
+@keyframes inv-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+@keyframes inv-card-in { from { opacity: 0; transform: translateY(60px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes inv-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes inv-fall { to { transform: translate3d(var(--dx, 40px), 110vh, 0) rotate(var(--rot, 540deg)); opacity: 0; } }
+@keyframes inv-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .inv-env, .inv-root[data-phase="closed"] .inv-env, .inv-open, .inv-actions, .inv-hint { animation: none !important; }
+  .inv-flap, .inv-peek, .inv-seal { transition-duration: .01s !important; transition-delay: 0s !important; }
+  .inv-petals { display: none; }
+}
+
+/* ---------- Card designs ---------- */
+.inv-card { font-family: var(--card-body); overflow: hidden; }
+.inv-card .orn { position: absolute; color: var(--card-accent); pointer-events: none; }
+.inv-card > *:not(.orn):not(.inv-photo-bg) { position: relative; z-index: 1; }
+
+/* 1 Classic: double frame (default ::before/::after). */
+
+/* 2 Botanica: leafy sprigs top and bottom, script names */
+.inv-card[data-d="botanical"]::before, .inv-card[data-d="botanical"]::after { display: none; }
+.inv-card[data-d="botanical"] .inv-hosts { font-size: clamp(48px, 13cqi, 80px); line-height: .95; }
+.inv-card[data-d="botanical"] .orn-top { top: 10px; left: 50%; width: 220px; transform: translateX(-50%); opacity: .9; }
+.inv-card[data-d="botanical"] .orn-bottom { bottom: 10px; left: 50%; width: 220px; transform: translateX(-50%) rotate(180deg); opacity: .9; }
+.inv-card[data-d="botanical"] { padding-top: 90px; padding-bottom: 90px; }
+
+/* 3 Gatsby: art deco fans in the corners, stepped frame */
+.inv-card[data-d="deco"]::before { inset: 12px; border: 2px solid var(--card-accent); }
+.inv-card[data-d="deco"]::after { inset: 20px; border: 1px solid var(--card-accent); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.inv-card[data-d="deco"] .inv-hosts { letter-spacing: .08em; text-transform: uppercase; font-size: clamp(32px, 8.5cqi, 52px); }
+.inv-card[data-d="deco"] { padding: 92px 40px; }
+.inv-card[data-d="deco"] .orn { width: 64px; }
+.inv-card[data-d="deco"] .orn.c1 { top: 26px; left: 26px; }
+.inv-card[data-d="deco"] .orn.c2 { top: 26px; right: 26px; transform: scaleX(-1); }
+.inv-card[data-d="deco"] .orn.c3 { bottom: 26px; left: 26px; transform: scaleY(-1); }
+.inv-card[data-d="deco"] .orn.c4 { bottom: 26px; right: 26px; transform: scale(-1); }
+
+/* 4 Modern: left aligned, oversized type, no frame */
+.inv-card[data-d="modern"] { text-align: left; border-radius: 0; }
+.inv-card[data-d="modern"]::before, .inv-card[data-d="modern"]::after { display: none; }
+.inv-card[data-d="modern"] .inv-hosts { font-weight: 700; font-size: clamp(44px, 12cqi, 76px); letter-spacing: -.03em; line-height: .95; }
+.inv-card[data-d="modern"] .inv-line { margin-left: 0; font-style: normal; }
+.inv-card[data-d="modern"] .inv-orn { justify-content: flex-start; }
+.inv-card[data-d="modern"] .inv-orn::before { width: 100%; }
+.inv-card[data-d="modern"] .inv-orn::after, .inv-card[data-d="modern"] .inv-orn span { display: none; }
+.inv-card[data-d="modern"] .inv-date { letter-spacing: 0; text-transform: none; font-weight: 600; }
+.inv-card[data-d="modern"] .inv-photo { margin-left: 0; border-radius: 0; width: 100%; aspect-ratio: 16 / 10; }
+
+/* 5 Arch portrait: tall arched photo */
+.inv-card[data-d="arch"] .inv-photo { width: min(78%, 320px); aspect-ratio: 3 / 4; border-radius: 999px 999px 0 0; }
+.inv-card[data-d="arch"] .inv-hosts { letter-spacing: .06em; }
+
+/* 6 Full photo: photo fills the card */
+.inv-card[data-d="photo"] { color: #fff; min-height: min(720px, 120cqi); display: flex; flex-direction: column; justify-content: flex-end; }
+.inv-card[data-d="photo"]::before { border-color: rgba(255, 255, 255, .5); z-index: 1; }
+.inv-card[data-d="photo"]::after { display: none; }
+.inv-photo-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.inv-card[data-d="photo"] .inv-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .05) 20%, rgba(0, 0, 0, .72) 85%); z-index: 0 !important; }
+
+/* 7 Watercolor: soft painted blooms */
+.inv-card[data-d="watercolor"]::before, .inv-card[data-d="watercolor"]::after { display: none; }
+.inv-card[data-d="watercolor"] {
+  background:
+    radial-gradient(38% 30% at 0% 0%, color-mix(in srgb, var(--card-accent) 45%, transparent), transparent 70%),
+    radial-gradient(30% 26% at 12% 8%, rgba(246, 196, 164, .55), transparent 70%),
+    radial-gradient(40% 32% at 100% 100%, color-mix(in srgb, var(--card-accent) 40%, transparent), transparent 70%),
+    radial-gradient(28% 24% at 88% 92%, rgba(190, 175, 220, .5), transparent 70%),
+    var(--card-bg);
+}
+.inv-card[data-d="watercolor"] .inv-hosts { font-size: clamp(50px, 13cqi, 84px); line-height: 1; }
+
+/* 8 Gold foil: metallic names */
+.inv-card[data-d="foil"] .inv-hosts, .inv-card[data-d="foil"] .inv-date {
+  background: linear-gradient(100deg, #8a6424 0%, #e9cf86 25%, #a77b2f 45%, #f6e4a8 60%, #9c722a 80%, #d9b765 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.inv-card[data-d="foil"] .inv-hosts { letter-spacing: .1em; text-transform: uppercase; font-size: clamp(30px, 8cqi, 50px); }
+.inv-card[data-d="foil"]::before { border: 2px solid #c9a24f; }
+
+/* 9 Romance: script names and a flourish */
+.inv-card[data-d="romance"] .inv-hosts { font-size: clamp(52px, 14cqi, 88px); line-height: 1; }
+.inv-card[data-d="romance"] .orn-flourish { position: relative; width: 180px; margin: 8px auto 0; display: block; }
+
+/* 10 Celestial: stars and a crescent moon */
+.inv-card[data-d="celestial"] {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 72%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 72% 14%, #fff, transparent), radial-gradient(1px 1px at 86% 58%, #fff, transparent),
+    radial-gradient(1.4px 1.4px at 54% 88%, #fff, transparent), radial-gradient(1px 1px at 40% 34%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 92% 86%, #fff, transparent), radial-gradient(1px 1px at 6% 52%, #fff, transparent),
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--card-bg) 70%, #4b5ea8), var(--card-bg));
+}
+.inv-card[data-d="celestial"] .orn-moon { position: relative; width: 54px; margin: 0 auto 18px; display: block; }
+.inv-card[data-d="celestial"] .inv-hosts { letter-spacing: .06em; }
+
+/* Own design: the uploaded card image */
+.inv-card[data-d="custom"] { padding: 0; background: transparent; box-shadow: none; }
+.inv-card[data-d="custom"]::before, .inv-card[data-d="custom"]::after { display: none; }
+.inv-custom-img { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .4); }

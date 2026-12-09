@@ -22,6 +22,7 @@ const PATHS: Record<string, string> = {
   send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
   check: "M20 6 9 17l-5-5",
   x: "M18 6 6 18M6 6l12 12",
+  invitation: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l9 6 9-6M12 13v0",
 };
 
 export function Icon({ name, ...p }: { name: keyof typeof PATHS | string } & SVGProps<SVGSVGElement>) {
