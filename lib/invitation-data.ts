@@ -71,8 +71,9 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
 }
 
 export const inviteUrl = (slug: string, token?: string | null) => `${env.appUrl()}/${slug}/invite${token ? `?i=${token}` : ""}`;
-export const envelopeImageUrl = (slug: string, token: string | null | undefined, v: string) =>
-  `${env.appUrl()}/api/envelope/${slug}?${token ? `i=${token}&` : ""}v=${v}`;
+/** The envelope picture. `forEmail` drops its backdrop so it sits on the email's own background, also in dark mode. */
+export const envelopeImageUrl = (slug: string, token: string | null | undefined, v: string, forEmail = false) =>
+  `${env.appUrl()}/api/envelope/${slug}?${token ? `i=${token}&` : ""}v=${v}${forEmail ? "&bg=none" : ""}`;
 
 /** The website logo as an absolute URL (site paths like /clients/x.png are made absolute), or "". */
 export function siteLogo(style: unknown): string {

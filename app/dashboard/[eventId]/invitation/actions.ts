@@ -33,7 +33,7 @@ export async function sendTestInvitation(eventId: string, to?: string): Promise<
   if (!d) return { ok: false, message: "Event not found." };
   const url = inviteUrl(event.slug, hh?.token);
   const html = buildEnvelopeEmailHtml({
-    hosts: d.data.hosts, envelopeUrl: envelopeImageUrl(event.slug, hh?.token, invHash(d.inv)), inviteUrl: url,
+    hosts: d.data.hosts, envelopeUrl: envelopeImageUrl(event.slug, hh?.token, invHash(d.inv), true), inviteUrl: url,
     dateText: d.data.dateText, venue: d.data.venue, message: "This is a test of your invitation email.",
     ...emailColors(d.inv), trackClick: (u) => u, pixelUrl: `${env.appUrl()}/icons/icon-192.png`,
   });

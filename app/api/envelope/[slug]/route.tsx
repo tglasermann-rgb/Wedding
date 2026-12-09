@@ -39,7 +39,7 @@ async function logoImpression(url: string): Promise<{ dark: string; light: strin
       const png = await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
       return `data:image/png;base64,${png.toString("base64")}`;
     };
-    return { dark: await tint(0, 0.4), light: await tint(255, 0.22) };
+    return { dark: await tint(0, 0.55), light: await tint(255, 0.3) };
   } catch (e) {
     lastLogoError = String((e as Error)?.message ?? e).slice(0, 180).replace(/[^\x20-\x7e]/g, "");
     return null;
@@ -75,7 +75,12 @@ ${shape}
 /** The sealed envelope with the guest's name: used in invitation emails and as the link preview on WhatsApp. */
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const token = new URL(req.url).searchParams.get("i");
+  const search = new URL(req.url).searchParams;
+  const token = search.get("i");
+  // Emails ask for no backdrop (transparent PNG), so the envelope sits on the email's background in light and dark mode.
+  const clear = search.get("bg") === "none";
+  // Without a backdrop there is no frame to fill: keep just enough room for the shadow, so the envelope is bigger on phones.
+  const w = clear ? EW + 80 : W, h = clear ? EH + 90 : H;
   const sb = createAdminClient();
   const { data: event } = await sb.from("events").select("id,type,hosts,title").eq("slug", slug).neq("status", "archived").maybeSingle<Pick<EventRow, "id" | "type" | "hosts" | "title">>();
   if (!event) return new Response("Not found", { status: 404 });
@@ -93,8 +98,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
   return new ImageResponse(
     (
-      <div style={{ width: W, height: H, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#2a2c33" : "#efe9e0" }}>
-        <div style={{ position: "relative", width: EW, height: EH, display: "flex", boxShadow: "0 30px 60px rgba(0,0,0,.28)", borderRadius: 10 }}>
+      <div style={{ width: w, height: h, display: "flex", alignItems: "center", justifyContent: clear ? "flex-start" : "center", flexDirection: "column", paddingTop: clear ? 30 : 0, ...(clear ? {} : { background: dark ? "#2a2c33" : "#efe9e0" }) }}>
+        <div style={{ position: "relative", width: EW, height: EH, display: "flex", boxShadow: clear ? "0 24px 48px rgba(0,0,0,.22)" : "0 30px 60px rgba(0,0,0,.28)", borderRadius: 10 }}>
           { }
           <img src={envelopeSvg(env.paper, env.shade, SEALS[inv.seal].wax, inv.sealMark)} width={EW} height={EH} alt="" style={{ position: "absolute", top: 0, left: 0 }} />
           {logo ? (
@@ -117,8 +122,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       </div>
     ),
     {
-      width: W,
-      height: H,
+      width: w,
+      height: h,
       fonts: script ? [{ name: "Script", data: script, style: "normal", weight: 400 }] : undefined,
       headers: { "X-Seal-Logo": inv.sealMark !== "logo" ? "off" : logo ? "ok" : lastLogoError || "none", "Cache-Control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=604800" },
     },
