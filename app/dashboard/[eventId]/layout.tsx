@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { Logo } from "@/components/brand/logo";
 import { InstallPrompt } from "@/components/install-prompt";
 import { EventNav } from "./nav";
+import { LiveProvider, NotifyToggle } from "@/components/live/live-provider";
 
 /** Streams in after the shell so the badge never delays navigation. */
 async function OverdueBadge({ eventId }: { eventId: string }) {
@@ -22,6 +23,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const date = event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null;
 
   return (
+    <LiveProvider eventId={event.id}>
     <div className="min-h-screen bg-stone-50 lg:grid lg:grid-cols-[248px_1fr]">
       <aside className="no-print sticky top-0 z-30 border-b border-stone-200/70 bg-stone-50/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-screen lg:border-b-0 lg:border-r">
         <div className="flex flex-col gap-3 px-4 py-3 lg:h-full lg:py-6">
@@ -34,7 +36,8 @@ export default async function EventLayout({ children, params }: { children: Reac
             </div>
           </div>
           <EventNav eventId={event.id} badges={{ "/tasks": <Suspense fallback={null}><OverdueBadge eventId={event.id} /></Suspense> }} />
-          <a href={`/${event.slug}`} target="_blank" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-stone-600 hover:bg-stone-200/60 lg:mt-auto lg:flex">
+          <div className="hidden lg:mt-auto lg:block"><NotifyToggle /></div>
+          <a href={`/${event.slug}`} target="_blank" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-stone-600 hover:bg-stone-200/60 lg:flex">
             <Icon name="external" width={16} height={16} /> View website
           </a>
         </div>
@@ -44,5 +47,6 @@ export default async function EventLayout({ children, params }: { children: Reac
         {children}
       </main>
     </div>
+    </LiveProvider>
   );
 }
