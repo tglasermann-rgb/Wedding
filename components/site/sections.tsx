@@ -78,9 +78,14 @@ function DecoCorner({ className }: { className: string }) {
 }
 
 /* ---------------- Heroes ---------------- */
-interface HeroProps { s: HeroSection; names: string; event: SiteEvent; rsvpCta: boolean; household?: string; overlay: boolean }
+interface HeroProps { s: HeroSection; names: string; event: SiteEvent; rsvpCta: boolean; household?: string; overlay: boolean; logo: string }
 
-function EditorialHero({ s, names, event, rsvpCta, household }: HeroProps) {
+/** The couple's logo on the cover. `d` is its place in the entrance animation. */
+function HeroLogo({ src, d, className = "" }: { src: string; d: number; className?: string }) {
+  return src ? <img src={src} alt="" className={`in logo mx-auto block w-auto object-contain ${className}`} style={{ "--d": d } as CSSProperties} /> : null;
+}
+
+function EditorialHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const [a, b] = splitNames(names);
   const img = !!s.imageUrl;
   return (
@@ -90,6 +95,7 @@ function EditorialHero({ s, names, event, rsvpCta, household }: HeroProps) {
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgb(0 0 0 / calc(var(--site-overlay) * .6)) 0%, rgb(0 0 0 / var(--site-overlay)) 100%)" }} />
       </>}
       <div className="relative">
+        <HeroLogo src={logo} d={0} className="!mx-0 mb-8 h-20 @3xl:h-28" />
         <div className="in eyebrow flex items-center gap-4" style={{ "--d": 0 } as CSSProperties}>
           <span>{household ? `Dear ${household}` : s.subtitle || "The wedding of"}</span><span className="h-px flex-1 bg-current opacity-40" />
           {event.date && <span>{fmtDate(event.date, event.locale, { month: "short", day: "numeric", year: "numeric" })}</span>}
@@ -107,7 +113,7 @@ function EditorialHero({ s, names, event, rsvpCta, household }: HeroProps) {
   );
 }
 
-function GardenHero({ s, names, event, rsvpCta, household }: HeroProps) {
+function GardenHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const [a, b] = splitNames(names);
   return (
     <header className="relative flex min-h-[var(--site-vh)] flex-col items-center justify-center overflow-hidden px-6 pb-16 pt-28 text-center">
@@ -118,7 +124,8 @@ function GardenHero({ s, names, event, rsvpCta, household }: HeroProps) {
         <div className="in arch relative w-[min(72cqw,22rem)] overflow-hidden p-2" style={{ "--d": 0, border: "1px solid color-mix(in oklab, var(--site-accent) 50%, transparent)" } as CSSProperties}>
           <img src={s.imageUrl} alt="" className="arch zoom aspect-[3/4] w-full object-cover" />
         </div>
-      ) : <Leaf />}
+      ) : logo ? null : <Leaf />}
+      <HeroLogo src={logo} d={1} className={s.imageUrl ? "mt-8 h-24 @3xl:h-28" : "h-40 @3xl:h-52"} />
       <h1 className="h-font in mt-10 text-[clamp(3rem,11cqw,7.5rem)] font-normal italic leading-[.95]" style={{ "--d": 1 } as CSSProperties}>
         {b ? <>{a} <span className="not-italic" style={{ color: "var(--site-accent)" }}>&amp;</span> {b}</> : a}
       </h1>
@@ -133,7 +140,7 @@ function GardenHero({ s, names, event, rsvpCta, household }: HeroProps) {
   );
 }
 
-function MinimalHero({ s, names, event, rsvpCta, household }: HeroProps) {
+function MinimalHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const parts = splitNames(names);
   const d = event.date ? new Date(event.date + "T12:00:00") : null;
   return (
@@ -153,13 +160,14 @@ function MinimalHero({ s, names, event, rsvpCta, household }: HeroProps) {
       <div className="relative min-h-[55vh] overflow-hidden @3xl:min-h-0" style={{ background: "var(--site-muted)" }}>
         {s.imageUrl
           ? <img src={s.imageUrl} alt="" className="zoom absolute inset-0 h-full w-full object-cover" />
+          : logo ? <div className="absolute inset-0 grid place-items-center p-10"><HeroLogo src={logo} d={2} className="h-[min(60%,26rem)]" /></div>
           : <div className="h-font absolute inset-0 grid place-items-center text-[30cqw] font-bold leading-none opacity-[.07] @3xl:text-[18cqw]">{monogram(names)}</div>}
       </div>
     </header>
   );
 }
 
-function GoldenHero({ s, names, event, rsvpCta, household }: HeroProps) {
+function GoldenHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const [a, b] = splitNames(names);
   const img = !!s.imageUrl;
   return (
@@ -170,6 +178,7 @@ function GoldenHero({ s, names, event, rsvpCta, household }: HeroProps) {
         <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 120%, color-mix(in oklab, var(--site-accent) 55%, transparent), transparent 60%)" }} />
       </> : <div className="sun pointer-events-none absolute left-1/2 top-[42%] h-[90cqw] w-[90cqw] -translate-x-1/2 -translate-y-1/2 rounded-full @3xl:h-[55cqw] @3xl:w-[55cqw]" />}
       <div className="relative">
+        <HeroLogo src={logo} d={0} className="mb-8 h-28 @3xl:h-36" />
         <p className="in eyebrow" style={{ "--d": 0 } as CSSProperties}>{household ? `Dear ${household}, you're invited` : s.subtitle || "Join us"}</p>
         <h1 className="h-font mt-6 text-[clamp(3.4rem,13cqw,10rem)] font-normal italic leading-[.92] tracking-[-.02em]">
           <span className="in block" style={{ "--d": 1 } as CSSProperties}>{a}</span>
@@ -182,7 +191,7 @@ function GoldenHero({ s, names, event, rsvpCta, household }: HeroProps) {
   );
 }
 
-function MidnightHero({ s, names, event, rsvpCta, household }: HeroProps) {
+function MidnightHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   const [a, b] = splitNames(names);
   return (
     <header className="relative flex min-h-[var(--site-vh)] items-center justify-center overflow-hidden px-5 py-28 text-center">
@@ -195,6 +204,7 @@ function MidnightHero({ s, names, event, rsvpCta, household }: HeroProps) {
       <div className="in deco-frame relative w-full max-w-3xl px-6 py-14 @3xl:px-16 @3xl:py-20" style={{ "--d": 0 } as CSSProperties}>
         <DecoCorner className="left-2 top-2" /><DecoCorner className="right-2 top-2 rotate-90" />
         <DecoCorner className="bottom-2 right-2 rotate-180" /><DecoCorner className="bottom-2 left-2 -rotate-90" />
+        <HeroLogo src={logo} d={1} className="mb-8 h-36 @3xl:h-56" />
         <p className="eyebrow">{household ? `The honour of your presence, ${household}` : s.subtitle || "Together with their families"}</p>
         <Deco className="mx-auto my-8" />
         <h1 className="h-font text-[clamp(2.4rem,9cqw,6.5rem)] leading-[1.02] tracking-[.06em]" style={{ color: "var(--site-accent)" }}>
@@ -279,7 +289,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
       <link rel="stylesheet" href={fontsHref([style.headingFont, style.bodyFont])} precedence="site-fonts" />
       <nav className="site-nav">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
-          <a href="#top" className="h-font text-lg tracking-wide">{monogram(names)}</a>
+          <a href="#top" className="h-font text-lg tracking-wide" aria-label={names}>{style.logoUrl ? <img src={style.logoUrl} alt="" className="logo h-10 w-auto" /> : monogram(names)}</a>
           <div className="hidden items-center gap-7 text-[.72rem] uppercase tracking-[.22em] @3xl:flex">
             {links.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
           </div>
@@ -291,7 +301,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         if (s.type === "hero") {
           alt = true;
           const Hero = HEROES[t];
-          return <Hero key={s.id} s={s} names={names} event={event} rsvpCta={hasRsvp} household={rsvp?.householdName} overlay={style.overlay > 0} />;
+          return <Hero key={s.id} s={s} names={names} event={event} rsvpCta={hasRsvp} household={rsvp?.householdName} overlay={style.overlay > 0} logo={style.logoUrl} />;
         }
         alt = !alt;
         if (s.type !== "countdown") n++;
@@ -390,7 +400,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         }
       })}
       <footer className="px-6 py-16 text-center" style={{ borderTop: "1px solid var(--line)" }}>
-        <div className="h-font text-3xl">{monogram(names)}</div>
+        {style.logoUrl ? <img src={style.logoUrl} alt={names} className="logo mx-auto h-28 w-auto" /> : <div className="h-font text-3xl">{monogram(names)}</div>}
         {event.date && <p className="eyebrow mt-3">{fmtDate(event.date, event.locale, { month: "long", day: "numeric", year: "numeric" })}</p>}
         <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebrate</p>
         <p className="mt-2 text-[.7rem] opacity-40"><Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link></p>

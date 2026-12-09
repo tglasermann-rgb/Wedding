@@ -27,7 +27,8 @@ const NEW: Record<SectionType, () => SiteSection> = {
 const SECTION_ICON: Record<SectionType, string> = { hero: "✦", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉" };
 const COLOR_LABELS: [keyof Palette, string][] = [["bg", "Background"], ["fg", "Text"], ["accent", "Accent"], ["muted", "Soft fill"]];
 
-const templateStyle = (t: Template): FullStyle => ({ palette: t.palettes[0].palette, headingFont: t.headingFont, bodyFont: t.bodyFont, overlay: t.overlay });
+/** Switching template resets colors and fonts; the couple's logo stays. */
+const templateStyle = (t: Template, logoUrl: string): FullStyle => ({ palette: t.palettes[0].palette, headingFont: t.headingFont, bodyFont: t.bodyFont, overlay: t.overlay, logoUrl });
 
 export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
   eventId: string; canEdit: boolean; event: SiteEvent; sessions: SessionRow[]; initial: State;
@@ -121,7 +122,7 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                     const t = TEMPLATES[id];
                     const on = s.templateId === id;
                     return (
-                      <button key={id} type="button" onClick={() => update((st) => ({ ...st, templateId: id, style: templateStyle(t) }))}
+                      <button key={id} type="button" onClick={() => update((st) => ({ ...st, templateId: id, style: templateStyle(t, st.style.logoUrl) }))}
                         className={`group overflow-hidden rounded-2xl border-2 text-left transition ${on ? "border-marigold shadow-lg shadow-marigold/20" : "border-transparent hover:border-stone-200"}`}>
                         <TemplateThumb t={t} names={names} image={heroImage} />
                         <div className="px-2.5 py-2">
@@ -164,6 +165,10 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
               </Group>
               <Group title="Body font">
                 <FontGrid value={s.style.bodyFont} fonts={BODY_FONTS} sample="Join us for a weekend of love" small onPick={(f) => setStyle({ bodyFont: f })} />
+              </Group>
+
+              <Group title="Logo or monogram" hint="Shown on the cover, in the menu and footer, and at the top of your emails. A PNG works everywhere; email apps don't show SVG.">
+                <ImageDrop url={s.style.logoUrl} upload={upload} contain onChange={(u) => setStyle({ logoUrl: u })} />
               </Group>
 
               <Group title="Cover photo" hint="The first thing guests see.">
@@ -309,7 +314,7 @@ function FontGrid({ value, fonts, sample, small, onPick }: { value: FontName; fo
   );
 }
 
-function ImageDrop({ url, upload, onChange }: { url: string; upload: (f: File) => Promise<string | null>; onChange: (u: string) => void }) {
+function ImageDrop({ url, upload, onChange, contain }: { url: string; upload: (f: File) => Promise<string | null>; onChange: (u: string) => void; contain?: boolean }) {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const take = async (f?: File) => { if (!f) return; setBusy(true); const u = await upload(f); setBusy(false); if (u) onChange(u); };
@@ -317,8 +322,8 @@ function ImageDrop({ url, upload, onChange }: { url: string; upload: (f: File) =
     <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}
       className={`relative flex aspect-[16/9] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed text-sm transition ${over ? "border-marigold bg-marigold/10" : "border-stone-300 hover:border-stone-400"}`}>
-      {url && <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-      <span className={`relative rounded-full px-3 py-1.5 text-xs font-medium ${url ? "bg-white/90 shadow" : "text-stone-500"}`}>{busy ? "Uploading…" : url ? "Replace photo" : "Drop a photo or click to upload"}</span>
+      {url && <img src={url} alt="" className={`absolute inset-0 h-full w-full ${contain ? "bg-stone-100 object-contain p-3" : "object-cover"}`} />}
+      <span className={`relative rounded-full px-3 py-1.5 text-xs font-medium ${url ? "bg-white/90 shadow" : "text-stone-500"}`}>{busy ? "Uploading…" : url ? (contain ? "Replace logo" : "Replace photo") : contain ? "Drop your logo or click to upload" : "Drop a photo or click to upload"}</span>
       <input type="file" accept="image/*" className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
       {url && !busy && <button type="button" onClick={(e) => { e.preventDefault(); onChange(""); }} className="absolute right-2 top-2 rounded-full bg-white/90 px-2 text-xs shadow">Remove</button>}
     </label>

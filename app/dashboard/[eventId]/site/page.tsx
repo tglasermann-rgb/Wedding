@@ -20,7 +20,7 @@ export default async function SitePage({ params }: { params: Promise<{ eventId: 
       sessions={(sessions ?? []) as SessionRow[]}
       initial={{
         templateId: s.template.id, published: site?.published ?? false, sections: parseSections(site?.sections),
-        style: { palette: s.palette, headingFont: s.headingFont, bodyFont: s.bodyFont, overlay: s.overlay },
+        style: { palette: s.palette, headingFont: s.headingFont, bodyFont: s.bodyFont, overlay: s.overlay, logoUrl: s.logoUrl },
       }}
     />
   );
