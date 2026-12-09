@@ -5,6 +5,8 @@ export interface EmailSend {
   html: string;
   text?: string;
   replyTo?: string;
+  /** One-click unsubscribe URL (RFC 8058). */
+  unsubscribeUrl?: string;
 }
 export interface SendResult { ok: boolean; providerId?: string; error?: string; retryable?: boolean }
 

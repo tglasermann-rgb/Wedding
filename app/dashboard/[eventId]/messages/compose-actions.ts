@@ -37,6 +37,7 @@ export async function countRecipients(eventId: string, fd: FormData) {
 export async function sendComposed(eventId: string, state: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const { supabase } = await requireEvent(eventId, { edit: true });
+    if (!fd.get("consent")) return { ok: false, message: "Please confirm your guests expect to hear from you." };
     const p = composeSchema.parse(Object.fromEntries(["channel", "preset", "subject", "body", "wa_template_name"].map((k) => [k, fd.get(k) ?? undefined])));
     const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const { data: tpl, error } = await supabase.from("message_templates").insert({

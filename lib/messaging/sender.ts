@@ -20,7 +20,16 @@ export function senderProvider(opts: { apiKey: string; fromEmail: string; fromNa
             subject: msg.subject,
             html: msg.html,
             text: msg.text ?? "",
-            ...(msg.replyTo ? { headers: { "Reply-To": msg.replyTo } } : {}),
+            ...(msg.replyTo || msg.unsubscribeUrl
+              ? {
+                  headers: {
+                    ...(msg.replyTo ? { "Reply-To": msg.replyTo } : {}),
+                    ...(msg.unsubscribeUrl
+                      ? { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+                      : {}),
+                  },
+                }
+              : {}),
           }),
         });
         const raw = await res.text();

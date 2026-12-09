@@ -57,6 +57,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
   const [sessionId, setSessionId] = useState("");
   const [kids, setKids] = useState(false);
   const [schedule, setSchedule] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [count, setCount] = useState<{ recipients: number; skipped: number } | null>(null);
   const [, startCount] = useTransition();
   const [state, formAction, sending] = useActionState(sendComposed.bind(null, eventId), null);
@@ -172,7 +173,11 @@ export function Composer({ eventId, sessions, sample, sendingEnabled }: {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>
             </div>
             {schedule && <input type="datetime-local" name="scheduled_at" required className="mt-3 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" />}
-            <button disabled={sending || !count?.recipients} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
+            <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
+              <input type="checkbox" name="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 accent-[#2e1f3a]" />
+              <span>I confirm these guests know me and expect to hear from me about this event.</span>
+            </label>
+            <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
               <Icon name="send" width={18} height={18} />
               {sending ? "Sending…" : schedule ? "Schedule message" : `Send to ${count?.recipients ?? 0}`}
             </button>
