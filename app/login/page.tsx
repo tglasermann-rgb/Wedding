@@ -13,6 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {error && <p className="mt-3 text-sm text-red-700">That login link didn’t work. It may have expired or been used already. Log in with your password, or request a new link.</p>}
         <PasswordLogin next={next ?? "/dashboard"} />
       </div>
+      <p className="text-xs text-stone-400">
+        By logging in you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>.
+      </p>
     </main>
   );
 }

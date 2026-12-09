@@ -208,7 +208,11 @@ export default function Home() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-stone-500">
         <Logo size={22} />
-        <a href={`mailto:${CONTACT}`} className="hover:text-aubergine">{CONTACT}</a>
+        <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a href={`mailto:${CONTACT}`} className="hover:text-aubergine">{CONTACT}</a>
+          <Link href="/privacy" className="hover:text-aubergine">Privacy</Link>
+          <Link href="/terms" className="hover:text-aubergine">Terms</Link>
+        </nav>
         <span>© {new Date().getFullYear()} Celebrate</span>
       </footer>
     </main>

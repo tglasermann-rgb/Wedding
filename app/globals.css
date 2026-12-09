@@ -115,3 +115,10 @@ body {
 
 /* Installed app (standalone): no rubber-band highlight on taps */
 @media (display-mode: standalone) { body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; } }
+
+/* Long-form legal pages */
+.legal p, .legal ul { margin-top: 0.9rem; line-height: 1.7; }
+.legal ul { list-style: disc; padding-left: 1.4rem; }
+.legal li { margin-top: 0.35rem; }
+.legal a { color: var(--color-aubergine); text-decoration: underline; text-underline-offset: 3px; }
+.legal strong { color: var(--color-aubergine); font-weight: 600; }
