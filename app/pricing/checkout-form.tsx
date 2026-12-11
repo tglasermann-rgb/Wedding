@@ -16,7 +16,16 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
   const [plan, setPlan] = useState(plans.some((p) => p.id === initialPlan) ? initialPlan : plans[0]?.id ?? "");
   // The plan cards link to ?plan=…; follow them without losing what was typed.
   const planIds = plans.map((p) => p.id).join(",");
-  useEffect(() => { if (planIds.split(",").includes(initialPlan)) setPlan(initialPlan); }, [initialPlan, planIds]);
+  useEffect(() => {
+    if (!planIds.split(",").includes(initialPlan)) return;
+    setPlan(initialPlan);
+    // Bring the form into view when a plan card was clicked (the link keeps the page from jumping to the top).
+    if (window.location.hash === "#checkout") {
+      const form = document.getElementById("checkout");
+      form?.scrollIntoView({ behavior: "smooth", block: "start" });
+      form?.querySelector<HTMLInputElement>("input[name=hosts]")?.focus({ preventScroll: true });
+    }
+  }, [initialPlan, planIds]);
   const [type, setType] = useState("wedding");
   const [hosts, setHosts] = useState("");
   const [slug, setSlug] = useState("");

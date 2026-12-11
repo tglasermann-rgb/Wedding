@@ -48,7 +48,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {p.features.map((f) => <li key={f} className="flex gap-2"><span className="text-marigold">✓</span>{f}</li>)}
               </ul>
-              <Link href={price ? `/pricing?plan=${id}#checkout` : `/start?from=pricing-${id}`} scroll={!price}
+              <Link href={price ? `/pricing?plan=${id}#checkout` : `/start?from=pricing-${id}`} scroll={false}
                 className={`mt-7 rounded-full px-6 py-3 text-center font-semibold transition hover:-translate-y-0.5 ${p.highlight ? "bg-marigold text-aubergine" : "bg-aubergine text-linen"}`}>
                 {price ? `Choose ${p.name}` : "Talk to us"}
               </Link>
