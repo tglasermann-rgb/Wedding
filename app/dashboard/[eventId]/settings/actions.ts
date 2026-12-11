@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findOrCreateUser } from "@/lib/events/create";
 import { AREAS, describeAccess, permissionsFromForm, roleFor, type Access, type Area } from "@/lib/permissions";
 import { sendTeamInvite } from "@/lib/team";
+import { generatePassword } from "@/lib/password";
 import type { MemberRole } from "@/lib/types";
 import type { ActionState } from "@/components/action-form";
 
@@ -113,7 +114,9 @@ export async function inviteMember(eventId: string, _: ActionState, fd: FormData
   const { role, permissions } = accessFromForm(fd);
   if (permissions && !AREAS.some((a) => permissions[a] !== "none")) return { ok: false, message: "Give them access to at least one tab." };
   const admin = createAdminClient();
-  const person = await findOrCreateUser(admin, email);
+  // Someone new gets a password the host can pass on, so they can log in even if the email never arrives.
+  const password = generatePassword();
+  const person = await findOrCreateUser(admin, email, password);
   if (!person) return { ok: false, message: "We couldn’t create an account for that email. Try again." };
   if (person.id === user.id) return { ok: false, message: "You’re already on the team." };
   const { data: existing } = await admin.from("event_members").select("role").eq("event_id", eventId).eq("user_id", person.id).maybeSingle();
@@ -122,12 +125,16 @@ export async function inviteMember(eventId: string, _: ActionState, fd: FormData
   if (error) return { ok: false, message: error.message };
   const summary = role === "owner" ? "host, with full access" : describeAccess(permissions!);
   revalidatePath(path(eventId));
-  try {
-    await sendTeamInvite(admin, { email, eventId, hosts: event.hosts ?? event.title, invitedBy: user.email ?? "The hosts", summary });
-    return { ok: true, message: `Added ${email}. We emailed them a link to log in.` };
-  } catch {
-    return { ok: true, message: `Added ${email}, but the email didn’t go out. They can log in at ${env.appUrl().replace(/^https?:\/\//, "")}/login with this email.` };
-  }
+  const login = `${env.appUrl().replace(/^https?:\/\//, "")}/login`;
+  // Never let a slow email provider keep the form spinning.
+  const sent = await Promise.race([
+    sendTeamInvite(admin, { email, eventId, hosts: event.hosts ?? event.title, invitedBy: user.email ?? "The hosts", summary }).then(() => true, () => false),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 8000)),
+  ]);
+  const mail = sent ? "We emailed them a login link." : "The invite email didn’t go out.";
+  return person.isNew
+    ? { ok: true, message: `Added ${email}. ${mail} They can also log in at ${login} with this email and password.`, secret: password }
+    : { ok: true, message: `Added ${email}. ${mail} They already have an account, so they log in at ${login} with their usual password.` };
 }
 
 export async function updateMember(eventId: string, userId: string, _: ActionState, fd: FormData): Promise<ActionState> {
