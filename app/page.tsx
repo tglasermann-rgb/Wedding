@@ -54,7 +54,7 @@ export default function Home() {
             <a href="#faq" className="hidden font-medium text-stone-600 hover:text-aubergine md:inline">FAQ</a>
             <Link href="/pricing" className="font-medium text-stone-600 hover:text-aubergine">Pricing</Link>
             <Link href="/login" className="font-medium text-stone-600 hover:text-aubergine">Log in</Link>
-            <Link href="/start?from=nav" className="hidden rounded-full bg-aubergine px-4 py-2 font-semibold text-linen transition hover:scale-105 sm:inline">Get started</Link>
+            <Link href="/pricing" className="hidden rounded-full bg-aubergine px-4 py-2 font-semibold text-linen transition hover:scale-105 sm:inline">Get started</Link>
           </nav>
         </div>
       </header>
@@ -74,7 +74,7 @@ export default function Home() {
               The website, invitations, RSVPs, seating and day-of plan for your <RotatingOccasion />, all in one place.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">
-              <Link href="/start?from=hero" className="rounded-full bg-aubergine px-7 py-3.5 font-semibold text-linen shadow-lg shadow-aubergine/20 transition hover:-translate-y-0.5 hover:shadow-xl">Create your page</Link>
+              <Link href="/pricing" className="rounded-full bg-aubergine px-7 py-3.5 font-semibold text-linen shadow-lg shadow-aubergine/20 transition hover:-translate-y-0.5 hover:shadow-xl">Create your page</Link>
               <a href="#try" className="group rounded-full bg-marigold px-7 py-3.5 font-semibold text-aubergine transition hover:-translate-y-0.5">
                 Play with it <span className="inline-block transition group-hover:translate-y-0.5">↓</span>
               </a>
@@ -202,7 +202,7 @@ export default function Home() {
             <Mark size={72} variant="inverse" animate className="mx-auto" />
             <h2 className="mx-auto mt-6 max-w-2xl font-display text-4xl font-bold tracking-tight text-balance md:text-6xl">Your guests are waiting to say yes.</h2>
             <p className="mx-auto mt-4 max-w-lg text-lg text-linen/70">Tell us about your celebration and we&rsquo;ll set up your page with you.</p>
-            <Link href="/start?from=cta" className="mt-10 inline-block rounded-full bg-marigold px-9 py-4 text-lg font-semibold text-aubergine transition hover:-translate-y-0.5 hover:shadow-[0_10px_40px_-5px_rgba(242,158,56,.6)]">Create your page</Link>
+            <Link href="/pricing" className="mt-10 inline-block rounded-full bg-marigold px-9 py-4 text-lg font-semibold text-aubergine transition hover:-translate-y-0.5 hover:shadow-[0_10px_40px_-5px_rgba(242,158,56,.6)]">Create your page</Link>
           </Reveal>
         </div>
       </section>
