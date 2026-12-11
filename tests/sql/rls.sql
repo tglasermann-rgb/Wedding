@@ -118,7 +118,7 @@ insert into auth.users values
   ('00000000-0000-0000-0000-00000000000d', 'dani@x.com');
 insert into event_members (event_id, user_id, role, permissions) values
   ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000c', 'editor', '{"guests":"edit","seating":"view","tasks":"none","settings":"none"}'),
-  ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d', 'viewer', '{"checkin":"edit"}');
+  ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d', 'viewer', '{"checkin":"edit","guests":"none","seating":"none","tasks":"none","settings":"none","photos":"none"}');
 insert into venue_layouts (event_id, name) values ('e0000000-0000-0000-0000-00000000000a', 'Salón 1');
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
@@ -156,6 +156,22 @@ delete from guests where first_name = 'Llegó';
 select assert(exists (select 1 from guests where first_name = 'Llegó'), 'check-in member cannot delete guests');
 update events set photos_enabled = false where id = 'e0000000-0000-0000-0000-00000000000a';
 select assert((select photos_enabled from events where id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member cannot turn off photos');
+select assert(exists (select 1 from guests where event_id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member reads guests');
+select assert(not exists (select 1 from venue_layouts where event_id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member cannot read the floor plan');
+select assert(not exists (select 1 from tasks where event_id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member cannot read tasks');
+select assert((select count(*) from event_members where event_id = 'e0000000-0000-0000-0000-00000000000a') = 1, 'check-in member only sees their own membership');
+select assert(exists (select 1 from events where id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member still reads the event');
+
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-00000000000e', 'eli@x.com');
+insert into event_members (event_id, user_id, role, permissions) values
+  ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000e', 'editor', '{"guests":"none","seating":"none","messages":"none","checkin":"none","tasks":"edit"}');
+insert into tasks (event_id, title) values ('e0000000-0000-0000-0000-00000000000a', 'Flores');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+select assert(not exists (select 1 from guests where event_id = 'e0000000-0000-0000-0000-00000000000a'), 'tasks-only member cannot read guests');
+select assert(not exists (select 1 from households where event_id = 'e0000000-0000-0000-0000-00000000000a'), 'tasks-only member cannot read households');
+select assert(exists (select 1 from tasks where title = 'Flores'), 'tasks member reads tasks');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select assert(is_event_owner('e0000000-0000-0000-0000-00000000000a') and area_access('e0000000-0000-0000-0000-00000000000a', 'settings') = 'edit', 'owner keeps full access');

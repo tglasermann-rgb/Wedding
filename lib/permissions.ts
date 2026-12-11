@@ -2,7 +2,7 @@
  * Who can do what in an event. Owners (the hosts) can do everything and manage the team.
  * Everyone else gets an access level per area (dashboard tab): none (tab hidden), view or edit.
  * Members added before per-area access keep their role's default: editor edits, viewer views.
- * The database applies the same rules (area_access in SQL), so edit rights hold outside the app too.
+ * The database applies the same rules (area_access in SQL) to reads and writes, so they hold outside the app too.
  */
 import type { MemberRole } from "./types";
 

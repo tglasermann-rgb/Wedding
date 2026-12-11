@@ -1,4 +1,5 @@
 import { requireEvent } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { invitationSchema } from "@/lib/invitation";
 import { loadInvitation, siteLogo } from "@/lib/invitation-data";
 import { InvitationEditor } from "./editor";
@@ -10,9 +11,11 @@ export default async function InvitationPage({ params }: { params: Promise<{ eve
   const { supabase, user, event, canEdit } = await requireEvent(eventId, { area: "invitation" });
   const [{ data: site }, { data: hh }] = await Promise.all([
     supabase.from("event_sites").select("invitation,style").eq("event_id", eventId).maybeSingle(),
-    supabase.from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle(),
+    // The preview uses the first household as a sample guest. Members with only invitation access
+    // can't read the guest list, so this one lookup goes through the service role (event access checked above).
+    createAdminClient().from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle(),
   ]);
-  const d = await loadInvitation(supabase, { eventId }, hh?.token);
+  const d = await loadInvitation(createAdminClient(), { eventId }, hh?.token);
   const parsed = invitationSchema.safeParse(site?.invitation ?? {});
   return (
     <InvitationEditor

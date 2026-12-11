@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { emailColors, invHash, invitationSchema, type InvitationSettings } from "@/lib/invitation";
 import { envelopeImageUrl, inviteUrl, loadInvitation } from "@/lib/invitation-data";
 import { buildEnvelopeEmailHtml } from "@/lib/messaging/email-html";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function saveInvitation(eventId: string, input: InvitationSettings) {
   const { supabase, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
@@ -23,13 +24,15 @@ export async function saveInvitation(eventId: string, input: InvitationSettings)
 
 /** Emails the invitation (as the first guest would get it) to any address the host types (default: their own). */
 export async function sendTestInvitation(eventId: string, to?: string): Promise<{ ok: boolean; message: string }> {
-  const { supabase, user, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
+  const { user, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
   const dest = (to || user.email || "").trim();
   if (!dest) return { ok: false, message: "Type the email address to send the test to." };
   if (!z.email().safeParse(dest).success) return { ok: false, message: `“${dest}” doesn't look like an email address.` };
   if (!env.sender()) return { ok: false, message: "Email isn't connected yet, so the test can't be sent. Use “Preview as a guest” for now." };
-  const { data: hh } = await supabase.from("households").select("token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle();
-  const d = await loadInvitation(supabase, { eventId }, hh?.token);
+  // Sample household for the test, read with the service role: invitation-only members can't read guests.
+  const admin = createAdminClient();
+  const { data: hh } = await admin.from("households").select("token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle();
+  const d = await loadInvitation(admin, { eventId }, hh?.token);
   if (!d) return { ok: false, message: "Event not found." };
   const url = inviteUrl(event.slug, hh?.token);
   const html = buildEnvelopeEmailHtml({
