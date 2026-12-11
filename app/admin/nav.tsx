@@ -9,6 +9,7 @@ const TABS = [
   ["/admin/events", "Events", "sparkle"],
   ["/admin/leads", "Leads", "send"],
   ["/admin/users", "Users", "guests"],
+  ["/admin/activity", "Activity", "bell"],
 ] as const;
 
 /** Sticky console header: brand, section tabs and the primary "New event" action. */
