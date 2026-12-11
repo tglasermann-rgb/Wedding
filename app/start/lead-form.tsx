@@ -8,7 +8,6 @@ import { submitLead, type LeadState } from "./actions";
 const input =
   "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-marigold focus:ring-2 focus:ring-marigold/30";
 
-const EMOJI: Record<string, string> = { wedding: "💍", bar_mitzvah: "📜", bat_mitzvah: "✨", brit_milah: "👶", quinceanera: "👑", generic: "🎉" };
 
 export function LeadForm({ types, source, initialType }: { types: { value: string; label: string }[]; source: string | null; initialType: string | null }) {
   const [state, action, pending] = useActionState<LeadState, FormData>(submitLead, null);
@@ -47,7 +46,6 @@ export function LeadForm({ types, source, initialType }: { types: { value: strin
                 type === t.value ? "border-aubergine bg-aubergine text-linen shadow-md" : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
               }`}
             >
-              <span className="text-lg">{EMOJI[t.value] ?? "🎉"}</span>
               {t.value === "generic" ? "Something else" : t.label}
             </button>
           ))}

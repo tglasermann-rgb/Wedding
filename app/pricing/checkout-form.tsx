@@ -7,8 +7,6 @@ import { startCheckout, type CheckoutState } from "./actions";
 const input =
   "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-marigold focus:ring-2 focus:ring-marigold/30";
 
-const EMOJI: Record<string, string> = { wedding: "💍", bar_mitzvah: "📜", bat_mitzvah: "✨", brit_milah: "👶", quinceanera: "👑", generic: "🎉" };
-
 export interface PlanOption { id: string; name: string; price: string }
 
 export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanOption[]; types: { value: string; label: string }[]; initialPlan: string; host: string }) {
@@ -46,8 +44,7 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {types.map((t) => (
             <button key={t.value} type="button" aria-pressed={type === t.value} onClick={() => setType(t.value)}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition active:scale-[.98] ${type === t.value ? "border-aubergine bg-aubergine text-linen shadow-md" : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"}`}>
-              <span className="text-lg">{EMOJI[t.value] ?? "🎉"}</span>
+              className={`rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition active:scale-[.98] ${type === t.value ? "border-aubergine bg-aubergine text-linen shadow-md" : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"}`}>
               {t.value === "generic" ? "Something else" : t.label}
             </button>
           ))}
