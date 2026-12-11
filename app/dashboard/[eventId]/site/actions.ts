@@ -5,7 +5,7 @@ import { sectionsSchema, type SiteSection } from "@/lib/site/schema";
 import { styleSchema, TEMPLATES, type SiteStyle } from "@/lib/site/templates";
 
 export async function saveSite(eventId: string, input: { templateId: string; published: boolean; sections: SiteSection[]; style: SiteStyle }) {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "website" });
   const sec = sectionsSchema.safeParse(input.sections);
   const sty = styleSchema.safeParse(input.style);
   if (!sec.success || !sty.success) {

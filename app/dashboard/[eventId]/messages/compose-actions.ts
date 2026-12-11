@@ -30,7 +30,7 @@ function audienceFrom(fd: FormData) {
 
 /** Live recipient count for the composer's audience picker. */
 export async function countRecipients(eventId: string, fd: FormData) {
-  const { supabase } = await requireEvent(eventId);
+  const { supabase } = await requireEvent(eventId, { area: "messages" });
   const channel = fd.get("channel") === "whatsapp" ? "whatsapp" : "email";
   const r = resolveAudience(await loadGuests(supabase, eventId), audienceFrom(fd), channel);
   return { recipients: r.recipients.length, skipped: r.skippedNoContact.length };
@@ -39,7 +39,7 @@ export async function countRecipients(eventId: string, fd: FormData) {
 /** Saves the composed text as a template, then sends or schedules it like any campaign. */
 export async function sendComposed(eventId: string, state: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const { supabase } = await requireEvent(eventId, { edit: true });
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
     if (!fd.get("consent")) return { ok: false, message: "Please confirm your guests expect to hear from you." };
     const p = composeSchema.parse(Object.fromEntries(["channel", "preset", "subject", "body", "wa_template_name"].map((k) => [k, fd.get(k) ?? undefined])));
     const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -79,7 +79,7 @@ export interface ManualRow {
 /** Builds the personalised message for each guest so the host can send it from their own WhatsApp. */
 export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok: boolean; message?: string; rows?: ManualRow[] }> {
   try {
-    const { supabase, event } = await requireEvent(eventId, { edit: true });
+    const { supabase, event } = await requireEvent(eventId, { edit: true, area: "messages" });
     const body = String(fd.get("body") ?? "").trim();
     if (!body) return { ok: false, message: "Write a message first." };
     const guests = await loadGuests(supabase, eventId);
@@ -113,7 +113,7 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
 
 /** Records that the host opened WhatsApp for this guest, so it shows up in the message log. Costs no credits. */
 export async function markManualSent(eventId: string, guestId: string, to: string, text: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   const now = new Date().toISOString();
   await supabase.from("messages").insert({
     event_id: eventId, guest_id: guestId, channel: "whatsapp", to_address: to, body: text.slice(0, 4000),

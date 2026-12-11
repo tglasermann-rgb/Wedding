@@ -16,7 +16,7 @@ async function checkGuestLimit(sb: Awaited<ReturnType<typeof requireEvent>>["sup
 /** New invitation: one person, a couple or a family — one email and one phone for the whole invitation. */
 export async function addInvitation(eventId: string, input: NewInvitation): Promise<ActionState> {
   try {
-    const { supabase, event } = await requireEvent(eventId, { edit: true });
+    const { supabase, event } = await requireEvent(eventId, { edit: true, area: "guests" });
     const p = newInvitationSchema.safeParse(input);
     if (!p.success) return { ok: false, message: p.error.issues[0].message };
     const v = p.data;
@@ -51,7 +51,7 @@ const invitationUpdate = z.object({
 
 /** Edit an invitation: its name, its single email / phone (kept on its first person), side, tags and notes. */
 export async function updateInvitation(eventId: string, householdId: string, input: z.input<typeof invitationUpdate>): Promise<ActionState> {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   const p = invitationUpdate.safeParse(input);
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { email, phone, ...hh } = p.data;
@@ -85,7 +85,7 @@ export async function updateInvitation(eventId: string, householdId: string, inp
 
 /** Add someone to an existing invitation (e.g. a child, or a new partner). */
 export async function addPerson(eventId: string, householdId: string, input: { first_name: string; last_name?: string; is_child?: boolean }): Promise<ActionState> {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "guests" });
   const first = input.first_name.trim();
   if (!first) return { ok: false, message: "Add a first name" };
   try { await checkGuestLimit(supabase, eventId, event.limits.max_guests, 1); } catch (e) { return { ok: false, message: (e as Error).message }; }
@@ -98,14 +98,14 @@ export async function addPerson(eventId: string, householdId: string, input: { f
 
 /** Delete a whole invitation and everyone on it. */
 export async function deleteInvitation(eventId: string, householdId: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   await supabase.from("households").delete().eq("id", householdId).eq("event_id", eventId);
   revalidatePath(path(eventId));
 }
 
 export async function importGuests(eventId: string, rows: ImportRow[]): Promise<ActionState> {
   try {
-    const { supabase, event } = await requireEvent(eventId, { edit: true });
+    const { supabase, event } = await requireEvent(eventId, { edit: true, area: "guests" });
     await checkGuestLimit(supabase, eventId, event.limits.max_guests, rows.length);
     const { data: existing } = await supabase.from("households").select("id,name").eq("event_id", eventId);
     const byName = new Map((existing ?? []).map((h) => [h.name.trim().toLowerCase(), h.id]));
@@ -149,7 +149,7 @@ const guestUpdate = z.object({
 });
 
 export async function updateGuest(eventId: string, input: z.input<typeof guestUpdate>): Promise<ActionState> {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   const p = guestUpdate.safeParse(input);
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { id, ...patch } = p.data;
@@ -164,7 +164,7 @@ export async function updateGuest(eventId: string, input: z.input<typeof guestUp
 }
 
 export async function setRsvp(eventId: string, guestId: string, sessionId: string, status: "pending" | "yes" | "no" | "maybe") {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   await supabase.from("rsvp_responses").upsert({
     guest_id: guestId, session_id: sessionId, event_id: eventId, status, channel: "admin", responded_at: new Date().toISOString(),
   });
@@ -172,7 +172,7 @@ export async function setRsvp(eventId: string, guestId: string, sessionId: strin
 }
 
 export async function deleteGuest(eventId: string, guestId: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   await supabase.from("guests").delete().eq("id", guestId).eq("event_id", eventId);
   // drop now-empty households
   const { data: empty } = await supabase.from("households").select("id, guests(id)").eq("event_id", eventId);
@@ -183,7 +183,7 @@ export async function deleteGuest(eventId: string, guestId: string) {
 
 /** Lock in the final head count for the caterer and venue. */
 export async function confirmFinalCount(eventId: string, count: number | null) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
   await supabase.from("events").update({ final_count: count, final_count_at: count === null ? null : new Date().toISOString() }).eq("id", eventId);
   revalidatePath(path(eventId));
   revalidatePath(`/dashboard/${eventId}`);

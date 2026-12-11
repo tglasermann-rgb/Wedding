@@ -7,7 +7,7 @@ import { EditorLoader } from "./editor-loader";
 
 export default async function SeatingPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit } = await requireEvent(eventId, { area: "seating" });
   let { data: layout } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").limit(1).maybeSingle<LayoutRow>();
   if (!layout && canEdit) ({ data: layout } = await supabase.from("venue_layouts").insert({ event_id: eventId, name: "Main hall" }).select("*").single<LayoutRow>());
   if (!layout) return <p>No floor plan yet.</p>;

@@ -14,7 +14,7 @@ import { cancelCampaign, createAutomation, createCampaign, deleteTemplate, retry
 export default async function MessagesPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ status?: string; channel?: string; show?: string }> }) {
   const { eventId } = await params;
   const filter = await searchParams;
-  const { supabase, canEdit, event } = await requireEvent(eventId);
+  const { supabase, canEdit, event } = await requireEvent(eventId, { area: "messages" });
   const shown = Math.min(Math.max(Number(filter.show) || 25, 25), 500);
   let mq = supabase.from("messages")
     .select("id,channel,to_address,status,error,queued_at,sent_at,delivered_at,opened_at,clicked_at,replied_at,guest:guests(first_name,last_name),campaign:campaigns(name),automation:automations(name)")

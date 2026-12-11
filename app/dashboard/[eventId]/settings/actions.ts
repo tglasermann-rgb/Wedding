@@ -7,13 +7,17 @@ import { scheduleSubscriptionEnd } from "@/lib/billing/provision";
 import { stripe } from "@/lib/billing/stripe";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findOrCreateUser } from "@/lib/events/create";
+import { AREAS, describeAccess, permissionsFromForm, roleFor, type Access, type Area } from "@/lib/permissions";
+import { sendTeamInvite } from "@/lib/team";
+import type { MemberRole } from "@/lib/types";
 import type { ActionState } from "@/components/action-form";
 
 const path = (id: string) => `/dashboard/${id}/settings`;
 const opt = z.string().optional().transform((v) => v || null);
 
 export async function updateEvent(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "settings" });
   const p = z.object({
     title: z.string().min(2), hosts: opt, event_date: opt, rsvp_deadline: opt, final_count_due: opt, timezone: z.string().min(3),
     meal_options: z.string().optional().transform((v) => [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 12)),
@@ -31,7 +35,7 @@ export async function updateEvent(eventId: string, _: ActionState, fd: FormData)
 }
 
 export async function saveSession(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "settings" });
   const p = z.object({
     id: opt, name: z.string().min(1), starts_at: opt, venue_name: opt, address: opt, map_url: opt, sort: z.coerce.number().default(0),
   }).safeParse(Object.fromEntries(fd));
@@ -46,13 +50,13 @@ export async function saveSession(eventId: string, _: ActionState, fd: FormData)
 }
 
 export async function deleteSession(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "settings" });
   await supabase.from("event_sessions").delete().eq("id", id).eq("event_id", eventId);
   revalidatePath(path(eventId));
 }
 
 export async function addQuestion(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "settings" });
   const label = String(fd.get("label") || "").trim();
   if (!label) return { ok: false, message: "Enter a question" };
   const options = String(fd.get("options") || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -62,7 +66,7 @@ export async function addQuestion(eventId: string, _: ActionState, fd: FormData)
 }
 
 export async function deleteQuestion(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "settings" });
   await supabase.from("rsvp_questions").delete().eq("id", id).eq("event_id", eventId);
   revalidatePath(path(eventId));
 }
@@ -78,11 +82,67 @@ function zonedToUtc(local: string, tz: string): string {
 
 /** Opens Stripe's billing portal (card, invoices, plan change, cancel) for the event's owner. */
 export async function openBillingPortal(eventId: string) {
-  const { role } = await requireEvent(eventId);
+  const { role } = await requireEvent(eventId, { area: "settings" });
   if (role !== "owner") throw new Error("Only the event’s owner can manage billing.");
   const s = stripe();
   const { data: bill } = await createAdminClient().from("event_billing").select("stripe_customer_id").eq("event_id", eventId).maybeSingle();
   if (!s || !bill?.stripe_customer_id) throw new Error("This event has no billing account.");
   const portal = await s.billingPortal.sessions.create({ customer: bill.stripe_customer_id, return_url: `${env.appUrl()}${path(eventId)}` });
   redirect(portal.url);
+}
+
+// ---------- Team: owners add people and choose what each one can see or edit ----------
+
+async function requireOwner(eventId: string) {
+  const ctx = await requireEvent(eventId);
+  if (!ctx.isOwner) throw new Error("Only the hosts can change who’s on the team.");
+  return ctx;
+}
+
+/** The access chosen in the team form: a host (owner), or per-area permissions. */
+function accessFromForm(fd: FormData): { role: MemberRole; permissions: Record<Area, Access> | null } {
+  if (fd.get("kind") === "owner") return { role: "owner", permissions: null };
+  const permissions = permissionsFromForm(fd);
+  return { role: roleFor(permissions), permissions };
+}
+
+export async function inviteMember(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { user, event } = await requireOwner(eventId);
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  if (!z.email().safeParse(email).success) return { ok: false, message: "That email doesn’t look right." };
+  const { role, permissions } = accessFromForm(fd);
+  if (permissions && !AREAS.some((a) => permissions[a] !== "none")) return { ok: false, message: "Give them access to at least one tab." };
+  const admin = createAdminClient();
+  const person = await findOrCreateUser(admin, email);
+  if (!person) return { ok: false, message: "We couldn’t create an account for that email. Try again." };
+  if (person.id === user.id) return { ok: false, message: "You’re already on the team." };
+  const { data: existing } = await admin.from("event_members").select("role").eq("event_id", eventId).eq("user_id", person.id).maybeSingle();
+  if (existing) return { ok: false, message: `${email} is already on the team. Change their access below.` };
+  const { error } = await admin.from("event_members").insert({ event_id: eventId, user_id: person.id, role, permissions });
+  if (error) return { ok: false, message: error.message };
+  const summary = role === "owner" ? "host, with full access" : describeAccess(permissions!);
+  revalidatePath(path(eventId));
+  try {
+    await sendTeamInvite(admin, { email, eventId, hosts: event.hosts ?? event.title, invitedBy: user.email ?? "The hosts", summary });
+    return { ok: true, message: `Added ${email}. We emailed them a link to log in.` };
+  } catch {
+    return { ok: true, message: `Added ${email}, but the email didn’t go out. They can log in at ${env.appUrl().replace(/^https?:\/\//, "")}/login with this email.` };
+  }
+}
+
+export async function updateMember(eventId: string, userId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { user } = await requireOwner(eventId);
+  if (userId === user.id) return { ok: false, message: "You can’t change your own access." };
+  const { role, permissions } = accessFromForm(fd);
+  if (permissions && !AREAS.some((a) => permissions[a] !== "none")) return { ok: false, message: "Give them access to at least one tab, or remove them." };
+  const { error } = await createAdminClient().from("event_members").update({ role, permissions }).eq("event_id", eventId).eq("user_id", userId);
+  revalidatePath(path(eventId));
+  return error ? { ok: false, message: error.message } : { ok: true, message: "Saved." };
+}
+
+export async function removeMember(eventId: string, userId: string) {
+  const { user } = await requireOwner(eventId);
+  if (userId === user.id) throw new Error("You can’t remove yourself.");
+  await createAdminClient().from("event_members").delete().eq("event_id", eventId).eq("user_id", userId);
+  revalidatePath(path(eventId));
 }

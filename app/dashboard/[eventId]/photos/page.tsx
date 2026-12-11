@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Photos" };
 
 export default async function PhotosPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit } = await requireEvent(eventId, { area: "photos" });
   const { data } = await supabase.from("photos").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).limit(1000);
   const photos = ((data ?? []) as PhotoRow[]).map((p) => ({ ...p, url: supabase.storage.from(PHOTO_BUCKET).getPublicUrl(p.path).data.publicUrl }));
   const shareUrl = `${env.appUrl()}/p/${event.photo_token}`;

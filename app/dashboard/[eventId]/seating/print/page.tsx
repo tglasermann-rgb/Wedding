@@ -10,7 +10,7 @@ const VIEWS = [["floor", "Floor plan"], ["chart", "Seating chart"], ["escort", "
 export default async function SeatingPrint({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ view?: string }> }) {
   const { eventId } = await params;
   const view = (await searchParams).view ?? "floor";
-  const { supabase, event } = await requireEvent(eventId);
+  const { supabase, event } = await requireEvent(eventId, { area: "seating" });
   const { data: layout } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").limit(1).maybeSingle<LayoutRow>();
   if (!layout) return <p>No floor plan yet.</p>;
   const plan = await loadPlan(supabase, layout);

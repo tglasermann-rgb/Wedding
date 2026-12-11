@@ -13,13 +13,18 @@ export const TABS = [
 /** Bottom tab bar on phones: the four most used tabs, the rest live under "More". */
 const PRIMARY = ["", "/guests", "/seating", "/messages"];
 
-export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: Record<string, ReactNode> }) {
+export function EventNav({ eventId, badges = {}, allowed }: { eventId: string; badges?: Record<string, ReactNode>; /** Tabs this member can open (hrefs); Home is always there. */ allowed: string[] }) {
+  const tabs = TABS.filter(([h]) => h === "" || allowed.includes(h));
   const path = usePathname();
   const base = `/dashboard/${eventId}`;
   const isActive = (href: string) => (href === "" ? path === base : path.startsWith(base + href));
   const [sheet, setSheet] = useState(false);
   useEffect(() => setSheet(false), [path]);
-  const moreActive = TABS.some(([h]) => !PRIMARY.includes(h) && isActive(h));
+  // Phone bar: the most used tabs first; with five or fewer tabs there's no "More".
+  const ordered = [...tabs.filter(([h]) => PRIMARY.includes(h)), ...tabs.filter(([h]) => !PRIMARY.includes(h))];
+  const bar = ordered.length <= 5 ? ordered : ordered.slice(0, 4);
+  const rest = ordered.length <= 5 ? [] : ordered.slice(4);
+  const moreActive = rest.some(([h]) => isActive(h));
   // The phone tab bar and "More" sheet are portaled to <body>: the sidebar header uses
   // backdrop-filter, which would otherwise pin these position:fixed layers to the header.
   const [mounted, setMounted] = useState(false);
@@ -29,7 +34,7 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
     <>
       {/* Sidebar (desktop) */}
       <nav className="no-print hidden flex-col gap-1 lg:flex">
-        {TABS.map(([href, label, icon]) => {
+        {tabs.map(([href, label, icon]) => {
           const active = isActive(href);
           return (
             <Link key={href} href={base + href}
@@ -45,8 +50,8 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
       {mounted && createPortal(<>
       {/* Bottom tab bar (phones, installed app) */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5">
-          {TABS.filter(([h]) => PRIMARY.includes(h)).map(([href, label, icon]) => {
+        <div className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${bar.length + (rest.length ? 1 : 0)}, minmax(0, 1fr))` }}>
+          {bar.map(([href, label, icon]) => {
             const active = isActive(href);
             return (
               <Link key={href} href={base + href} className={`relative flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition active:scale-95 ${active ? "text-aubergine" : "text-stone-400"}`}>
@@ -56,10 +61,10 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
               </Link>
             );
           })}
-          <button type="button" onClick={() => setSheet(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold active:scale-95 ${moreActive ? "text-aubergine" : "text-stone-400"}`}>
+          {rest.length > 0 && <button type="button" onClick={() => setSheet(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold active:scale-95 ${moreActive ? "text-aubergine" : "text-stone-400"}`}>
             <span className={`grid h-8 w-14 place-items-center rounded-full ${moreActive ? "bg-marigold/25" : ""}`}><Icon name="more" width={22} height={22} /></span>
             More
-          </button>
+          </button>}
         </div>
       </nav>
 
@@ -69,7 +74,7 @@ export function EventNav({ eventId, badges = {} }: { eventId: string; badges?: R
           <div className="absolute inset-x-0 bottom-0 animate-[sheet_.3s_cubic-bezier(.2,.8,.2,1)] rounded-t-3xl bg-linen p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-stone-300" />
             <div className="grid grid-cols-4 gap-2">
-              {TABS.filter(([h]) => !PRIMARY.includes(h)).map(([href, label, icon]) => (
+              {rest.map(([href, label, icon]) => (
                 <Link key={href} href={base + href} className={`relative flex flex-col items-center gap-1.5 rounded-2xl p-3 text-xs font-semibold ${isActive(href) ? "bg-aubergine text-linen" : "bg-white text-stone-700"}`}>
                   <Icon name={icon} width={22} height={22} />{label}
                   <span className="absolute right-2 top-2">{badges[href]}</span>

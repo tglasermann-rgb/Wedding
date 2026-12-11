@@ -4,7 +4,7 @@ import { TimelineBoard } from "./board";
 
 export default async function TimelinePage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit } = await requireEvent(eventId, { area: "timeline" });
   const [{ data: items }, { data: sessions }] = await Promise.all([
     supabase.from("timeline_items").select("*").eq("event_id", eventId).order("day", { nullsFirst: true }).order("start_time"),
     supabase.from("event_sessions").select("*").eq("event_id", eventId).order("sort"),

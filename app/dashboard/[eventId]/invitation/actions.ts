@@ -8,7 +8,7 @@ import { envelopeImageUrl, inviteUrl, loadInvitation } from "@/lib/invitation-da
 import { buildEnvelopeEmailHtml } from "@/lib/messaging/email-html";
 
 export async function saveInvitation(eventId: string, input: InvitationSettings) {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
   const parsed = invitationSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -23,7 +23,7 @@ export async function saveInvitation(eventId: string, input: InvitationSettings)
 
 /** Emails the invitation (as the first guest would get it) to any address the host types (default: their own). */
 export async function sendTestInvitation(eventId: string, to?: string): Promise<{ ok: boolean; message: string }> {
-  const { supabase, user, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, user, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
   const dest = (to || user.email || "").trim();
   if (!dest) return { ok: false, message: "Type the email address to send the test to." };
   if (!z.email().safeParse(dest).success) return { ok: false, message: `“${dest}” doesn't look like an email address.` };

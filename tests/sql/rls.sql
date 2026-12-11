@@ -112,4 +112,57 @@ update events set status = 'active' where id = 'e0000000-0000-0000-0000-00000000
 select assert((select status::text from events where id = 'e0000000-0000-0000-0000-00000000000a') = 'active', 'admin can activate');
 reset role;
 
+-- Team access per area: Caro edits guests and only sees seating; Dani only does check-in.
+insert into auth.users values
+  ('00000000-0000-0000-0000-00000000000c', 'caro@x.com'),
+  ('00000000-0000-0000-0000-00000000000d', 'dani@x.com');
+insert into event_members (event_id, user_id, role, permissions) values
+  ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000c', 'editor', '{"guests":"edit","seating":"view","tasks":"none","settings":"none"}'),
+  ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d', 'viewer', '{"checkin":"edit"}');
+insert into venue_layouts (event_id, name) values ('e0000000-0000-0000-0000-00000000000a', 'Salón 1');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select assert(area_access('e0000000-0000-0000-0000-00000000000a', 'guests') = 'edit' and area_access('e0000000-0000-0000-0000-00000000000a', 'seating') = 'view'
+  and area_access('e0000000-0000-0000-0000-00000000000a', 'website') = 'edit', 'custom access, editor default for the rest');
+insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-00000000000a', 'De Caro');
+select assert(exists (select 1 from guests where first_name = 'De Caro'), 'guests editor adds a guest');
+update venue_layouts set name = 'Hackeada' where event_id = 'e0000000-0000-0000-0000-00000000000a';
+select assert(not exists (select 1 from venue_layouts where name = 'Hackeada'), 'seating viewer cannot rename the floor plan');
+select assert((select count(*) from venue_layouts where event_id = 'e0000000-0000-0000-0000-00000000000a') = 1, 'seating viewer still reads the floor plan');
+do $$ begin
+  insert into tasks (event_id, title) values ('e0000000-0000-0000-0000-00000000000a', 'Sneaky');
+  raise exception 'ASSERT FAILED: no-tasks member added a task';
+exception when insufficient_privilege then null; end $$;
+update events set final_count = 120 where id = 'e0000000-0000-0000-0000-00000000000a';
+select assert((select final_count from events where id = 'e0000000-0000-0000-0000-00000000000a') = 120, 'guests editor sets the final count');
+do $$ begin
+  update events set title = 'Robada' where id = 'e0000000-0000-0000-0000-00000000000a';
+  raise exception 'ASSERT FAILED: member without settings renamed the event';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into event_members (event_id, user_id, role) values ('e0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'owner');
+  raise exception 'ASSERT FAILED: member added someone to the team';
+exception when insufficient_privilege then null; end $$;
+select assert(not is_event_owner('e0000000-0000-0000-0000-00000000000a'), 'member is not an owner');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+update guests set first_name = 'Llegó' where first_name = 'De Caro';
+select assert(exists (select 1 from guests where first_name = 'Llegó'), 'check-in member updates a guest');
+do $$ begin
+  insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-00000000000a', 'Colado');
+  raise exception 'ASSERT FAILED: check-in member added a guest';
+exception when insufficient_privilege then null; end $$;
+delete from guests where first_name = 'Llegó';
+select assert(exists (select 1 from guests where first_name = 'Llegó'), 'check-in member cannot delete guests');
+update events set photos_enabled = false where id = 'e0000000-0000-0000-0000-00000000000a';
+select assert((select photos_enabled from events where id = 'e0000000-0000-0000-0000-00000000000a'), 'check-in member cannot turn off photos');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select assert(is_event_owner('e0000000-0000-0000-0000-00000000000a') and area_access('e0000000-0000-0000-0000-00000000000a', 'settings') = 'edit', 'owner keeps full access');
+update events set title = 'Boda de Ana y Caro' where id = 'e0000000-0000-0000-0000-00000000000a';
+select assert((select title from events where id = 'e0000000-0000-0000-0000-00000000000a') = 'Boda de Ana y Caro', 'owner edits settings');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select assert(area_access('e0000000-0000-0000-0000-00000000000a', 'guests') = 'none' and area_access('e0000000-0000-0000-0000-00000000000b', 'guests') = 'view', 'non-member has none; old viewer keeps view');
+reset role;
+
 select 'ALL RLS TESTS PASSED' as result;

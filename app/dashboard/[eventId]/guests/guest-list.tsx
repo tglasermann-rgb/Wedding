@@ -22,6 +22,8 @@ interface Props {
   tableOf: Record<string, string>;
   lastMessage: Record<string, { email?: string; whatsapp?: string }>;
   canEdit: boolean;
+  /** "Keep apart" rules belong to seating, so they need seating edit rights. */
+  canEditSeating: boolean;
   rsvpBase: string;
   inviteBase: string;
   finalCount: { due: string | null; count: number | null; at: string | null };
@@ -171,7 +173,7 @@ export function GuestList(p: Props) {
   );
 }
 
-function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit, rsvpBase, inviteBase, tableOf, constraints, onClose }: Props & { inv: Inv; onClose: () => void }) {
+function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit, canEditSeating, rsvpBase, inviteBase, tableOf, constraints, onClose }: Props & { inv: Inv; onClose: () => void }) {
   const [, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -247,7 +249,7 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
                     {tableOf[g.id] && <span>Table {tableOf[g.id]}</span>}
                     <button onClick={() => setMore(more === g.id ? null : g.id)} className="underline">{more === g.id ? "Less" : "Allergies, needs, seating…"}</button>
                   </div>
-                  {more === g.id && <PersonMore eventId={eventId} g={g} guests={guests} constraints={constraints} canEdit={canEdit} run={run} />}
+                  {more === g.id && <PersonMore eventId={eventId} g={g} guests={guests} constraints={constraints} canEdit={canEdit} canEditSeating={canEditSeating} run={run} />}
                 </li>
               ))}
             </ul>
@@ -290,7 +292,7 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
   );
 }
 
-function PersonMore({ eventId, g, guests, constraints, canEdit, run }: { eventId: string; g: GuestWithContext; guests: GuestWithContext[]; constraints: SeatingConstraintRow[]; canEdit: boolean; run: (fn: () => Promise<{ ok?: boolean; message?: string } | null | void>) => void }) {
+function PersonMore({ eventId, g, guests, constraints, canEdit, canEditSeating, run }: { eventId: string; g: GuestWithContext; guests: GuestWithContext[]; constraints: SeatingConstraintRow[]; canEdit: boolean; canEditSeating: boolean; run: (fn: () => Promise<{ ok?: boolean; message?: string } | null | void>) => void }) {
   const router = useRouter();
   const [apartWith, setApartWith] = useState("");
   const mine = constraints.filter((c) => c.kind === "apart" && (c.guest_a === g.id || c.guest_b === g.id));
@@ -311,11 +313,11 @@ function PersonMore({ eventId, g, guests, constraints, canEdit, run }: { eventId
           {mine.map((c) => (
             <span key={c.id} className="flex items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-xs text-white">
               {other(c) ? fullName(other(c)!) : "?"}
-              {canEdit && <button onClick={() => run(() => deleteConstraint(eventId, c.id).then(() => router.refresh()))} aria-label="Remove">×</button>}
+              {canEditSeating && <button onClick={() => run(() => deleteConstraint(eventId, c.id).then(() => router.refresh()))} aria-label="Remove">×</button>}
             </span>
           ))}
         </div>
-        {canEdit && (
+        {canEditSeating && (
           <div className="mt-2 flex gap-2">
             <Select value={apartWith} onChange={(e) => setApartWith(e.target.value)}>
               <option value="">Choose a guest…</option>

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Photo table cards" };
 /** Printable table cards: two per US Letter / A4 page, with the album QR code. */
 export default async function PhotoPoster({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { event } = await requireEvent(eventId);
+  const { event } = await requireEvent(eventId, { area: "photos" });
   const url = `${env.appUrl()}/p/${event.photo_token}`;
   const qr = await qrSvg(url, { margin: 0 });
   const name = event.hosts ?? event.title;

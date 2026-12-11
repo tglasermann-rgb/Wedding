@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Check-in" };
 
 export default async function CheckinPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit } = await requireEvent(eventId, { area: "checkin" });
   const [guests, { data: seats }] = await Promise.all([
     loadGuests(supabase, eventId),
     supabase.from("seat_assignments").select("guest_id, table:seating_tables(label)").eq("event_id", eventId),

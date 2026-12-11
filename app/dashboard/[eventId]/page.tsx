@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireEvent } from "@/lib/auth";
+import { AREA_PATHS, AREAS, type Area } from "@/lib/permissions";
 import { computeStats, loadGuests, loadSessions } from "@/lib/data";
 import { guestStatus } from "@/lib/messaging/audience";
 import { daysBetween, dueLabel, fmtTime, liveState, nowIn } from "@/lib/planner";
@@ -22,7 +23,8 @@ function Ring({ days, total }: { days: number; total: number }) {
   );
 }
 
-function Card({ title, href, cta, children, className = "" }: { title: string; href?: string; cta?: string; children: React.ReactNode; className?: string }) {
+function Card({ title, href, cta, children, className = "", show = true }: { title: string; href?: string; cta?: string; children: React.ReactNode; className?: string; show?: boolean }) {
+  if (!show) return null;
   return (
     <section className={`rounded-3xl border border-stone-200 bg-white p-6 ${className}`}>
       <header className="mb-4 flex items-center justify-between">
@@ -36,8 +38,11 @@ function Card({ title, href, cta, children, className = "" }: { title: string; h
 
 export default async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event } = await requireEvent(eventId);
+  const { supabase, event, access, isOwner } = await requireEvent(eventId);
   const base = `/dashboard/${eventId}`;
+  // Team members only see what their tabs cover.
+  const sees = (a: Area) => access[a] !== "none";
+  const allowedHref = (href: string) => AREAS.some((a) => sees(a) && href.startsWith(base + AREA_PATHS[a]));
   const [guests, sessions, { data: msgs }, { data: tasks }, { data: timeline }, { data: seats }, { data: tables }, { data: site }, activity] = await Promise.all([
     loadGuests(supabase, eventId),
     loadSessions(supabase, eventId),
@@ -80,6 +85,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   if (failed) needs.push({ text: `${failed} messages couldn't be delivered`, href: `${base}/messages`, tone: "red" });
   if (!items.length) needs.push({ text: "Build your day-of timeline", href: `${base}/timeline` });
 
+  const visibleNeeds = needs.filter((n) => allowedHref(n.href));
   const firstVenue = sessions.find((x) => x.venue_name);
   const steps = setupSteps({
     hasDate: !!event.event_date, hasVenue: !!firstVenue, sitePublished: !!site?.published, guests: guests.length,
@@ -90,9 +96,9 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <Greeting name={name} initialGreeting={greeting} initialDate={dateLine} needs={needs.length} />
+      <Greeting name={name} initialGreeting={greeting} initialDate={dateLine} needs={visibleNeeds.length} />
 
-      <SetupGuide steps={steps} name={name} />
+      {isOwner && <SetupGuide steps={steps} name={name} />}
 
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-800 to-[#5a3d4f] p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-6">
@@ -125,9 +131,9 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Needs you" className="lg:col-span-1">
-          {needs.length === 0 ? <p className="text-sm text-stone-500">You&apos;re all caught up. 🎉</p> : (
+          {visibleNeeds.length === 0 ? <p className="text-sm text-stone-500">You&apos;re all caught up. 🎉</p> : (
             <ul className="-mx-2 space-y-1">
-              {needs.map((n) => (
+              {visibleNeeds.map((n) => (
                 <li key={n.text}>
                   <Link href={n.href} className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm hover:bg-stone-50">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${n.tone === "red" ? "bg-red-500" : "bg-amber-400"}`} />
@@ -140,7 +146,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
           )}
         </Card>
 
-        <Card title="RSVPs" href={`${base}/guests`} cta="Guest list" className="lg:col-span-2">
+        <Card show={sees("guests")} title="RSVPs" href={`${base}/guests`} cta="Guest list" className="lg:col-span-2">
           <div className="flex items-baseline gap-2"><span className="text-5xl font-semibold tabular-nums">{s.byStatus.yes}</span><span className="text-stone-500">of {s.guests} attending</span></div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-stone-100">
             <div className="bg-emerald-500" style={{ width: `${(s.byStatus.yes / Math.max(s.guests, 1)) * 100}%` }} />
@@ -163,7 +169,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
       <div className="grid gap-6 lg:grid-cols-3">
         <ActivityFeed initial={activity} />
 
-        <Card title="Seating" href={`${base}/seating`} cta="Floor plan">
+        <Card show={sees("seating")} title="Seating" href={`${base}/seating`} cta="Floor plan">
           <div className="flex items-baseline gap-2"><span className="text-4xl font-semibold tabular-nums">{attending.length - unseatedAttending}</span><span className="text-stone-500">of {attending.length} attending seated</span></div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-marigold" style={{ width: `${((attending.length - unseatedAttending) / Math.max(attending.length, 1)) * 100}%` }} /></div>
           <p className="mt-3 text-sm text-stone-500">{tables?.length ?? 0} tables · {chairs} chairs{chairs ? ` · ${Math.max(0, chairs - s.byStatus.yes)} spare` : ""}</p>
@@ -172,7 +178,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Tasks" href={`${base}/tasks`} cta="All tasks">
+        <Card show={sees("tasks")} title="Tasks" href={`${base}/tasks`} cta="All tasks">
           {openTasks.length === 0 ? <p className="text-sm text-stone-500">No open tasks. <Link href={`${base}/tasks`} className="underline">Add the checklist</Link></p> : (
             <ul className="space-y-2">
               {openTasks.slice(0, 5).map((t) => {
@@ -188,7 +194,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
             </ul>
           )}
         </Card>
-        <Card title="Day-of timeline" href={`${base}/timeline`} cta="Timeline" className="lg:col-span-1">
+        <Card show={sees("timeline")} title="Day-of timeline" href={`${base}/timeline`} cta="Timeline" className="lg:col-span-1">
           {items.length === 0 ? <p className="text-sm text-stone-500">Plan the day minute by minute and share it with your vendors.</p> : (
             <ol className="space-y-2">
               {items.filter((i) => (i.day ?? event.event_date) === (event.event_date ?? i.day)).slice(0, 6).map((i) => (
@@ -198,7 +204,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
           )}
         </Card>
         {s.messages.map((m) => (
-          <Card key={m.channel} title={m.channel === "email" ? "Email" : "WhatsApp"} href={`${base}/messages`} cta="Messages">
+          <Card show={sees("messages")} key={m.channel} title={m.channel === "email" ? "Email" : "WhatsApp"} href={`${base}/messages`} cta="Messages">
             {m.total === 0 ? <p className="text-sm text-stone-500">Nothing sent yet.</p> : (
               <div className="space-y-2">
                 {([["Sent", m.sent], ["Delivered", m.delivered], [m.channel === "email" ? "Opened" : "Read", m.opened], ["Replied", m.replied], ["Failed", m.failed]] as const).map(([l, n]) => (

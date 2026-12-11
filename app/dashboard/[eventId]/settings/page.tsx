@@ -4,6 +4,9 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, Input } from "@/components/ui";
 import { BillingCard } from "./billing-card";
+import { TeamCard } from "./team-card";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadTeam } from "@/lib/team";
 import { addQuestion, deleteQuestion, deleteSession, saveSession, updateEvent } from "./actions";
 
 function toLocalInput(iso: string | null, tz: string) {
@@ -15,12 +18,12 @@ function toLocalInput(iso: string | null, tz: string) {
 
 export default async function SettingsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit, role } = await requireEvent(eventId);
-  const [sessions, { data: questions }, { data: members }, { data: invites }] = await Promise.all([
+  const { supabase, user, event, canEdit, role, isOwner } = await requireEvent(eventId, { area: "settings" });
+  const [sessions, { data: questions }, { data: members }, team] = await Promise.all([
     loadSessions(supabase, eventId),
     supabase.from("rsvp_questions").select("*").eq("event_id", eventId).order("sort"),
     supabase.from("event_members").select("user_id, role").eq("event_id", eventId),
-    supabase.from("event_invites").select("email, role, accepted_at").eq("event_id", eventId),
+    isOwner ? loadTeam(createAdminClient(), eventId) : Promise.resolve(null),
   ]);
 
   return (
@@ -82,13 +85,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
         </ActionForm>
       </Card>
 
-      <Card title="Access">
-        <ul className="space-y-1 text-sm">
-          {(invites ?? []).map((i) => <li key={i.email}>{i.email} · {i.role} {i.accepted_at ? "✓" : "(pending)"}</li>)}
-          <li className="text-xs text-stone-500">{members?.length ?? 0} user(s) with access. To add someone (a wedding planner or family member), contact us.</li>
-        </ul>
-      </Card>
     </fieldset>
+    {team ? <TeamCard eventId={eventId} me={user.id} team={team} /> : (
+      <Card title="Team">
+        <p className="text-sm text-stone-600">{members?.length ?? 0} people have access to this event. Only the hosts can add people or change what they can see.</p>
+      </Card>
+    )}
     </div>
   );
 }

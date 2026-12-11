@@ -20,7 +20,7 @@ const templateSchema = z.object({
 });
 
 export async function saveTemplate(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   const p = templateSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { id, ...row } = p.data;
@@ -31,7 +31,7 @@ export async function saveTemplate(eventId: string, _: ActionState, fd: FormData
 }
 
 export async function deleteTemplate(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   await supabase.from("message_templates").delete().eq("id", id);
   revalidatePath(path(eventId));
 }
@@ -48,7 +48,7 @@ function audienceFrom(fd: FormData) {
 
 export async function createCampaign(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const { supabase } = await requireEvent(eventId, { edit: true });
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
     const templateId = z.string().uuid().parse(fd.get("templateId"));
     const audience = audienceFrom(fd);
     const when = String(fd.get("scheduled_at") || "");
@@ -77,7 +77,7 @@ export async function createCampaign(eventId: string, _: ActionState, fd: FormDa
 }
 
 export async function previewAudience(eventId: string, fd: FormData) {
-  const { supabase } = await requireEvent(eventId);
+  const { supabase } = await requireEvent(eventId, { area: "messages" });
   const { loadGuests } = await import("@/lib/data");
   const { resolveAudience } = await import("@/lib/messaging/audience");
   const { data: tpl } = await supabase.from("message_templates").select("channel").eq("id", String(fd.get("templateId"))).single();
@@ -86,14 +86,14 @@ export async function previewAudience(eventId: string, fd: FormData) {
 }
 
 export async function cancelCampaign(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   await supabase.from("campaigns").update({ status: "cancelled" }).eq("id", id).eq("status", "scheduled");
   revalidatePath(path(eventId));
 }
 
 export async function createAutomation(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const { supabase } = await requireEvent(eventId, { edit: true });
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
     const { error } = await supabase.from("automations").insert({
       event_id: eventId,
       template_id: z.string().uuid().parse(fd.get("templateId")),
@@ -110,13 +110,13 @@ export async function createAutomation(eventId: string, _: ActionState, fd: Form
 }
 
 export async function toggleAutomation(eventId: string, id: string, enabled: boolean) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   await supabase.from("automations").update({ enabled }).eq("id", id);
   revalidatePath(path(eventId));
 }
 
 export async function retryFailed(eventId: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   await supabase.from("messages").update({ status: "queued", attempts: 0, error: null }).eq("event_id", eventId).eq("status", "failed");
   await dispatchQueued(createAdminClient(), 100);
   revalidatePath(path(eventId));
