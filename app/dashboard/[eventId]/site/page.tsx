@@ -6,7 +6,7 @@ import { SiteEditor } from "./site-editor";
 
 export default async function SitePage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit } = await requireEvent(eventId, { area: "website" });
   const [{ data: site }, { data: sessions }] = await Promise.all([
     supabase.from("event_sites").select("*").eq("event_id", eventId).maybeSingle(),
     supabase.from("event_sessions").select("*").eq("event_id", eventId).order("sort").order("starts_at"),

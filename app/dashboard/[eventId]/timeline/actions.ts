@@ -17,7 +17,7 @@ export type TimelineInput = z.infer<typeof item>;
 const done = (id: string) => { revalidatePath(`/dashboard/${id}/timeline`); revalidatePath(`/dashboard/${id}`); };
 
 export async function saveTimelineItem(eventId: string, id: string | null, input: TimelineInput) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "timeline" });
   const data = item.parse(input);
   const { error } = id
     ? await supabase.from("timeline_items").update(data).eq("id", id).eq("event_id", eventId)
@@ -27,13 +27,13 @@ export async function saveTimelineItem(eventId: string, id: string | null, input
 }
 
 export async function deleteTimelineItem(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "timeline" });
   await supabase.from("timeline_items").delete().eq("id", id).eq("event_id", eventId);
   done(eventId);
 }
 
 export async function addSampleDay(eventId: string) {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "timeline" });
   await supabase.from("timeline_items").insert(SAMPLE_DAY.map((s) => ({
     event_id: eventId, day: event.event_date, start_time: s.start, end_time: s.end ?? null, title: s.title, notes: s.notes ?? null, people: s.people ?? null,
   })));

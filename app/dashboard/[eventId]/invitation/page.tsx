@@ -7,7 +7,7 @@ export const metadata = { title: "Invitation" };
 
 export default async function InvitationPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, user, event, canEdit } = await requireEvent(eventId);
+  const { supabase, user, event, canEdit } = await requireEvent(eventId, { area: "invitation" });
   const [{ data: site }, { data: hh }] = await Promise.all([
     supabase.from("event_sites").select("invitation,style").eq("event_id", eventId).maybeSingle(),
     supabase.from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle(),

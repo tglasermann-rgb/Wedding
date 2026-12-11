@@ -14,7 +14,7 @@ const task = z.object({
 });
 
 export async function saveTask(eventId: string, id: string | null, input: z.input<typeof task>) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "tasks" });
   const data = task.parse(input);
   const { error } = id
     ? await supabase.from("tasks").update(data).eq("id", id).eq("event_id", eventId)
@@ -24,19 +24,19 @@ export async function saveTask(eventId: string, id: string | null, input: z.inpu
 }
 
 export async function toggleTask(eventId: string, id: string, isDone: boolean) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "tasks" });
   await supabase.from("tasks").update({ done_at: isDone ? new Date().toISOString() : null }).eq("id", id).eq("event_id", eventId);
   done(eventId);
 }
 
 export async function deleteTask(eventId: string, id: string) {
-  const { supabase } = await requireEvent(eventId, { edit: true });
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "tasks" });
   await supabase.from("tasks").delete().eq("id", id).eq("event_id", eventId);
   done(eventId);
 }
 
 export async function addChecklist(eventId: string) {
-  const { supabase, event } = await requireEvent(eventId, { edit: true });
+  const { supabase, event } = await requireEvent(eventId, { edit: true, area: "tasks" });
   const today = new Date().toISOString().slice(0, 10);
   await supabase.from("tasks").insert(CHECKLIST.map((c) => ({
     event_id: eventId, title: c.title, category: c.category,

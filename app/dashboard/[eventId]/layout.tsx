@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { Logo } from "@/components/brand/logo";
 import { InstallPrompt } from "@/components/install-prompt";
+import { AREA_PATHS, AREAS } from "@/lib/permissions";
 import { EventNav } from "./nav";
 import { LiveProvider, NotifyToggle } from "@/components/live/live-provider";
 
@@ -19,7 +20,8 @@ async function OverdueBadge({ eventId }: { eventId: string }) {
 
 export default async function EventLayout({ children, params }: { children: React.ReactNode; params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { event } = await requireEvent(eventId);
+  const { event, access } = await requireEvent(eventId);
+  const allowed = AREAS.filter((a) => access[a] !== "none").map((a) => AREA_PATHS[a]);
   const date = event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null;
 
   return (
@@ -35,7 +37,7 @@ export default async function EventLayout({ children, params }: { children: Reac
               {event.status !== "active" && <div className="mt-1"><Badge tone={event.status}>{event.status === "draft" ? "Draft — sending is off" : "Archived"}</Badge></div>}
             </div>
           </div>
-          <EventNav eventId={event.id} badges={{ "/tasks": <Suspense fallback={null}><OverdueBadge eventId={event.id} /></Suspense> }} />
+          <EventNav eventId={event.id} allowed={allowed} badges={{ "/tasks": <Suspense fallback={null}><OverdueBadge eventId={event.id} /></Suspense> }} />
           <div className="hidden lg:mt-auto lg:block"><NotifyToggle /></div>
           <a href={`/${event.slug}`} target="_blank" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-stone-600 hover:bg-stone-200/60 lg:flex">
             <Icon name="external" width={16} height={16} /> View website

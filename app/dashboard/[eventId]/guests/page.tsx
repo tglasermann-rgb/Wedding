@@ -8,7 +8,7 @@ import { CsvImport } from "./csv-import";
 
 export default async function GuestsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { supabase, event, canEdit } = await requireEvent(eventId);
+  const { supabase, event, canEdit, access } = await requireEvent(eventId, { area: "guests" });
   const [guests, sessions, { data: lastMsgs }, { data: constraints }, { data: seats }, { data: households }] = await Promise.all([
     loadGuests(supabase, eventId),
     loadSessions(supabase, eventId),
@@ -45,6 +45,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
       tableOf={tableOf}
       lastMessage={last}
       canEdit={canEdit}
+      canEditSeating={access.seating === "edit"}
       rsvpBase={`${env.appUrl()}/${event.slug}?i=`}
       inviteBase={`${env.appUrl()}/${event.slug}/invite?i=`}
       finalCount={{ due: event.final_count_due, count: event.final_count, at: event.final_count_at }}
