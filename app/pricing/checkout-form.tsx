@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { slugify } from "@/lib/billing/plans";
 import { startCheckout, type CheckoutState } from "./actions";
 
@@ -14,18 +14,6 @@ export interface PlanOption { id: string; name: string; price: string }
 export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanOption[]; types: { value: string; label: string }[]; initialPlan: string; host: string }) {
   const [state, action, pending] = useActionState<CheckoutState, FormData>(startCheckout, null);
   const [plan, setPlan] = useState(plans.some((p) => p.id === initialPlan) ? initialPlan : plans[0]?.id ?? "");
-  // The plan cards link to ?plan=…; follow them without losing what was typed.
-  const planIds = plans.map((p) => p.id).join(",");
-  useEffect(() => {
-    if (!planIds.split(",").includes(initialPlan)) return;
-    setPlan(initialPlan);
-    // Bring the form into view when a plan card was clicked (the link keeps the page from jumping to the top).
-    if (window.location.hash === "#checkout") {
-      const form = document.getElementById("checkout");
-      form?.scrollIntoView({ behavior: "smooth", block: "start" });
-      form?.querySelector<HTMLInputElement>("input[name=hosts]")?.focus({ preventScroll: true });
-    }
-  }, [initialPlan, planIds]);
   const [type, setType] = useState("wedding");
   const [hosts, setHosts] = useState("");
   const [slug, setSlug] = useState("");
@@ -34,10 +22,10 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
   const chosen = plans.find((p) => p.id === plan);
 
   return (
-    <form id="checkout" action={action} className="scroll-mt-8 rounded-[2rem] border border-stone-200/70 bg-white/80 p-6 shadow-xl shadow-aubergine/5 backdrop-blur sm:p-9">
+    <form id="checkout" action={action} className="rounded-[2rem] border border-stone-200/70 bg-white p-6 shadow-xl shadow-aubergine/5 sm:p-9">
       <input type="hidden" name="plan" value={plan} />
       <input type="hidden" name="type" value={type} />
-      <h2 className="font-display text-2xl font-bold text-aubergine">Set up your celebration</h2>
+      <h2 className="pr-10 font-display text-2xl font-bold text-aubergine">Set up your celebration</h2>
       <p className="mt-1 text-sm text-stone-600">You’ll pay on Stripe’s secure page. Your dashboard is ready the moment it goes through.</p>
 
       <fieldset className="mt-6">
@@ -66,7 +54,7 @@ export function CheckoutForm({ plans, types, initialPlan, host }: { plans: PlanO
         </div>
       </fieldset>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="text-sm font-semibold text-aubergine">Who’s celebrating?</span>
           <input name="hosts" required maxLength={80} value={hosts} onChange={(e) => setHosts(e.target.value)} placeholder="Niki & Tom" className={`mt-1.5 ${input}`} />

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { INCLUDED, PLAN_IDS, PLANS } from "@/lib/billing/plans";
+import { INCLUDED, isPlanId, PLAN_IDS, PLANS } from "@/lib/billing/plans";
 import { planPrices } from "@/lib/billing/stripe";
 import { env } from "@/lib/env";
 import { EVENT_TYPE_OPTIONS } from "@/lib/event-types";
-import { CheckoutForm } from "./checkout-form";
+import { CheckoutDialog, ChoosePlanButton } from "./checkout-dialog";
 
 export const metadata: Metadata = {
   title: "Pricing · Celebrate",
@@ -48,10 +48,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {p.features.map((f) => <li key={f} className="flex gap-2"><span className="text-marigold">✓</span>{f}</li>)}
               </ul>
-              <Link href={price ? `/pricing?plan=${id}#checkout` : `/start?from=pricing-${id}`} scroll={false}
-                className={`mt-7 rounded-full px-6 py-3 text-center font-semibold transition hover:-translate-y-0.5 ${p.highlight ? "bg-marigold text-aubergine" : "bg-aubergine text-linen"}`}>
-                {price ? `Choose ${p.name}` : "Talk to us"}
-              </Link>
+              {price ? (
+                <ChoosePlanButton planId={id} className={`mt-7 rounded-full px-6 py-3 text-center font-semibold transition hover:-translate-y-0.5 ${p.highlight ? "bg-marigold text-aubergine" : "bg-aubergine text-linen"}`}>Choose {p.name}</ChoosePlanButton>
+              ) : (
+                <Link href={`/start?from=pricing-${id}`} className={`mt-7 rounded-full px-6 py-3 text-center font-semibold transition hover:-translate-y-0.5 ${p.highlight ? "bg-marigold text-aubergine" : "bg-aubergine text-linen"}`}>Talk to us</Link>
+              )}
             </article>
           );
         })}
@@ -66,8 +67,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-10 px-6 pb-24 pt-14 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
-        <div className="lg:sticky lg:top-10 lg:self-start">
+      <section className={`mx-auto grid gap-10 px-6 pb-24 pt-14 ${buyable.length ? "max-w-3xl" : "max-w-6xl lg:grid-cols-[1fr_1.15fr] lg:gap-16"}`}>
+        <div className={buyable.length ? "" : "lg:sticky lg:top-10 lg:self-start"}>
           <h2 className="font-display text-3xl font-bold text-aubergine">Questions</h2>
           <dl className="mt-6 space-y-5 text-sm">
             {[
@@ -81,17 +82,18 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           </dl>
           <Link href="/start?from=pricing" className="mt-6 inline-block text-sm font-semibold text-aubergine underline decoration-marigold decoration-2 underline-offset-4">Prefer to talk first? Contact us</Link>
         </div>
-        {buyable.length ? (
-          <CheckoutForm host={host} types={EVENT_TYPE_OPTIONS} initialPlan={plan ?? "complete"}
-            plans={buyable.map((id) => ({ id, name: PLANS[id].name, price: prices[id]!.label }))} />
-        ) : (
-          <div id="checkout" className="rounded-[2rem] bg-aubergine px-8 py-14 text-center text-linen">
+        {!buyable.length && (
+          <div className="rounded-[2rem] bg-aubergine px-8 py-14 text-center text-linen">
             <h2 className="font-display text-2xl font-bold">Online checkout is coming soon</h2>
             <p className="mx-auto mt-3 max-w-sm text-linen/75">Tell us about your celebration and we’ll set everything up with you within one business day.</p>
             <Link href="/start?from=pricing" className="mt-7 inline-block rounded-full bg-marigold px-7 py-3 font-semibold text-aubergine">Get started</Link>
           </div>
         )}
       </section>
+      {buyable.length > 0 && (
+        <CheckoutDialog host={host} types={EVENT_TYPE_OPTIONS} initialPlan={isPlanId(plan) && buyable.includes(plan) ? plan : undefined}
+          plans={buyable.map((id) => ({ id, name: PLANS[id].name, price: prices[id]!.label }))} />
+      )}
     </main>
   );
 }
