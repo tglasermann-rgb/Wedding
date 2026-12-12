@@ -11,6 +11,7 @@ import type { EntryPassData } from "@/components/site/entry-pass";
 import { env } from "@/lib/env";
 import { passUrl } from "@/lib/pass";
 import { qrSvg } from "@/lib/qr";
+import { safeTimeZone } from "@/lib/timezone";
 
 const loadEvent = cache(async (slug: string) => {
   const sb = createAdminClient();
@@ -104,7 +105,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
   const pass = rsvp ? await loadPass(d.event, rsvp) : null;
   return (
     <SiteSections
-      event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: d.event.timezone, locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}
+      event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: safeTimeZone(d.event.timezone), locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}
       sessions={d.sessions}
       sections={parseSections(d.site?.sections).filter((s) => !s.hidden)}
       style={style}

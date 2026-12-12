@@ -11,6 +11,7 @@ import { setupSteps } from "@/lib/onboarding";
 import { ActivityFeed } from "@/components/live/activity-feed";
 import { SetupGuide } from "./setup-guide";
 import { Greeting } from "./greeting";
+import { safeTimeZone } from "@/lib/timezone";
 
 function Ring({ days, total }: { days: number; total: number }) {
   const r = 52, c = 2 * Math.PI * r;
@@ -55,7 +56,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
     loadActivity(supabase, eventId),
   ]);
   const s = computeStats(guests, sessions, (msgs ?? []) as MessageRow[]);
-  const now = nowIn(event.timezone);
+  const now = nowIn(safeTimeZone(event.timezone));
   const days = event.event_date ? daysBetween(now.day, event.event_date) : null;
   const hour = Math.floor(now.minutes / 60);
   const greeting = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";

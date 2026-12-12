@@ -9,11 +9,12 @@ import { InstallPrompt } from "@/components/install-prompt";
 import { AREA_PATHS, AREAS } from "@/lib/permissions";
 import { EventNav } from "./nav";
 import { LiveProvider, NotifyToggle } from "@/components/live/live-provider";
+import { safeTimeZone } from "@/lib/timezone";
 
 /** Streams in after the shell so the badge never delays navigation. */
 async function OverdueBadge({ eventId }: { eventId: string }) {
   const { supabase, event } = await requireEvent(eventId);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: event.timezone });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: safeTimeZone(event.timezone) });
   const { count } = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("event_id", eventId).is("done_at", null).lt("due_date", today);
   return count ? <span className="ml-auto min-w-5 rounded-full bg-marigold px-1.5 text-center text-[11px] font-bold leading-5 text-aubergine">{count}</span> : null;
 }
