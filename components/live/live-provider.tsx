@@ -38,7 +38,7 @@ export function LiveProvider({ eventId, children }: { eventId: string; children:
     setToasts((t) => [...t, item].slice(-3));
     setTimeout(() => setToasts((t) => t.filter((x) => x !== item)), 6500);
     if (document.hidden && read(() => Notification.permission === "granted", false)) {
-      read(() => new Notification(`${activityEmoji(item)} ${activityText(item)}`, { body: "Celebrate", icon: "/icon.svg", tag: item.id }), null);
+      read(() => new Notification(`${activityEmoji(item)} ${activityText(item)}`, { body: "Celebrate", icon: "/icons/icon-192.png", tag: item.id }), null);
     }
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
     refreshTimer.current = setTimeout(() => router.refresh(), 1500);
