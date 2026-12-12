@@ -6,7 +6,15 @@ export const metadata: Metadata = {
   description: "A beautiful website for your celebration, personal RSVPs for every household, WhatsApp and email invitations, and one calm dashboard for it all.",
   applicationName: "Celebrate",
   appleWebApp: { capable: true, title: "Celebrate", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/icons/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icons/favicon-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/icons/apple-touch-icon.png",
+  },
   formatDetection: { telephone: false },
 };
 
