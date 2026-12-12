@@ -5,6 +5,7 @@ import { eventWindow, googleCalendarUrl, resolveInvitation, type ResolvedInvitat
 import { parseSections } from "./site/schema";
 import type { EventRow, SessionRow } from "./types";
 import type { InviteData } from "@/components/invite/invitation";
+import { safeTimeZone } from "@/lib/timezone";
 
 export interface LoadedInvitation {
   event: EventRow;
@@ -15,7 +16,7 @@ export interface LoadedInvitation {
 
 const fmtDate = (event: EventRow, start: Date | null) => {
   const locale = event.locale || "en-US";
-  if (start) return start.toLocaleDateString(locale, { timeZone: event.timezone, weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  if (start) return start.toLocaleDateString(locale, { timeZone: safeTimeZone(event.timezone), weekday: "long", month: "long", day: "numeric", year: "numeric" });
   if (event.event_date) return new Date(event.event_date + "T12:00:00").toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   return "";
 };
@@ -56,7 +57,7 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
       hosts,
       title: event.title,
       dateText: fmtDate(event, start),
-      timeText: start ? start.toLocaleTimeString(event.locale || "en-US", { timeZone: event.timezone, hour: "numeric", minute: "2-digit" }) : "",
+      timeText: start ? start.toLocaleTimeString(event.locale || "en-US", { timeZone: safeTimeZone(event.timezone), hour: "numeric", minute: "2-digit" }) : "",
       venue: main?.venue_name ?? "",
       address: main?.address ?? "",
       mapUrl: main?.map_url || (location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}` : null),

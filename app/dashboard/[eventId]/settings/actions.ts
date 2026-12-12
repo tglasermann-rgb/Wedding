@@ -12,6 +12,7 @@ import { AREAS, describeAccess, permissionsFromForm, roleFor, type Access, type 
 import { sendTeamInvite } from "@/lib/team";
 import type { MemberRole } from "@/lib/types";
 import type { ActionState } from "@/components/action-form";
+import { matchTimeZone, safeTimeZone } from "@/lib/timezone";
 
 const path = (id: string) => `/dashboard/${id}/settings`;
 const opt = z.string().optional().transform((v) => v || null);
@@ -19,7 +20,7 @@ const opt = z.string().optional().transform((v) => v || null);
 export async function updateEvent(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, event } = await requireEvent(eventId, { edit: true, area: "settings" });
   const p = z.object({
-    title: z.string().min(2), hosts: opt, event_date: opt, rsvp_deadline: opt, final_count_due: opt, timezone: z.string().min(3),
+    title: z.string().min(2), hosts: opt, event_date: opt, rsvp_deadline: opt, final_count_due: opt, timezone: z.string().transform((v, ctx) => matchTimeZone(v) ?? (ctx.addIssue({ code: "custom", message: "Pick a time zone from the list" }), z.NEVER)),
     meal_options: z.string().optional().transform((v) => [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 12)),
   }).safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
@@ -42,7 +43,7 @@ export async function saveSession(eventId: string, _: ActionState, fd: FormData)
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { id, starts_at, ...rest } = p.data;
   // datetime-local is wall-clock time in the event's timezone; store as UTC
-  const row = { ...rest, event_id: eventId, starts_at: starts_at ? zonedToUtc(starts_at, event.timezone) : null };
+  const row = { ...rest, event_id: eventId, starts_at: starts_at ? zonedToUtc(starts_at, safeTimeZone(event.timezone)) : null };
   const { error } = id ? await supabase.from("event_sessions").update(row).eq("id", id) : await supabase.from("event_sessions").insert(row);
   revalidatePath(path(eventId));
   revalidatePath(`/${event.slug}`);

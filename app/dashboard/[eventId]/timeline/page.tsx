@@ -1,6 +1,7 @@
 import { requireEvent } from "@/lib/auth";
 import type { SessionRow, TimelineItemRow } from "@/lib/types";
 import { TimelineBoard } from "./board";
+import { safeTimeZone } from "@/lib/timezone";
 
 export default async function TimelinePage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
@@ -10,7 +11,7 @@ export default async function TimelinePage({ params }: { params: Promise<{ event
     supabase.from("event_sessions").select("*").eq("event_id", eventId).order("sort"),
   ]);
   return (
-    <TimelineBoard eventId={eventId} eventDay={event.event_date} timezone={event.timezone} canEdit={canEdit}
+    <TimelineBoard eventId={eventId} eventDay={event.event_date} timezone={safeTimeZone(event.timezone)} canEdit={canEdit}
       items={(items ?? []) as TimelineItemRow[]} venues={((sessions ?? []) as SessionRow[]).map((s) => s.venue_name).filter((v): v is string => !!v)} />
   );
 }

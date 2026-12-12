@@ -2,12 +2,13 @@ import { requireEvent } from "@/lib/auth";
 import { loadSessions } from "@/lib/data";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Card, Field, Input } from "@/components/ui";
+import { Card, Field, Input, Select } from "@/components/ui";
 import { BillingCard } from "./billing-card";
 import { TeamCard } from "./team-card";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadTeam } from "@/lib/team";
 import { addQuestion, deleteQuestion, deleteSession, saveSession, updateEvent } from "./actions";
+import { allTimeZones, safeTimeZone } from "@/lib/timezone";
 
 function toLocalInput(iso: string | null, tz: string) {
   if (!iso) return "";
@@ -39,7 +40,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
             <Field label="RSVP deadline"><Input type="date" name="rsvp_deadline" defaultValue={event.rsvp_deadline ?? ""} /></Field>
             <Field label="Final head count due" hint="When the caterer needs your number"><Input type="date" name="final_count_due" defaultValue={event.final_count_due ?? ""} /></Field>
           </div>
-          <Field label="Time zone" hint="e.g. America/New_York, America/Los_Angeles, Asia/Jerusalem"><Input name="timezone" defaultValue={event.timezone} /></Field>
+          <Field label="Time zone" hint="Where the event happens; times on your website and invitations use it.">
+            <Select name="timezone" defaultValue={safeTimeZone(event.timezone)}>
+              {allTimeZones().map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+            </Select>
+          </Field>
           <SubmitButton>Save</SubmitButton>
         </ActionForm>
       </Card>
@@ -53,7 +58,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
                 <input type="hidden" name="id" value={s?.id ?? ""} />
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="Name"><Input name="name" required defaultValue={s?.name} /></Field>
-                  <Field label="Date and time"><Input type="datetime-local" name="starts_at" defaultValue={toLocalInput(s?.starts_at ?? null, event.timezone)} /></Field>
+                  <Field label="Date and time"><Input type="datetime-local" name="starts_at" defaultValue={toLocalInput(s?.starts_at ?? null, safeTimeZone(event.timezone))} /></Field>
                   <Field label="Venue"><Input name="venue_name" defaultValue={s?.venue_name ?? ""} /></Field>
                   <Field label="Order"><Input type="number" name="sort" defaultValue={s?.sort ?? sessions.length} /></Field>
                 </div>

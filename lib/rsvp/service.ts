@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RsvpChannel, RsvpStatus } from "../types";
 import { validateRsvp, type RsvpError, type RsvpSubmission } from "./logic";
+import { safeTimeZone } from "@/lib/timezone";
 
 function todayIn(tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -23,7 +24,7 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
   const { data: sessions } = await sb.from("event_sessions").select("id").eq("event_id", hh.event_id);
 
   const err = validateRsvp(sub, {
-    today: todayIn(event.timezone),
+    today: todayIn(safeTimeZone(event.timezone)),
     deadline: event.rsvp_deadline,
     eventActive: event.status === "active",
     householdGuestIds: guests.map((g) => g.id),
