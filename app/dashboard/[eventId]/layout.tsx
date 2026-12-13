@@ -10,6 +10,7 @@ import { AREA_PATHS, AREAS } from "@/lib/permissions";
 import { EventNav } from "./nav";
 import { LiveProvider, NotifyToggle } from "@/components/live/live-provider";
 import { safeTimeZone } from "@/lib/timezone";
+import { Ringo } from "@/components/ringo/ringo";
 
 /** Streams in after the shell so the badge never delays navigation. */
 async function OverdueBadge({ eventId }: { eventId: string }) {
@@ -49,6 +50,7 @@ export default async function EventLayout({ children, params }: { children: Reac
         <InstallPrompt />
         {children}
       </main>
+      <Ringo eventId={event.id} />
     </div>
     </LiveProvider>
   );

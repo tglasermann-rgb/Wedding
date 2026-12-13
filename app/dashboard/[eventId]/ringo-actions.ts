@@ -1,0 +1,55 @@
+"use server";
+import { requireEvent } from "@/lib/auth";
+import { loadGuests, loadSessions } from "@/lib/data";
+import { householdsWithoutContact } from "@/lib/guests/contact";
+import { guestStatus } from "@/lib/messaging/audience";
+import { daysBetween, nowIn } from "@/lib/planner";
+import { ringoGreeting, ringoProgress, ringoSteps, stepsFor, type RingoMood, type RingoStep } from "@/lib/ringo";
+import { parseSections } from "@/lib/site/schema";
+import { safeTimeZone } from "@/lib/timezone";
+
+export interface RingoState {
+  mood: RingoMood;
+  greeting: string;
+  pct: number;
+  done: number;
+  total: number;
+  todo: RingoStep[];
+  steps: RingoStep[];
+}
+
+/** What Ringo knows about the event, limited to the areas this member can edit. */
+export async function loadRingo(eventId: string): Promise<RingoState | null> {
+  try {
+    const { supabase, event, access } = await requireEvent(eventId);
+    const [guests, sessions, { data: site }, { count: messagesSent }, { count: timelineItems }, { data: tables }] = await Promise.all([
+      loadGuests(supabase, eventId),
+      loadSessions(supabase, eventId),
+      supabase.from("event_sites").select("published,sections").eq("event_id", eventId).maybeSingle(),
+      supabase.from("messages").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+      supabase.from("timeline_items").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+      supabase.from("seating_tables").select("capacity, layout:venue_layouts!inner(session_id)").eq("event_id", eventId).is("layout.session_id", null),
+    ]);
+    const today = nowIn(safeTimeZone(event.timezone)).day;
+    const steps = ringoSteps({
+      eventDate: event.event_date,
+      rsvpDeadline: event.rsvp_deadline,
+      sessions: sessions.map((s) => ({ name: s.name, startsAt: s.starts_at, venue: s.venue_name, address: s.address })),
+      site: site ? { published: site.published, sections: parseSections(site.sections) } : null,
+      guests: guests.length,
+      householdsNoContact: householdsWithoutContact(guests),
+      attending: guests.filter((g) => guestStatus(g) === "yes").length,
+      chairs: (tables ?? []).reduce((a, t) => a + t.capacity, 0),
+      tables: tables?.length ?? 0,
+      messagesSent: messagesSent ?? 0,
+      timelineItems: timelineItems ?? 0,
+      daysToGo: event.event_date ? daysBetween(today, event.event_date) : null,
+    });
+    const mine = stepsFor(steps, (a) => access[a] === "edit");
+    const p = ringoProgress(mine);
+    const g = ringoGreeting(p, event.event_date ? daysBetween(today, event.event_date) : null);
+    return { mood: g.mood, greeting: g.text, pct: p.pct, done: p.done, total: p.total, todo: p.todo, steps: mine };
+  } catch {
+    return null;
+  }
+}

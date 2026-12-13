@@ -100,7 +100,7 @@ export function LiveProvider({ eventId, children }: { eventId: string; children:
   return (
     <Ctx.Provider value={{ fresh, notify, enableNotify }}>
       {children}
-      <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-auto lg:right-6 lg:items-end">
+      <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-0 bottom-44 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-28 lg:left-auto lg:right-6 lg:items-end">
         {toasts.map((t) => (
           <div key={t.id + t.at} className="slide-up pointer-events-auto relative flex w-full max-w-sm items-center gap-3 rounded-2xl bg-aubergine px-4 py-3 text-linen shadow-2xl shadow-aubergine/30">
             <span className="text-2xl">{activityEmoji(t)}</span>
