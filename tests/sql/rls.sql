@@ -305,6 +305,38 @@ insert into guest_not_duplicates (event_id, guest_a, guest_b) values ('e0000000-
 select assert((select count(*) from guest_not_duplicates) = 1, 'a pair can be marked as not a duplicate');
 reset role;
 
+-- Budget & vendors: private to members who can see the Budget tab.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into event_budgets (event_id, total, currency) values ('e0000000-0000-0000-0000-00000000000a', 25000, 'MXN');
+insert into vendors (id, event_id, category, name, status, cost) values ('7e000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-00000000000a', 'Venue', 'Hacienda', 'booked', 12000);
+insert into vendor_payments (event_id, vendor_id, label, amount, due_date) values ('e0000000-0000-0000-0000-00000000000a', '7e000000-0000-0000-0000-000000000001', 'Deposit', 4000, '2026-01-01');
+select assert((select count(*) from vendor_payments) = 1, 'owner adds a vendor and a payment');
+do $$ begin
+  insert into vendor_payments (event_id, vendor_id, amount) values ('e0000000-0000-0000-0000-00000000000b', '7e000000-0000-0000-0000-000000000001', 1);
+  raise exception 'ASSERT FAILED: payment attached to another event''s vendor';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+-- Caro's access was set tab by tab before the Budget tab existed: she sees nothing.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select assert(area_access('e0000000-0000-0000-0000-00000000000a', 'budget') = 'none', 'per-tab helper gets no budget access');
+select assert((select count(*) from vendors) = 0 and (select count(*) from vendor_payments) = 0 and (select count(*) from event_budgets) = 0, 'per-tab helper cannot read the budget');
+do $$ begin
+  insert into vendors (event_id, name) values ('e0000000-0000-0000-0000-00000000000a', 'Colado');
+  raise exception 'ASSERT FAILED: per-tab helper added a vendor';
+exception when insufficient_privilege then null; end $$;
+-- Beto (not a member) sees nothing either.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select assert((select count(*) from vendors) = 0, 'outsider cannot read vendors');
+reset role;
+-- Given view access, Caro reads but cannot change it.
+update event_members set permissions = permissions || '{"budget":"view"}' where user_id = '00000000-0000-0000-0000-00000000000c';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select assert((select count(*) from vendors) = 1, 'budget viewer reads vendors');
+update vendors set cost = 1 where name = 'Hacienda';
+select assert((select cost from vendors where name = 'Hacienda') = 12000, 'budget viewer cannot change a cost');
+reset role;
+
 -- Deleting a whole event still works and leaves nothing in the trash.
 insert into events (id, slug, title) values ('e0000000-0000-0000-0000-0000000000cc', 'borrar', 'Borrar');
 insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000000cc', 'e0000000-0000-0000-0000-0000000000cc', 'Fam C');

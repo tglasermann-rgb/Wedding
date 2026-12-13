@@ -6,19 +6,19 @@
  */
 import type { MemberRole } from "./types";
 
-export const AREAS = ["guests", "seating", "timeline", "tasks", "messages", "invitation", "website", "photos", "checkin", "settings"] as const;
+export const AREAS = ["guests", "seating", "timeline", "tasks", "budget", "messages", "invitation", "website", "photos", "checkin", "settings"] as const;
 export type Area = (typeof AREAS)[number];
 export type Access = "none" | "view" | "edit";
 export type Permissions = Partial<Record<Area, Access>>;
 
 export const AREA_LABELS: Record<Area, string> = {
-  guests: "Guests & RSVPs", seating: "Seating", timeline: "Timeline", tasks: "Tasks", messages: "Messages",
+  guests: "Guests & RSVPs", seating: "Seating", timeline: "Timeline", tasks: "Tasks", budget: "Budget & vendors", messages: "Messages",
   invitation: "Invitation", website: "Website", photos: "Photos", checkin: "Check-in", settings: "Event settings",
 };
 
 /** Dashboard path segment for each area. */
 export const AREA_PATHS: Record<Area, string> = {
-  guests: "/guests", seating: "/seating", timeline: "/timeline", tasks: "/tasks", messages: "/messages",
+  guests: "/guests", seating: "/seating", timeline: "/timeline", tasks: "/tasks", budget: "/budget", messages: "/messages",
   invitation: "/invitation", website: "/site", photos: "/photos", checkin: "/checkin", settings: "/settings",
 };
 
@@ -32,6 +32,12 @@ export const PRESETS: { id: string; label: string; hint: string; permissions: Re
   { id: "viewer", label: "Can see everything", hint: "Read-only access to every tab", permissions: all("view") },
 ];
 
+/**
+ * Tabs added after per-tab access existed. Members whose access was set tab by tab get none of
+ * these until the hosts give it (the budget is private); everyone else keeps their role's default.
+ */
+const PRIVATE_NEW: readonly Area[] = ["budget"];
+
 const isAccess = (v: unknown): v is Access => v === "none" || v === "view" || v === "edit";
 
 /** Effective access to every area for one member. */
@@ -40,7 +46,8 @@ export function effectiveAccess(m: { role: MemberRole | null; permissions?: unkn
   if (!m.role) return all("none");
   const fallback: Access = m.role === "editor" ? "edit" : "view";
   const p = (m.permissions && typeof m.permissions === "object" ? m.permissions : {}) as Record<string, unknown>;
-  return Object.fromEntries(AREAS.map((a) => [a, isAccess(p[a]) ? p[a] : fallback])) as Record<Area, Access>;
+  const perTab = !!m.permissions && typeof m.permissions === "object";
+  return Object.fromEntries(AREAS.map((a) => [a, isAccess(p[a]) ? p[a] : perTab && PRIVATE_NEW.includes(a) ? "none" : fallback])) as Record<Area, Access>;
 }
 
 /** Reads per-area choices from a form (fields named `perm_<area>`). Missing areas get none. */

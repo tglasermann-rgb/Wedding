@@ -20,6 +20,16 @@ async function OverdueBadge({ eventId }: { eventId: string }) {
   return count ? <span className="ml-auto min-w-5 rounded-full bg-marigold px-1.5 text-center text-[11px] font-bold leading-5 text-aubergine">{count}</span> : null;
 }
 
+/** Payments past their due date; RLS hides them from members without the Budget tab. */
+async function OverduePaymentsBadge({ eventId }: { eventId: string }) {
+  const { supabase, event, access } = await requireEvent(eventId);
+  if (access.budget === "none") return null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: safeTimeZone(event.timezone) });
+  const { data } = await supabase.from("vendor_payments").select("id, vendor:vendors!inner(status)").eq("event_id", eventId).is("paid_on", null).lt("due_date", today).neq("vendor.status", "cancelled");
+  const count = data?.length ?? 0;
+  return count ? <span className="ml-auto min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white">{count}</span> : null;
+}
+
 export default async function EventLayout({ children, params }: { children: React.ReactNode; params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   const { event, access } = await requireEvent(eventId);
@@ -39,7 +49,10 @@ export default async function EventLayout({ children, params }: { children: Reac
               {event.status !== "active" && <div className="mt-1"><Badge tone={event.status}>{event.status === "draft" ? "Draft — sending is off" : "Archived"}</Badge></div>}
             </div>
           </div>
-          <EventNav eventId={event.id} allowed={allowed} badges={{ "/tasks": <Suspense fallback={null}><OverdueBadge eventId={event.id} /></Suspense> }} />
+          <EventNav eventId={event.id} allowed={allowed} badges={{
+            "/tasks": <Suspense fallback={null}><OverdueBadge eventId={event.id} /></Suspense>,
+            "/budget": <Suspense fallback={null}><OverduePaymentsBadge eventId={event.id} /></Suspense>,
+          }} />
           <div className="hidden lg:mt-auto lg:block"><NotifyToggle /></div>
           <a href={`/${event.slug}`} target="_blank" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-stone-600 hover:bg-stone-200/60 lg:flex">
             <Icon name="external" width={16} height={16} /> View website

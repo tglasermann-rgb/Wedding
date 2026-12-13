@@ -15,6 +15,13 @@ describe("effectiveAccess", () => {
     expect(a.seating).toBe("edit");
     expect(effectiveAccess({ role: "viewer", permissions: null }).messages).toBe("view");
   });
+
+  it("keeps the budget private from helpers whose access was set tab by tab", () => {
+    expect(effectiveAccess({ role: "editor", permissions: { guests: "edit" } }).budget).toBe("none");
+    expect(effectiveAccess({ role: "editor", permissions: { budget: "view" } }).budget).toBe("view");
+    expect(effectiveAccess({ role: "editor", permissions: null }).budget).toBe("edit");
+    expect(effectiveAccess({ role: "owner", permissions: { guests: "view" } }).budget).toBe("edit");
+  });
 });
 
 describe("team form helpers", () => {
