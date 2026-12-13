@@ -59,3 +59,12 @@ describe("Ringo", () => {
     expect(mine.map((s) => s.id)).toEqual(["guests", "contacts"]);
   });
 });
+
+describe("Ringo and duplicates", () => {
+  it("asks to review duplicates only when there are some", () => {
+    expect(ringoSteps({ ...fresh }).some((s) => s.id === "duplicates")).toBe(false);
+    const step = ringoSteps({ ...fresh, duplicates: 2 }).find((s) => s.id === "duplicates")!;
+    expect(step.say).toContain("2 guests look like they were added twice");
+    expect(step.path).toBe("/guests");
+  });
+});

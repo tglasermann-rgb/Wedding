@@ -248,4 +248,68 @@ select assert((select session_id from venue_layouts where id = '5e550000-0000-00
 select assert((select count(*) from session_checkins) = 0, 'deleting an event clears its arrivals');
 reset role;
 
+-- Trash, restore and merging duplicates
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000007a5', 'e0000000-0000-0000-0000-00000000000a', 'Fam Papelera');
+insert into guests (id, event_id, household_id, first_name, last_name) values
+  ('9a000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000007a5', 'Rosa', 'Papelera'),
+  ('9a000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000007a5', 'Rafa', 'Papelera');
+insert into rsvp_responses (guest_id, session_id, event_id, status)
+  select '9a000000-0000-0000-0000-000000000001', id, event_id, 'yes' from event_sessions where name = 'Wedding';
+delete from guests where id = '9a000000-0000-0000-0000-000000000001';
+select assert((select count(*) from trash where kind = 'guest' and label = 'Rosa Papelera') = 1, 'a deleted guest goes to the trash');
+select assert((select deleted_by from trash where label = 'Rosa Papelera') = '00000000-0000-0000-0000-00000000000a', 'the trash remembers who deleted it');
+select restore_from_trash((select id from trash where label = 'Rosa Papelera'));
+select assert(exists (select 1 from guests where id = '9a000000-0000-0000-0000-000000000001'), 'restoring brings the guest back');
+select assert((select status from rsvp_responses where guest_id = '9a000000-0000-0000-0000-000000000001') = 'yes', 'with their RSVP');
+select assert(not exists (select 1 from trash where label = 'Rosa Papelera'), 'and empties that trash entry');
+delete from households where id = 'a0000000-0000-0000-0000-0000000007a5';
+select assert((select count(*) from trash where kind = 'household' and label = 'Fam Papelera') = 1, 'a deleted invitation is one trash entry');
+select assert(not exists (select 1 from trash where kind = 'guest' and label like '%Papelera'), 'its guests are not listed one by one');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select assert((select count(*) from trash) = 0, 'other events cannot see the trash');
+do $$ begin
+  perform restore_from_trash((select id from trash limit 1));
+  raise exception 'ASSERT FAILED: a stranger restored from the trash';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+do $$ begin
+  perform trash_put('e0000000-0000-0000-0000-00000000000a', 'guest', 'Falso', '{}');
+  raise exception 'ASSERT FAILED: clients can write to the trash';
+exception when insufficient_privilege then null; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+reset role;
+select assert((select count(*) from households where id = 'a0000000-0000-0000-0000-0000000007a5') = 0, 'the invitation is gone until restored');
+set role authenticated;
+select restore_from_trash((select id from trash where label = 'Fam Papelera'));
+select assert((select count(*) from guests where household_id = 'a0000000-0000-0000-0000-0000000007a5') = 2, 'restoring an invitation brings everyone back');
+
+-- Merge: the same person added twice, by two people
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000007b1', 'e0000000-0000-0000-0000-00000000000a', 'Brief (novia)'),
+  ('a0000000-0000-0000-0000-0000000007b2', 'e0000000-0000-0000-0000-00000000000a', 'Brief (mamá)');
+insert into guests (id, event_id, household_id, first_name, last_name, email, dietary) values
+  ('9b000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000007b1', 'Bassia', 'Brief', null, null),
+  ('9b000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000007b2', 'Bassia', 'Brif', 'bassia@x.com', 'vegan');
+insert into rsvp_responses (guest_id, session_id, event_id, status) select '9b000000-0000-0000-0000-000000000001', id, event_id, 'pending' from event_sessions where name = 'Wedding';
+insert into rsvp_responses (guest_id, session_id, event_id, status) select '9b000000-0000-0000-0000-000000000002', id, event_id, 'yes' from event_sessions where name = 'Wedding';
+select merge_guests('9b000000-0000-0000-0000-000000000001', '9b000000-0000-0000-0000-000000000002');
+select assert(not exists (select 1 from guests where id = '9b000000-0000-0000-0000-000000000002'), 'the duplicate is gone');
+select assert((select email from guests where id = '9b000000-0000-0000-0000-000000000001') = 'bassia@x.com'
+  and (select dietary from guests where id = '9b000000-0000-0000-0000-000000000001') = 'vegan', 'missing details are filled in');
+select assert((select status from rsvp_responses where guest_id = '9b000000-0000-0000-0000-000000000001') = 'yes', 'an answer beats no reply');
+select assert(not exists (select 1 from households where id = 'a0000000-0000-0000-0000-0000000007b2'), 'the empty invitation goes too');
+select assert((select count(*) from trash where kind = 'merge') = 1 and not exists (select 1 from trash where label = 'Brief (mamá)' or label = 'Bassia Brif'), 'one trash entry for the merge');
+select restore_from_trash((select id from trash where kind = 'merge'));
+select assert(exists (select 1 from guests where id = '9b000000-0000-0000-0000-000000000002' and household_id = 'a0000000-0000-0000-0000-0000000007b2'), 'a merge can be undone');
+insert into guest_not_duplicates (event_id, guest_a, guest_b) values ('e0000000-0000-0000-0000-00000000000a', '9b000000-0000-0000-0000-000000000001', '9b000000-0000-0000-0000-000000000002');
+select assert((select count(*) from guest_not_duplicates) = 1, 'a pair can be marked as not a duplicate');
+reset role;
+
+-- Deleting a whole event still works and leaves nothing in the trash.
+insert into events (id, slug, title) values ('e0000000-0000-0000-0000-0000000000cc', 'borrar', 'Borrar');
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000000cc', 'e0000000-0000-0000-0000-0000000000cc', 'Fam C');
+insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-0000000000cc', 'a0000000-0000-0000-0000-0000000000cc', 'Ce');
+delete from events where id = 'e0000000-0000-0000-0000-0000000000cc';
+select assert(not exists (select 1 from trash where event_id = 'e0000000-0000-0000-0000-0000000000cc'), 'deleting an event skips the trash');
+
 select 'ALL RLS TESTS PASSED' as result;

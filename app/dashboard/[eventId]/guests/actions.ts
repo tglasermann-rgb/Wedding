@@ -221,3 +221,47 @@ export async function confirmFinalCount(eventId: string, count: number | null) {
   revalidatePath(path(eventId));
   revalidatePath(`/dashboard/${eventId}`);
 }
+
+// ---------- duplicates and trash ----------
+
+const uuid = z.string().uuid();
+
+/** Merge `dropId` into `keepId` (answers, events, seats and messages move over). A copy goes to the trash. */
+export async function mergeGuests(eventId: string, keepId: string, dropId: string): Promise<ActionState> {
+  try {
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
+    const { error } = await supabase.rpc("merge_guests", { keep_id: uuid.parse(keepId), drop_id: uuid.parse(dropId) });
+    if (error) return { ok: false, message: error.message };
+    revalidatePath(`/dashboard/${eventId}`, "layout");
+    return { ok: true, message: "Merged. You can undo it from Recently deleted." };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Two people who really share a name: stop suggesting them as duplicates. */
+export async function markNotDuplicate(eventId: string, a: string, b: string): Promise<ActionState> {
+  try {
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
+    const [x, y] = [uuid.parse(a), uuid.parse(b)].sort();
+    const { error } = await supabase.from("guest_not_duplicates").upsert({ event_id: eventId, guest_a: x, guest_b: y }, { ignoreDuplicates: true });
+    if (error) return { ok: false, message: error.message };
+    revalidatePath(path(eventId));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Put a deleted guest, invitation or merge back. */
+export async function restoreFromTrash(eventId: string, trashId: string): Promise<ActionState> {
+  try {
+    const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
+    const { data, error } = await supabase.rpc("restore_from_trash", { tid: uuid.parse(trashId) });
+    if (error) return { ok: false, message: error.message };
+    revalidatePath(`/dashboard/${eventId}`, "layout");
+    return { ok: true, message: `Restored ${data ?? ""}.`.replace(" .", ".") };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
