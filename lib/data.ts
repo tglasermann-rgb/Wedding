@@ -1,3 +1,4 @@
+import { householdsWithoutContact } from "./guests/contact";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { guestStatus } from "./messaging/audience";
@@ -37,6 +38,7 @@ export interface EventStats {
   households: number;
   byStatus: Record<RsvpStatus, number>;
   bySession: { session: SessionRow; byStatus: Record<RsvpStatus, number>; attendingAdults: number; attendingChildren: number }[];
+  /** Invitations (households) where nobody has an email or phone, so the invitation can't be sent. */
   noContact: number;
   dietary: { name: string; value: string }[];
   messages: { channel: "email" | "whatsapp"; total: number; sent: number; delivered: number; opened: number; failed: number; replied: number }[];
@@ -80,7 +82,7 @@ export function computeStats(guests: GuestWithContext[], sessions: SessionRow[],
     households: new Set(guests.map((g) => g.household_id)).size,
     byStatus,
     bySession,
-    noContact: guests.filter((g) => !g.email && !g.phone).length,
+    noContact: householdsWithoutContact(guests),
     dietary: guests.filter((g) => g.dietary).map((g) => ({ name: `${g.first_name} ${g.last_name ?? ""}`.trim(), value: g.dietary! })),
     messages: msgs,
   };
@@ -89,3 +91,4 @@ export function computeStats(guests: GuestWithContext[], sessions: SessionRow[],
 export function rsvpLink(appUrl: string, slug: string, token: string) {
   return `${appUrl}/${slug}?i=${token}`;
 }
+

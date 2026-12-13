@@ -83,7 +83,7 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   else if (waiting) needs.push({ text: `${waiting} guests haven't replied yet`, href: `${base}/messages` });
   if (attending.length && unseatedAttending) needs.push({ text: `${unseatedAttending} attending guests don't have a seat`, href: `${base}/seating` });
   if (chairs && chairs < s.byStatus.yes) needs.push({ text: `${s.byStatus.yes - chairs} more chairs needed than tables you've placed`, href: `${base}/seating`, tone: "red" });
-  if (s.noContact) needs.push({ text: `${s.noContact} guests have no email or phone`, href: `${base}/guests` });
+  if (s.noContact) needs.push({ text: `${s.noContact} ${s.noContact === 1 ? "invitation has" : "invitations have"} no email or phone`, href: `${base}/guests` });
   if (failed) needs.push({ text: `${failed} messages couldn't be delivered`, href: `${base}/messages`, tone: "red" });
   if (!items.length) needs.push({ text: "Build your day-of timeline", href: `${base}/timeline` });
 
