@@ -175,8 +175,8 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
               {sessions.length > 1 && (
                 <select name="sessionId" value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="rounded-lg border border-stone-200 bg-white px-2 py-1.5">
-                  <option value="">Any part of the day</option>
-                  {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  <option value="">All events</option>
+                  {sessions.map((s) => <option key={s.id} value={s.id}>{s.invite_all ? s.name : `Only guests invited to ${s.name}`}</option>)}
                 </select>
               )}
               <label className="flex items-center gap-2"><input type="checkbox" checked={kids} onChange={(e) => setKids(e.target.checked)} className="accent-[#2e1f3a]" /> Include children with their own contact</label>

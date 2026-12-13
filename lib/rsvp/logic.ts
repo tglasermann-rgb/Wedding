@@ -21,6 +21,8 @@ export interface RsvpContext {
   eventActive: boolean;
   householdGuestIds: string[];
   sessionIds: string[];
+  /** Sessions each guest is invited to; a guest missing here may answer for any session. */
+  invited?: Record<string, string[]>;
   maxPlusOnes: number;
   existingPlusOnes: number;
 }
@@ -32,6 +34,7 @@ export function validateRsvp(sub: RsvpSubmission, ctx: RsvpContext): RsvpError |
   for (const r of sub.responses) {
     if (!ctx.householdGuestIds.includes(r.guestId)) return "unknown_guest";
     if (!ctx.sessionIds.includes(r.sessionId)) return "unknown_session";
+    if (ctx.invited?.[r.guestId] && !ctx.invited[r.guestId].includes(r.sessionId)) return "unknown_session";
   }
   for (const a of [...sub.answers, ...sub.dietary, ...sub.meals]) if (!ctx.householdGuestIds.includes(a.guestId)) return "unknown_guest";
   if (ctx.existingPlusOnes + sub.plusOnes.length > ctx.maxPlusOnes) return "too_many_plus_ones";

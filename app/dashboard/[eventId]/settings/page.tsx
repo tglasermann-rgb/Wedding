@@ -20,12 +20,14 @@ function toLocalInput(iso: string | null, tz: string) {
 export default async function SettingsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   const { supabase, user, event, canEdit, role, isOwner } = await requireEvent(eventId, { area: "settings" });
-  const [sessions, { data: questions }, { data: members }, team] = await Promise.all([
+  const [sessions, { data: questions }, { data: members }, team, { data: listed }] = await Promise.all([
     loadSessions(supabase, eventId),
     supabase.from("rsvp_questions").select("*").eq("event_id", eventId).order("sort"),
     supabase.from("event_members").select("user_id, role").eq("event_id", eventId),
     isOwner ? loadTeam(createAdminClient(), eventId) : Promise.resolve(null),
+    supabase.from("session_invites").select("session_id").eq("event_id", eventId),
   ]);
+  const chosen = (id: string) => (listed ?? []).filter((r) => r.session_id === id).length;
 
   return (
     <div className="space-y-6">
@@ -49,11 +51,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
         </ActionForm>
       </Card>
 
-      <Card title="Sessions">
+      <Card title="Events">
         <div className="space-y-4">
           {[...sessions, null].map((s) => (
             <details key={s?.id ?? "new"} open={!s && sessions.length === 0} className="rounded-lg border border-stone-200 p-3">
-              <summary className="cursor-pointer text-sm font-medium">{s ? s.name : "+ Add a session (ceremony, reception, kiddush…)"}</summary>
+              <summary className="cursor-pointer text-sm font-medium">
+                {s ? s.name : "+ Add an event (Shabbat dinner, welcome party, ceremony…)"}
+                {s && !s.invite_all && <span className="ml-2 text-xs font-normal text-stone-500">· {chosen(s.id)} {chosen(s.id) === 1 ? "guest" : "guests"} invited</span>}
+              </summary>
               <ActionForm action={saveSession.bind(null, eventId)} className="mt-3 space-y-2">
                 <input type="hidden" name="id" value={s?.id ?? ""} />
                 <div className="grid grid-cols-2 gap-2">
@@ -64,6 +69,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
                 </div>
                 <Field label="Address"><Input name="address" defaultValue={s?.address ?? ""} /></Field>
                 <Field label="Google Maps / Waze link"><Input name="map_url" defaultValue={s?.map_url ?? ""} /></Field>
+                <Field label="Who’s invited" hint="For chosen guests, tick this event on each invitation in Guests. Only they see it on the website and in their RSVP.">
+                  <Select name="invite_all" defaultValue={s && !s.invite_all ? "chosen" : "all"}>
+                    <option value="all">Everyone on the guest list</option>
+                    <option value="chosen">Only guests I choose</option>
+                  </Select>
+                </Field>
+                {s && !s.invite_all && chosen(s.id) === 0 && <p className="text-xs text-marigold-dark">Nobody is invited to this event yet.</p>}
                 <div className="flex gap-2">
                   <SubmitButton size="sm">Save</SubmitButton>
                   {s && <button formAction={async () => { "use server"; await deleteSession(eventId, s.id); }} className="text-xs text-red-700 underline">Delete</button>}

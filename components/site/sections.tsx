@@ -18,7 +18,8 @@ export interface RsvpData {
   token: string;
   householdName: string;
   plusOnesLeft: number;
-  guests: { id: string; name: string; dietary: string; meal: string; statuses: Record<string, RsvpStatus> }[];
+  /** `sessions`: ids of the events this person is invited to. */
+  guests: { id: string; name: string; dietary: string; meal: string; statuses: Record<string, RsvpStatus>; sessions: string[] }[];
   mealOptions: string[];
   questions: { id: string; label: string; kind: "text" | "select"; options: string[] }[];
   answers: Record<string, string>;

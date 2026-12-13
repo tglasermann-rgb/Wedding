@@ -18,6 +18,10 @@ describe("validateRsvp", () => {
     expect(validateRsvp(sub({ responses: [{ guestId: S, sessionId: S, status: "yes" }] }), ctx)).toBe("unknown_guest"));
   it("enforces plus-one limit", () =>
     expect(validateRsvp(sub({ plusOnes: [{ firstName: "A" }, { firstName: "B" }] }), ctx)).toBe("too_many_plus_ones"));
+  it("rejects an answer for an event the guest isn't invited to", () => {
+    expect(validateRsvp(sub(), { ...ctx, invited: { [G]: [] } })).toBe("unknown_session");
+    expect(validateRsvp(sub(), { ...ctx, invited: { [G]: [S] } })).toBeNull();
+  });
   it("rejects inactive events", () => expect(validateRsvp(sub(), { ...ctx, eventActive: false })).toBe("event_inactive"));
 });
 

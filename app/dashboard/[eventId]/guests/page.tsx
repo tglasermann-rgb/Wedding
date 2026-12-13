@@ -26,7 +26,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
 
   const addPanel = (
     <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
-      <AddInvitation eventId={eventId} />
+      <AddInvitation eventId={eventId} events={sessions.filter((s) => !s.invite_all).map((s) => ({ id: s.id, name: s.name }))} />
       <div>
         <h3 className="mb-1 font-semibold">Or import from Excel / CSV</h3>
         <p className="mb-3 text-xs text-stone-500">One row per person. People with the same &ldquo;Invitation&rdquo; name go on one invitation; its email and phone are the first ones found.</p>

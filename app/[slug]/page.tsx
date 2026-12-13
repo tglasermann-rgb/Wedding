@@ -12,6 +12,7 @@ import { env } from "@/lib/env";
 import { passUrl } from "@/lib/pass";
 import { qrSvg } from "@/lib/qr";
 import { safeTimeZone } from "@/lib/timezone";
+import { invitedSessionIds, publicSessions, sessionsForGuests } from "@/lib/sessions";
 
 const loadEvent = cache(async (slug: string) => {
   const sb = createAdminClient();
@@ -24,13 +25,13 @@ const loadEvent = cache(async (slug: string) => {
   return { event, site, sessions: (sessions ?? []) as SessionRow[] };
 });
 
-async function loadRsvp(eventId: string, token: string, mealOptions: string[]): Promise<RsvpData | null> {
+async function loadRsvp(eventId: string, token: string, mealOptions: string[], sessions: SessionRow[]): Promise<RsvpData | null> {
   const sb = createAdminClient();
   const { data: hh } = await sb.from("households")
-    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, meal, is_plus_one, created_at, rsvp_responses(session_id,status))")
+    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, meal, is_plus_one, created_at, rsvp_responses(session_id,status), session_invites(session_id))")
     .eq("token", token).eq("event_id", eventId).maybeSingle();
   if (!hh) return null;
-  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; meal: string | null; is_plus_one: boolean; created_at: string; rsvp_responses: { session_id: string; status: RsvpStatus }[] }[])
+  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; meal: string | null; is_plus_one: boolean; created_at: string; rsvp_responses: { session_id: string; status: RsvpStatus }[]; session_invites: { session_id: string }[] }[])
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const [{ data: questions }, { data: answers }] = await Promise.all([
     sb.from("rsvp_questions").select("id,label,kind,options").eq("event_id", eventId).order("sort"),
@@ -42,6 +43,7 @@ async function loadRsvp(eventId: string, token: string, mealOptions: string[]): 
     guests: guests.map((g) => ({
       id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), dietary: g.dietary ?? "", meal: g.meal ?? "",
       statuses: Object.fromEntries(g.rsvp_responses.map((r) => [r.session_id, r.status])),
+      sessions: invitedSessionIds(sessions, g.session_invites.map((i) => i.session_id)),
     })),
     questions: (questions ?? []) as RsvpData["questions"],
     mealOptions: mealOptions ?? [],
@@ -101,12 +103,15 @@ export default async function EventSite({ params, searchParams }: { params: Prom
     );
   }
 
-  const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options) : null;
+  const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options, d.sessions) : null;
+  // A personal link shows that invitation's events; everyone else sees only the events open to all guests.
+  const sessions = rsvp ? sessionsForGuests(d.sessions, rsvp.guests.map((g) => ({ invited: g.sessions })))
+    : canPreview ? d.sessions : publicSessions(d.sessions);
   const pass = rsvp ? await loadPass(d.event, rsvp) : null;
   return (
     <SiteSections
       event={{ slug, title: d.event.title, hosts: d.event.hosts, date: d.event.event_date, timezone: safeTimeZone(d.event.timezone), locale: d.event.locale, rsvpDeadline: d.event.rsvp_deadline, active: d.event.status === "active" }}
-      sessions={d.sessions}
+      sessions={sessions}
       sections={parseSections(d.site?.sections).filter((s) => !s.hidden)}
       style={style}
       rsvp={rsvp}

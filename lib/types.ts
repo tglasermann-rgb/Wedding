@@ -40,6 +40,8 @@ export interface SessionRow {
   address: string | null;
   map_url: string | null;
   sort: number;
+  /** Everyone is invited; when false, only the guests in session_invites. */
+  invite_all: boolean;
 }
 
 export interface HouseholdRow {
@@ -201,6 +203,8 @@ export interface SeatingConstraintRow {
 export interface GuestWithContext extends GuestRow {
   household: Pick<HouseholdRow, "id" | "name" | "token" | "side" | "tags">;
   rsvps: Pick<RsvpRow, "session_id" | "status">[];
+  /** Ids of the sessions this guest is invited to (open sessions included). Missing means every session. */
+  invited?: string[];
 }
 
 export interface PhotoRow {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isInvitedTo } from "../sessions";
 import type { GuestWithContext, MessageChannel, RsvpStatus } from "../types";
 
 export const audienceSchema = z.object({
@@ -12,8 +13,9 @@ export const audienceSchema = z.object({
 export type Audience = z.infer<typeof audienceSchema>;
 
 /** Aggregate RSVP status of a guest: any yes > maybe > no > pending (optionally for one session). */
-export function guestStatus(g: Pick<GuestWithContext, "rsvps">, sessionId?: string): RsvpStatus {
-  const rs = sessionId ? g.rsvps.filter((r) => r.session_id === sessionId) : g.rsvps;
+export function guestStatus(g: Pick<GuestWithContext, "rsvps" | "invited">, sessionId?: string): RsvpStatus {
+  // Answers for an event the guest was later taken off are kept but don't count.
+  const rs = g.rsvps.filter((r) => (sessionId ? r.session_id === sessionId : true) && isInvitedTo(g, r.session_id));
   if (rs.some((r) => r.status === "yes")) return "yes";
   if (rs.some((r) => r.status === "maybe")) return "maybe";
   if (rs.length > 0 && rs.every((r) => r.status === "no")) return "no";
@@ -30,6 +32,7 @@ export function matchesAudience(g: GuestWithContext, a: Audience): boolean {
   if (a.householdIds?.length && !a.householdIds.includes(g.household_id)) return false;
   if (a.side && g.household.side !== a.side) return false;
   if (a.tags?.length && !a.tags.some((t) => g.household.tags.includes(t))) return false;
+  if (a.sessionId && !isInvitedTo(g, a.sessionId)) return false;
   if (a.rsvp?.length && !a.rsvp.includes(guestStatus(g, a.sessionId))) return false;
   return true;
 }

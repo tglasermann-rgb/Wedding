@@ -6,6 +6,7 @@ import { parseSections } from "./site/schema";
 import type { EventRow, SessionRow } from "./types";
 import type { InviteData } from "@/components/invite/invitation";
 import { safeTimeZone } from "@/lib/timezone";
+import { invitedSessionIds, publicSessions, sessionsForGuests } from "@/lib/sessions";
 
 export interface LoadedInvitation {
   event: EventRow;
@@ -34,9 +35,13 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
   const [{ data: site }, { data: sessions }, hh] = await Promise.all([
     sb.from("event_sites").select("published,sections,invitation,style").eq("event_id", event.id).maybeSingle(),
     sb.from("event_sessions").select("*").eq("event_id", event.id).order("sort").order("starts_at"),
-    token ? sb.from("households").select("name,token").eq("event_id", event.id).eq("token", token).maybeSingle() : Promise.resolve({ data: null }),
+    token ? sb.from("households").select("name,token,guests(session_invites(session_id))").eq("event_id", event.id).eq("token", token).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const sess = (sessions ?? []) as SessionRow[];
+  const all = (sessions ?? []) as SessionRow[];
+  const members = ((hh.data as { guests?: { session_invites: { session_id: string }[] }[] } | null)?.guests ?? [])
+    .map((g) => ({ invited: invitedSessionIds(all, g.session_invites.map((i) => i.session_id)) }));
+  // An invitation shows its own events; without one, only the events open to everyone (the hosts' editor sees all).
+  const sess = hh.data ? sessionsForGuests(all, members) : "eventId" in where ? all : publicSessions(all);
   const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
   const app = env.appUrl();
   const main = sess.find((s) => s.starts_at) ?? sess[0] ?? null;
@@ -65,7 +70,7 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
       rsvpUrl: site?.published ? `${app}/${event.slug}${household ? `?i=${household.token}` : ""}#rsvp` : null,
       siteUrl: site?.published ? `${app}/${event.slug}${household ? `?i=${household.token}` : ""}` : null,
       googleCalUrl: win ? googleCalendarUrl({ title: `${hosts} — ${event.title}`, ...win, location, details: `${app}/${event.slug}` }) : null,
-      icsUrl: win ? `${app}/api/ics/${event.slug}` : null,
+      icsUrl: win ? `${app}/api/ics/${event.slug}${household ? `?i=${household.token}` : ""}` : null,
       replyBy: event.rsvp_deadline ? new Date(event.rsvp_deadline + "T12:00:00").toLocaleDateString(event.locale || "en-US", { month: "long", day: "numeric" }) : null,
     },
   };

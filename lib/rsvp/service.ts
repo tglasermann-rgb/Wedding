@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RsvpChannel, RsvpStatus } from "../types";
 import { validateRsvp, type RsvpError, type RsvpSubmission } from "./logic";
 import { safeTimeZone } from "@/lib/timezone";
+import { invitedSessionIds, listedByGuest } from "@/lib/sessions";
 
 function todayIn(tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -21,7 +22,11 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
   if (!hh) return { ok: false, error: "not_found" };
   const event = hh.event as unknown as { status: string; rsvp_deadline: string | null; timezone: string };
   const guests = hh.guests as { id: string; is_plus_one: boolean }[];
-  const { data: sessions } = await sb.from("event_sessions").select("id").eq("event_id", hh.event_id);
+  const [{ data: sessions }, { data: listed }] = await Promise.all([
+    sb.from("event_sessions").select("id, invite_all").eq("event_id", hh.event_id),
+    sb.from("session_invites").select("guest_id, session_id").in("guest_id", guests.map((g) => g.id)),
+  ]);
+  const byGuest = listedByGuest(listed ?? []);
 
   const err = validateRsvp(sub, {
     today: todayIn(safeTimeZone(event.timezone)),
@@ -29,6 +34,7 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
     eventActive: event.status === "active",
     householdGuestIds: guests.map((g) => g.id),
     sessionIds: (sessions ?? []).map((s) => s.id),
+    invited: Object.fromEntries(guests.map((g) => [g.id, invitedSessionIds(sessions ?? [], byGuest.get(g.id) ?? [])])),
     maxPlusOnes: hh.max_plus_ones,
     existingPlusOnes: guests.filter((g) => g.is_plus_one).length,
   });
@@ -61,11 +67,15 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
   return { ok: true };
 }
 
-/** Set one guest's status for all sessions (used by WhatsApp quick replies). */
+/** Set one guest's status for every session they're invited to (used by WhatsApp quick replies). */
 export async function setGuestStatusAllSessions(sb: SupabaseClient, guestId: string, eventId: string, status: RsvpStatus, channel: RsvpChannel) {
-  const { data: sessions } = await sb.from("event_sessions").select("id").eq("event_id", eventId);
-  if (!sessions?.length) return;
+  const [{ data: all }, { data: listed }] = await Promise.all([
+    sb.from("event_sessions").select("id, invite_all").eq("event_id", eventId),
+    sb.from("session_invites").select("session_id").eq("guest_id", guestId),
+  ]);
+  const ids = invitedSessionIds(all ?? [], (listed ?? []).map((l) => l.session_id));
+  if (!ids.length) return;
   await sb.from("rsvp_responses").upsert(
-    sessions.map((s) => ({ guest_id: guestId, session_id: s.id, event_id: eventId, status, channel, responded_at: new Date().toISOString() })),
+    ids.map((sessionId) => ({ guest_id: guestId, session_id: sessionId, event_id: eventId, status, channel, responded_at: new Date().toISOString() })),
   );
 }
