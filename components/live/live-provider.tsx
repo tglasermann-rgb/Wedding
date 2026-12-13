@@ -74,6 +74,11 @@ export function LiveProvider({ eventId, children }: { eventId: string; children:
         if (!g.checked_in_at || Date.now() - new Date(g.checked_in_at).getTime() > 60_000) return;
         push({ id: `in-${g.id}`, kind: "checkin", at: g.checked_in_at, name: fullName(g) });
       })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_checkins", filter: `event_id=eq.${eventId}` }, async (p) => {
+        const c = p.new as { session_id: string; guest_id: string; checked_in_at: string };
+        if (!c?.guest_id || Date.now() - new Date(c.checked_in_at).getTime() > 60_000) return;
+        push({ id: `in-${c.session_id}-${c.guest_id}`, kind: "checkin", at: c.checked_in_at, name: await nameOf(c.guest_id) });
+      })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "photos", filter: `event_id=eq.${eventId}` }, (p) => {
         const ph = p.new as { id: string; uploader_name: string | null; created_at: string };
         push({ id: `ph-${ph.id}`, kind: "photo", at: ph.created_at, name: ph.uploader_name || "A guest" });

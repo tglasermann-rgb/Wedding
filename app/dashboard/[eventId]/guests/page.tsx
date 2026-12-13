@@ -1,3 +1,4 @@
+import { PLAN_SEAT_SELECT, asPlanSeats, tableLabels } from "@/lib/seating-plans";
 import { requireEvent } from "@/lib/auth";
 import { loadGuests, loadSessions } from "@/lib/data";
 import { env } from "@/lib/env";
@@ -14,7 +15,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
     loadSessions(supabase, eventId),
     supabase.from("messages").select("guest_id,channel,status,queued_at").eq("event_id", eventId).order("queued_at", { ascending: false }),
     supabase.from("seating_constraints").select("*").eq("event_id", eventId),
-    supabase.from("seat_assignments").select("guest_id, table:seating_tables(label)").eq("event_id", eventId),
+    supabase.from("seat_assignments").select(PLAN_SEAT_SELECT).eq("event_id", eventId),
     supabase.from("households").select("id,name,token,side,tags,notes").eq("event_id", eventId).order("created_at"),
   ]);
   const last: Record<string, { email?: string; whatsapp?: string }> = {};
@@ -22,7 +23,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
     last[m.guest_id] ??= {};
     last[m.guest_id][m.channel as "email" | "whatsapp"] ??= m.status;
   }
-  const tableOf = Object.fromEntries((seats ?? []).map((s) => [s.guest_id, (s.table as unknown as { label: string } | null)?.label ?? ""]));
+  const tableOf = Object.fromEntries(tableLabels(asPlanSeats(seats), new Map(sessions.map((x) => [x.id, x.name]))));
 
   const addPanel = (
     <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">

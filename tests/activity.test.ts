@@ -14,6 +14,11 @@ describe("activity feed", () => {
     expect(activityText(items[1])).toBe("Leo said maybe");
   });
 
+  it("names the event of a check-in when there is one", () => {
+    expect(activityText({ id: "a", kind: "checkin", at: "2026-12-01T10:00:00Z", name: "Ana Ruiz" })).toBe("Ana Ruiz arrived");
+    expect(activityText({ id: "b", kind: "checkin", at: "2026-12-01T10:00:00Z", name: "Ana Ruiz", where: "Shabbat dinner" })).toBe("Ana Ruiz arrived at Shabbat dinner");
+  });
+
   it("formats relative times", () => {
     const now = Date.parse("2026-12-09T12:00:00Z");
     expect(timeAgo("2026-12-09T11:59:40Z", now)).toBe("just now");

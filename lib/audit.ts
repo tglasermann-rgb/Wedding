@@ -37,6 +37,7 @@ export function describe(r: AuditRow): string {
   const noun = NOUNS[r.table_name] ?? r.table_name.replace(/_/g, " ");
   const label = r.label ? ` ${r.label}` : "";
   if (r.table_name === "session_invites") return r.op === "delete" ? `took${label} off an event` : `invited${label} to an event`;
+  if (r.table_name === "session_checkins") return r.op === "delete" ? `undid the check-in of${label} at an event` : `checked${label} in at an event`;
   if (r.table_name === "seat_assignments") return r.op === "delete" ? `unseated${label}` : `seated${label}`;
   if (r.table_name === "rsvp_responses") return r.op === "delete" ? `cleared the RSVP of${label}` : `set the RSVP of${label}`;
   if (r.table_name === "event_members") return r.op === "insert" ? `added${label} to the team` : r.op === "delete" ? `removed${label} from the team` : `changed the access of${label}`;
