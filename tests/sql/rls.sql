@@ -163,6 +163,29 @@ update events set title = 'Boda de Ana y Caro' where id = 'e0000000-0000-0000-00
 select assert((select title from events where id = 'e0000000-0000-0000-0000-00000000000a') = 'Boda de Ana y Caro', 'owner edits settings');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select assert(area_access('e0000000-0000-0000-0000-00000000000a', 'guests') = 'none' and area_access('e0000000-0000-0000-0000-00000000000b', 'guests') = 'view', 'non-member has none; old viewer keeps view');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+-- Audit log: who changed what
+select assert(not exists (select 1 from audit_log), 'hosts cannot read the audit log');
+insert into tasks (event_id, title) values ('e0000000-0000-0000-0000-00000000000a', 'Book the band');
+update tasks set title = 'Book the band!', notes = 'jazz' where title = 'Book the band';
+insert into seating_tables (layout_id, event_id, label, capacity) select id, event_id, 'Mesa 1', 10 from venue_layouts where event_id = 'e0000000-0000-0000-0000-00000000000a';
+update seating_tables set x = coalesce(x, 0) + 5 where label = 'Mesa 1';
+reset role;
+select assert((select count(*) from audit_log where table_name = 'tasks' and op = 'insert' and label = 'Book the band'
+  and actor = '00000000-0000-0000-0000-00000000000a' and actor_email is not null and actor_kind = 'user') = 1, 'audit records who added a task');
+select assert((select changes -> 'title' ->> 1 from audit_log where table_name = 'tasks' and op = 'update') = 'Book the band!'
+  and (select changes ? 'notes' and not changes ? 'id' from audit_log where table_name = 'tasks' and op = 'update'), 'audit keeps only the changed columns');
+select assert(exists (select 1 from audit_log where table_name = 'seating_tables' and op = 'insert' and label = 'Mesa 1') and not exists (select 1 from audit_log where table_name = 'seating_tables' and op = 'update'), 'moving a table on the canvas is not logged');
+select assert(exists (select 1 from audit_log where table_name = 'guests' and op = 'update' and label = 'Llegó'
+  and actor = '00000000-0000-0000-0000-00000000000d'), 'audit records the check-in helper''s guest change');
+set request.jwt.claim.sub = '';
+delete from households where id = 'a0000000-0000-0000-0000-00000000000a';
+select assert((select count(*) from audit_log where op = 'delete' and table_name = 'households') = 1
+  and not exists (select 1 from audit_log where op = 'delete' and table_name = 'guests'), 'a cascade logs only the parent');
+select assert((select actor_kind from audit_log where op = 'delete' and table_name = 'households') = 'system', 'server-side changes are marked system');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select assert(exists (select 1 from audit_log), 'platform admins read the audit log');
 reset role;
 
 select 'ALL RLS TESTS PASSED' as result;
