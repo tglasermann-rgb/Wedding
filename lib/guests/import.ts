@@ -16,6 +16,8 @@ export interface ImportRow {
   tags: string[];
   is_child: boolean;
   plus_ones: number;
+  /** Names of the events this person is invited to ("Shabbat dinner; Wedding"), as written in the sheet. */
+  events: string[];
 }
 
 const ALIASES: Record<keyof Omit<ImportRow, "tags"> | "tags", string[]> = {
@@ -28,9 +30,34 @@ const ALIASES: Record<keyof Omit<ImportRow, "tags"> | "tags", string[]> = {
   tags: ["tags", "tag", "category", "categories", "etiquetas", "grupo2", "categoria", "categoría"],
   is_child: ["is_child", "child", "is child", "kid", "minor", "niño", "nino", "menor"],
   plus_ones: ["plus_ones", "plus ones", "plus-ones", "+1", "acompañantes", "acompanantes"],
+  events: ["events", "event", "invited to", "eventos", "evento", "invitado a", "invitada a"],
 };
 
 const norm = (s: string) => s.trim().toLowerCase();
+const fold = (s: string) => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+const splitList = (v: string) => v.split(/[,;|]/).map((t) => t.trim()).filter(Boolean);
+const ALL = ["all", "everything", "all events", "todo", "todos", "todos los eventos"];
+
+/**
+ * Turns event names from a sheet into session ids. Matching ignores case and accents;
+ * "all" / "todos" means every event. Names that match no event are returned in `unknown`.
+ */
+export function matchEvents(names: string[], sessions: { id: string; name: string }[]): { ids: string[]; unknown: string[] } {
+  const ids = new Set<string>();
+  const unknown: string[] = [];
+  for (const n of names) {
+    if (ALL.includes(fold(n))) { sessions.forEach((s) => ids.add(s.id)); continue; }
+    const hit = sessions.find((s) => fold(s.name) === fold(n));
+    if (hit) ids.add(hit.id);
+    else unknown.push(n);
+  }
+  return { ids: [...ids], unknown };
+}
+
+/** Event names a person is invited to: their own cell, or, when it is empty, those listed for the rest of their invitation. */
+export function eventsFor(guest: ImportRow, household: { guests: ImportRow[] }): string[] {
+  return guest.events.length ? guest.events : [...new Set(household.guests.flatMap((g) => g.events))];
+}
 const truthy = (v: unknown) => ["1", "si", "sí", "yes", "true", "x"].includes(norm(String(v ?? "")));
 
 export interface ImportResult { rows: ImportRow[]; errors: { line: number; message: string }[] }
@@ -59,9 +86,10 @@ export function mapImportRows(records: Record<string, unknown>[], defaultCountry
       email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null,
       phone,
       side: get("side") || null,
-      tags: get("tags").split(/[,;|]/).map((t) => t.trim()).filter(Boolean),
+      tags: splitList(get("tags")),
       is_child: truthy(get("is_child")),
       plus_ones: Number.parseInt(get("plus_ones") || "0", 10) || 0,
+      events: splitList(get("events")),
     });
   });
   return { rows, errors };

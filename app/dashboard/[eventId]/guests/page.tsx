@@ -31,7 +31,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
       <div>
         <h3 className="mb-1 font-semibold">Or import from Excel / CSV</h3>
         <p className="mb-3 text-xs text-stone-500">One row per person. People with the same &ldquo;Invitation&rdquo; name go on one invitation; its email and phone are the first ones found.</p>
-        <CsvImport eventId={eventId} />
+        <CsvImport eventId={eventId} events={sessions.map((x) => ({ id: x.id, name: x.name, inviteAll: x.invite_all }))} />
       </div>
     </div>
   );

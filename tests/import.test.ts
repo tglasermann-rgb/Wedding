@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupHouseholds, mapImportRows, normalizePhone } from "@/lib/guests/import";
+import { eventsFor, groupHouseholds, mapImportRows, matchEvents, normalizePhone } from "@/lib/guests/import";
 
 describe("import", () => {
   it("normalizes phones to E.164", () => {
@@ -34,5 +34,22 @@ describe("import", () => {
     expect(rows[2]).toMatchObject({ household: "Ann", email: null });
     expect(errors).toEqual([{ line: 4, message: "Invalid email: nope" }]);
     expect(groupHouseholds(rows).map((h) => [h.name, h.guests.length])).toEqual([["The Smiths", 2], ["Ann", 1]]);
+  });
+
+  it("reads the events column and matches event names", () => {
+    const sessions = [{ id: "s1", name: "Shabbat dinner" }, { id: "s2", name: "Boda" }, { id: "s3", name: "Pool party" }];
+    const { rows } = mapImportRows([
+      { Invitation: "Rivera", "First Name": "Mateo", Events: "shabbat DINNER; boda" },
+      { Invitation: "Rivera", "First Name": "Lucía" },
+      { Invitation: "Morales", "First Name": "Sofia", Eventos: "Bodá, Brunch" },
+      { Invitation: "Todos", "First Name": "Ana", Events: "all" },
+    ]);
+    expect(rows[0].events).toEqual(["shabbat DINNER", "boda"]);
+    const [rivera, morales, todos] = groupHouseholds(rows);
+    expect(eventsFor(rivera.guests[1], rivera)).toEqual(["shabbat DINNER", "boda"]);
+    expect(matchEvents(eventsFor(rivera.guests[0], rivera), sessions)).toEqual({ ids: ["s1", "s2"], unknown: [] });
+    expect(matchEvents(eventsFor(morales.guests[0], morales), sessions)).toEqual({ ids: ["s2"], unknown: ["Brunch"] });
+    expect(matchEvents(eventsFor(todos.guests[0], todos), sessions).ids).toEqual(["s1", "s2", "s3"]);
+    expect(mapImportRows([{ "First Name": "X" }]).rows[0].events).toEqual([]);
   });
 });
