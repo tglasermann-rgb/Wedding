@@ -161,7 +161,15 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
           </div>
           {s.bySession.length > 1 && (
             <div className="mt-4 space-y-1 text-sm text-stone-600">
-              {s.bySession.map((b) => <div key={b.session.id} className="flex justify-between"><span>{b.session.name}</span><span className="tabular-nums">{b.attendingAdults} adults · {b.attendingChildren} kids</span></div>)}
+              {s.bySession.map((b) => {
+                const invited = b.byStatus.yes + b.byStatus.no + b.byStatus.maybe + b.byStatus.pending;
+                return (
+                  <div key={b.session.id} className="flex flex-wrap justify-between gap-x-3">
+                    <span>{b.session.name}{!b.session.invite_all && <span className="text-stone-400"> · {invited} invited</span>}</span>
+                    <span className="tabular-nums">{b.attendingAdults} adults · {b.attendingChildren} kids{b.byStatus.pending + b.byStatus.maybe > 0 && <span className="text-stone-400"> · {b.byStatus.pending + b.byStatus.maybe} waiting</span>}</span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </Card>

@@ -39,6 +39,7 @@ export async function saveSession(eventId: string, _: ActionState, fd: FormData)
   const { supabase, event } = await requireEvent(eventId, { edit: true, area: "settings" });
   const p = z.object({
     id: opt, name: z.string().min(1), starts_at: opt, venue_name: opt, address: opt, map_url: opt, sort: z.coerce.number().default(0),
+    invite_all: z.enum(["all", "chosen"]).default("all").transform((v) => v === "all"),
   }).safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
   const { id, starts_at, ...rest } = p.data;
@@ -46,8 +47,9 @@ export async function saveSession(eventId: string, _: ActionState, fd: FormData)
   const row = { ...rest, event_id: eventId, starts_at: starts_at ? zonedToUtc(starts_at, safeTimeZone(event.timezone)) : null };
   const { error } = id ? await supabase.from("event_sessions").update(row).eq("id", id) : await supabase.from("event_sessions").insert(row);
   revalidatePath(path(eventId));
+  revalidatePath(`/dashboard/${eventId}/guests`);
   revalidatePath(`/${event.slug}`);
-  return error ? { ok: false, message: error.message } : { ok: true, message: "Saved." };
+  return error ? { ok: false, message: error.message } : { ok: true, message: rest.invite_all ? "Saved." : "Saved. Now tick this event on the invitations of the guests you want, in Guests." };
 }
 
 export async function deleteSession(eventId: string, id: string) {

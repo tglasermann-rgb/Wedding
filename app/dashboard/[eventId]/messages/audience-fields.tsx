@@ -15,8 +15,8 @@ export function AudienceFields({ sessions, defaultRsvp = [] }: { sessions: Sessi
         <span className="text-xs text-stone-400">(none selected = everyone)</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Response for">
-          <Select name="sessionId"><option value="">Any session</option>{sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
+        <Field label="Event">
+          <Select name="sessionId"><option value="">All events</option>{sessions.map((s) => <option key={s.id} value={s.id}>{s.invite_all ? s.name : `Invited to ${s.name}`}</option>)}</Select>
         </Field>
         <Field label="Tags"><Input name="tags" placeholder="family, work" /></Field>
         <Field label="Guest of"><Input name="side" placeholder="bride" /></Field>

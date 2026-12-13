@@ -14,7 +14,7 @@ async function checkGuestLimit(sb: Awaited<ReturnType<typeof requireEvent>>["sup
 }
 
 /** New invitation: one person, a couple or a family — one email and one phone for the whole invitation. */
-export async function addInvitation(eventId: string, input: NewInvitation): Promise<ActionState> {
+export async function addInvitation(eventId: string, input: NewInvitation, sessionIds: string[] = []): Promise<ActionState> {
   try {
     const { supabase, event } = await requireEvent(eventId, { edit: true, area: "guests" });
     const p = newInvitationSchema.safeParse(input);
@@ -31,8 +31,14 @@ export async function addInvitation(eventId: string, input: NewInvitation): Prom
     if (error) throw error;
     // The invitation's email and phone live on its first person.
     const rows = people.map((g, i) => ({ ...g, event_id: eventId, household_id: hh.id, email: i === 0 ? v.email || null : null, phone: i === 0 ? phone : null }));
-    const { error: gErr } = await supabase.from("guests").insert(rows);
+    const { data: added, error: gErr } = await supabase.from("guests").insert(rows).select("id");
     if (gErr) { await supabase.from("households").delete().eq("id", hh.id); throw gErr; }
+    // Events only some guests are invited to, ticked in the form.
+    if (sessionIds.length && added?.length) {
+      const { error: iErr } = await supabase.from("session_invites").insert(
+        sessionIds.flatMap((session_id) => added.map((g) => ({ session_id, guest_id: g.id, event_id: eventId }))));
+      if (iErr) return { ok: false, message: `“${name}” was added, but not to the chosen events: ${iErr.message}` };
+    }
     revalidatePath(path(eventId));
     return { ok: true, message: `“${name}” added (${people.length} ${people.length === 1 ? "person" : "people"}).` };
   } catch (e) {
@@ -169,6 +175,19 @@ export async function setRsvp(eventId: string, guestId: string, sessionId: strin
     guest_id: guestId, session_id: sessionId, event_id: eventId, status, channel: "admin", responded_at: new Date().toISOString(),
   });
   revalidatePath(path(eventId));
+}
+
+/** Invite people to (or take them off) an event that's only for chosen guests. */
+export async function setInvites(eventId: string, sessionId: string, guestIds: string[], invited: boolean): Promise<ActionState> {
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "guests" });
+  const ids = z.array(z.string().uuid()).max(5000).parse(guestIds);
+  if (!ids.length) return { ok: true };
+  const { error } = invited
+    ? await supabase.from("session_invites").upsert(ids.map((guest_id) => ({ session_id: sessionId, guest_id, event_id: eventId })), { ignoreDuplicates: true })
+    : await supabase.from("session_invites").delete().eq("session_id", sessionId).eq("event_id", eventId).in("guest_id", ids);
+  revalidatePath(path(eventId));
+  revalidatePath(`/dashboard/${eventId}`);
+  return error ? { ok: false, message: error.message } : { ok: true };
 }
 
 export async function deleteGuest(eventId: string, guestId: string) {

@@ -11,7 +11,9 @@ const KINDS: { k: InvitationKind; label: string; hint: string; icon: string }[] 
 const input = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-stone-500 focus:outline-none";
 const label = "mb-1 block text-xs font-medium text-stone-600";
 
-export function AddInvitation({ eventId }: { eventId: string }) {
+/** `events`: events only chosen guests are invited to; the ones ticked here include this invitation. */
+export function AddInvitation({ eventId, events = [] }: { eventId: string; events?: { id: string; name: string }[] }) {
+  const [evs, setEvs] = useState<string[]>([]);
   const [kind, setKind] = useState<InvitationKind>("single");
   const [f, setF] = useState({ title: "", first: "", last: "", first2: "", last2: "", members: "", size: 4, email: "", phone: "", side: "" });
   const [name, setName] = useState<string | null>(null); // null = follow the automatic name
@@ -28,7 +30,7 @@ export function AddInvitation({ eventId }: { eventId: string }) {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const r = await addInvitation(eventId, { ...people, name: shown, email: f.email, phone: f.phone, side: f.side });
+      const r = await addInvitation(eventId, { ...people, name: shown, email: f.email, phone: f.phone, side: f.side }, evs);
       setMsg({ ok: !!r?.ok, text: r?.message ?? (r?.ok ? "Added" : "Couldn't add") });
       if (r?.ok) { setF((x) => ({ ...x, title: "", first: "", last: "", first2: "", last2: "", members: "", email: "", phone: "" })); setName(null); }
     });
@@ -94,6 +96,19 @@ export function AddInvitation({ eventId }: { eventId: string }) {
         <label><span className={label}>Whose side <span className="font-normal text-stone-400">(optional)</span></span><input value={f.side} onChange={(e) => set({ side: e.target.value })} className={input} placeholder="Bride / Groom" /></label>
       </div>
       <p className="-mt-2 text-xs text-stone-500">One email and one phone per invitation — that&rsquo;s where it gets sent.</p>
+
+      {events.length > 0 && (
+        <div>
+          <p className={label}>Also invited to <span className="font-normal text-stone-400">(everyone is invited to the other events)</span></p>
+          <div className="flex flex-wrap gap-3 text-sm">
+            {events.map((e) => (
+              <label key={e.id} className="flex items-center gap-1.5">
+                <input type="checkbox" checked={evs.includes(e.id)} onChange={(x) => setEvs((v) => (x.target.checked ? [...v, e.id] : v.filter((id) => id !== e.id)))} /> {e.name}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={pending || !f.first.trim()} className="rounded-full bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40">

@@ -8,8 +8,10 @@ const OPTIONS: { v: Exclude<RsvpStatus, "pending">; l: string }[] = [{ v: "yes",
 const inp = "w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2 text-sm text-inherit placeholder:opacity-50 [&>option]:text-black";
 
 export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: string; data: RsvpData; sessions: { id: string; name: string }[]; deadline: string | null; open: boolean }) {
+  // Each person answers only for the events they're invited to.
+  const mine = (g: RsvpData["guests"][number]) => sessions.filter((s) => g.sessions.includes(s.id));
   const [statuses, setStatuses] = useState<Record<string, RsvpStatus>>(() =>
-    Object.fromEntries(data.guests.flatMap((g) => sessions.map((s) => [`${g.id}:${s.id}`, g.statuses[s.id] ?? "pending"]))));
+    Object.fromEntries(data.guests.flatMap((g) => mine(g).map((s) => [`${g.id}:${s.id}`, g.statuses[s.id] ?? "pending"]))));
   const [meals] = useState<Record<string, string>>(() => Object.fromEntries(data.guests.map((g) => [g.id, g.meal])));
   const [answers, setAnswers] = useState<Record<string, string>>(data.answers);
   const [plusOnes, setPlusOnes] = useState<{ firstName: string; lastName: string }[]>([]);
@@ -44,7 +46,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
       {data.guests.map((g) => (
         <div key={g.id} className="card rounded-2xl !p-5">
           <div className="mb-3 text-lg font-medium">{g.name}</div>
-          {sessions.map((s) => (
+          {mine(g).map((s) => (
             <div key={s.id} className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm opacity-80">{s.name}</span>
               <div className="flex gap-1">
@@ -61,7 +63,7 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
               </div>
             </div>
           ))}
-          {sessions.some((s) => statuses[`${g.id}:${s.id}`] === "yes") && (
+          {mine(g).some((s) => statuses[`${g.id}:${s.id}`] === "yes") && (
             <div className="mt-3 space-y-2">
               {data.questions.map((q) => {
                 const k = `${q.id}:${g.id}`;

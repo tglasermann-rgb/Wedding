@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { guestStatus } from "./messaging/audience";
+import { invitedSessionIds, isInvitedTo } from "./sessions";
 import type { GuestWithContext, HouseholdRow, MessageRow, RsvpStatus, SessionRow } from "./types";
 
 export async function loadSessions(sb: SupabaseClient, eventId: string): Promise<SessionRow[]> {
@@ -13,15 +14,20 @@ export async function loadHouseholds(sb: SupabaseClient, eventId: string): Promi
   return (data ?? []) as HouseholdRow[];
 }
 
-/** All guests of an event with their household and RSVP rows. */
+/** All guests of an event with their household, RSVP rows and the sessions they're invited to. */
 export async function loadGuests(sb: SupabaseClient, eventId: string): Promise<GuestWithContext[]> {
-  const { data, error } = await sb
-    .from("guests")
-    .select("*, household:households(id,name,token,side,tags), rsvps:rsvp_responses(session_id,status)")
-    .eq("event_id", eventId)
-    .order("created_at");
+  const [{ data, error }, { data: sessions }] = await Promise.all([
+    sb.from("guests")
+      .select("*, household:households(id,name,token,side,tags), rsvps:rsvp_responses(session_id,status), invites:session_invites(session_id)")
+      .eq("event_id", eventId)
+      .order("created_at"),
+    sb.from("event_sessions").select("id, invite_all").eq("event_id", eventId),
+  ]);
   if (error) throw error;
-  return (data ?? []) as unknown as GuestWithContext[];
+  return ((data ?? []) as unknown as (GuestWithContext & { invites: { session_id: string }[] })[]).map(({ invites, ...g }) => ({
+    ...g,
+    invited: invitedSessionIds(sessions ?? [], invites.map((i) => i.session_id)),
+  }));
 }
 
 export interface EventStats {
@@ -45,6 +51,7 @@ export function computeStats(guests: GuestWithContext[], sessions: SessionRow[],
     const c = emptyCounts();
     let attendingAdults = 0, attendingChildren = 0;
     for (const g of guests) {
+      if (!isInvitedTo(g, session.id)) continue;
       const s = guestStatus(g, session.id);
       c[s]++;
       if (s === "yes") {

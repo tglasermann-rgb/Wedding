@@ -9,7 +9,8 @@ import { NEEDS, needLabel, SUGGESTED_TAGS } from "@/lib/guests/profile";
 import type { GuestWithContext, MessageStatus, RsvpStatus, SeatingConstraintRow, SessionRow } from "@/lib/types";
 import { Badge, Button, Input, Select, Textarea } from "@/components/ui";
 import { addConstraint, deleteConstraint } from "../seating/actions";
-import { addPerson, confirmFinalCount, deleteGuest, deleteInvitation, setRsvp, updateGuest, updateInvitation } from "./actions";
+import { isInvitedTo } from "@/lib/sessions";
+import { addPerson, confirmFinalCount, deleteGuest, deleteInvitation, setInvites, setRsvp, updateGuest, updateInvitation } from "./actions";
 
 export interface HouseholdInfo { id: string; name: string; token: string; side: string | null; tags: string[]; notes: string | null }
 
@@ -58,6 +59,12 @@ export function GuestList(p: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(guests.length === 0);
   const [pending, start] = useTransition();
+  // Events only some guests are invited to (Shabbat, welcome party…): filter by them and invite in bulk.
+  const chosenOnly = p.sessions.filter((s) => !s.invite_all);
+  const [ev, setEv] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkEv, setBulkEv] = useState("");
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
 
   const invs = useMemo(() => buildInvitations(p.households, guests), [p.households, guests]);
   const counts = useMemo(() => {
@@ -73,16 +80,30 @@ export function GuestList(p: Props) {
     const t = q.trim().toLowerCase();
     return invs.filter((i) =>
       (!t || `${i.h.name} ${i.people.map(fullName).join(" ")} ${i.email ?? ""} ${i.phone ?? ""} ${i.h.tags.join(" ")} ${i.h.side ?? ""}`.toLowerCase().includes(t)) &&
-      (filter === "all" || i.status === filter),
+      (filter === "all" || i.status === filter) &&
+      (!ev || i.people.some((g) => isInvitedTo(g, ev))),
     ).sort((a, b) => a.h.name.localeCompare(b.h.name));
-  }, [invs, q, filter]);
+  }, [invs, q, filter, ev]);
+
+  const togglePick = (id: string) => setPicked((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  function bulk(invited: boolean) {
+    const sid = bulkEv || chosenOnly[0]?.id;
+    if (!sid) return;
+    const ids = invs.filter((i) => picked.has(i.h.id)).flatMap((i) => i.people.map((g) => g.id));
+    const name = p.sessions.find((s) => s.id === sid)?.name ?? "the event";
+    start(async () => {
+      const r = await setInvites(eventId, sid, ids, invited);
+      setBulkMsg(r?.ok ? `${picked.size} ${picked.size === 1 ? "invitation" : "invitations"} ${invited ? "invited to" : "taken off"} ${name}.` : r?.message ?? "Couldn’t save");
+      if (r?.ok) setPicked(new Set());
+    });
+  }
 
   function exportCsv() {
     const data = rows.flatMap((i) => i.people.map((g) => ({
       invitation: i.h.name, first_name: g.first_name, last_name: g.last_name ?? "", child: g.is_child ? "yes" : "",
       email: i.email ?? "", phone: i.phone ?? "", side: i.h.side ?? "", status: guestStatus(g), dietary: g.dietary ?? "",
       tags: [...new Set([...i.h.tags, ...g.tags])].join(", "), needs: g.needs.map(needLabel).join(", "), table: p.tableOf[g.id] ?? "",
-      ...Object.fromEntries(p.sessions.map((s) => [s.name, g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending"])),
+      ...Object.fromEntries(p.sessions.map((s) => [s.name, !isInvitedTo(g, s.id) ? "not invited" : g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending"])),
       rsvp_link: p.rsvpBase + i.h.token,
     })));
     const blob = new Blob(["\ufeff" + Papa.unparse(data)], { type: "text/csv;charset=utf-8" });
@@ -139,22 +160,56 @@ export function GuestList(p: Props) {
       <section className="rounded-3xl border border-stone-200 bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 p-4">
           <Input placeholder="Search invitations, names, emails…" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-48 flex-1 rounded-full" />
+          {chosenOnly.length > 0 && (
+            <Select value={ev} onChange={(e) => setEv(e.target.value)} className="w-auto rounded-full" aria-label="Filter by event">
+              <option value="">All events</option>
+              {chosenOnly.map((s) => <option key={s.id} value={s.id}>Invited to {s.name}</option>)}
+            </Select>
+          )}
           <Button variant="secondary" onClick={exportCsv}>Export</Button>
           {canEdit && <Button onClick={() => setShowAdd((s) => !s)}>{showAdd ? "Close" : "+ Add invitation"}</Button>}
         </div>
         {showAdd && <div className="border-b border-stone-100 bg-stone-50 p-4 sm:p-6">{p.addPanel}</div>}
+        {canEdit && chosenOnly.length > 0 && (picked.size > 0 || bulkMsg) && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 bg-marigold/10 px-4 py-3 text-sm">
+            {picked.size > 0 ? (
+              <>
+                <span className="font-medium">{picked.size} selected</span>
+                <Select value={bulkEv || chosenOnly[0].id} onChange={(e) => setBulkEv(e.target.value)} className="w-auto rounded-full" aria-label="Event">
+                  {chosenOnly.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </Select>
+                <Button size="sm" disabled={pending} onClick={() => bulk(true)}>Invite</Button>
+                <Button size="sm" variant="secondary" disabled={pending} onClick={() => bulk(false)}>Take off</Button>
+                <button className="ml-auto text-xs underline" onClick={() => setPicked(new Set())}>Clear</button>
+              </>
+            ) : <span className="text-emerald-800">{bulkMsg}</span>}
+            {picked.size > 0 && <button className="text-xs underline" onClick={() => setPicked(new Set(rows.map((i) => i.h.id)))}>Select all {rows.length} shown</button>}
+          </div>
+        )}
         <ul className="divide-y divide-stone-100">
           {rows.map((i) => {
             const kind = kindOf(i.h.name, i.people.length);
             return (
-              <li key={i.h.id}>
-                <button onClick={() => setOpen(i.h.id)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-stone-50">
+              <li key={i.h.id} className="flex items-center">
+                {canEdit && chosenOnly.length > 0 && (
+                  <label className="flex self-stretch items-center pl-4 pr-1">
+                    <input type="checkbox" checked={picked.has(i.h.id)} onChange={() => { setBulkMsg(null); togglePick(i.h.id); }} aria-label={`Select ${i.h.name}`} />
+                  </label>
+                )}
+                <button onClick={() => setOpen(i.h.id)} className="flex min-w-0 flex-1 items-center gap-3 px-5 py-3.5 text-left hover:bg-stone-50">
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{i.h.name}</div>
                     <div className="truncate text-sm text-stone-500">
                       {[kind === "family" ? `Family · ${i.people.length}` : KIND_LABEL[kind], i.h.side && `${i.h.side}'s side`, i.email, i.phone].filter(Boolean).join(" · ")}
                       {!i.email && !i.phone && <span className="text-amber-700"> · no email or phone yet</span>}
                     </div>
+                    {chosenOnly.some((s) => i.people.some((g) => isInvitedTo(g, s.id))) && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {chosenOnly.filter((s) => i.people.some((g) => isInvitedTo(g, s.id))).map((s) => (
+                          <span key={s.id} className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">{s.name}</span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${i.status === "coming" ? "bg-emerald-700 text-white" : i.status === "declined" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
                     {i.status === "coming" ? (i.people.length > 1 ? `${i.coming} of ${i.people.length} coming` : "Coming") : i.status === "declined" ? "Not coming" : "Waiting"}
@@ -189,6 +244,9 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
   const copy = (k: string, text: string) => { navigator.clipboard.writeText(text); setCopied(k); setTimeout(() => setCopied(null), 1500); };
   const chip = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-xs transition ${on ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:border-stone-500"}`;
   const msgs = lastMessage[inv.contactId ?? ""] ?? {};
+  const chosenOnly = sessions.filter((s) => !s.invite_all);
+  const everyone = (sid: string) => inv.people.every((g) => isInvitedTo(g, sid));
+  const someone = (sid: string) => inv.people.some((g) => isInvitedTo(g, sid));
   const allTags = [...new Set([...SUGGESTED_TAGS, ...h.tags])];
 
   return (
@@ -215,6 +273,22 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
             </div>
           </section>
 
+          {chosenOnly.length > 0 && (
+            <section>
+              <h3 className="mb-1 text-sm font-semibold">Invited to</h3>
+              <p className="mb-2 text-xs text-stone-500">
+                {sessions.filter((s) => s.invite_all).map((s) => s.name).join(", ") || "Open events"} {sessions.some((s) => s.invite_all) && "(everyone) ·"} tick the other events for this invitation.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {chosenOnly.map((s) => (
+                  <button key={s.id} disabled={!canEdit} onClick={() => run(() => setInvites(eventId, s.id, inv.people.map((g) => g.id), !everyone(s.id)))} className={chip(everyone(s.id))}>
+                    {everyone(s.id) ? "✓ " : ""}{s.name}{someone(s.id) && !everyone(s.id) ? " (some)" : ""}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section>
             <h3 className="mb-2 text-sm font-semibold">People &amp; RSVP</h3>
             <ul className="space-y-3">
@@ -228,7 +302,7 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
                     )}
                   </div>
                   <div className="mt-2 space-y-1.5">
-                    {sessions.map((s) => {
+                    {sessions.filter((s) => isInvitedTo(g, s.id)).map((s) => {
                       const st = g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending";
                       return (
                         <div key={s.id} className="flex flex-wrap items-center justify-between gap-1">
@@ -247,6 +321,11 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-stone-500">
                     <label className="flex items-center gap-1"><input type="checkbox" defaultChecked={g.is_child} disabled={!canEdit} onChange={(e) => run(() => updateGuest(eventId, { id: g.id, is_child: e.target.checked }))} /> Child</label>
                     {tableOf[g.id] && <span>Table {tableOf[g.id]}</span>}
+                    {inv.people.length > 1 && chosenOnly.filter((s) => someone(s.id)).map((s) => (
+                      <label key={s.id} className="flex items-center gap-1">
+                        <input type="checkbox" checked={isInvitedTo(g, s.id)} disabled={!canEdit} onChange={(e) => run(() => setInvites(eventId, s.id, [g.id], e.target.checked))} /> {s.name}
+                      </label>
+                    ))}
                     <button onClick={() => setMore(more === g.id ? null : g.id)} className="underline">{more === g.id ? "Less" : "Allergies, needs, seating…"}</button>
                   </div>
                   {more === g.id && <PersonMore eventId={eventId} g={g} guests={guests} constraints={constraints} canEdit={canEdit} canEditSeating={canEditSeating} run={run} />}
