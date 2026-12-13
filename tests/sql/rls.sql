@@ -190,14 +190,17 @@ reset role;
 set role authenticated;
 -- Per-session invitations
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+-- its own invitation, so earlier blocks can't remove it
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000005e5', 'e0000000-0000-0000-0000-00000000000a', 'Fam Shabbat');
+insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000005e5', 'Invitada Shabbat');
 insert into event_sessions (id, event_id, name, invite_all) values ('5e550000-0000-0000-0000-00000000000a', 'e0000000-0000-0000-0000-00000000000a', 'Shabbat dinner', false);
 insert into event_sessions (event_id, name) values ('e0000000-0000-0000-0000-00000000000a', 'Wedding');
 select assert((select invite_all from event_sessions where name = 'Wedding'), 'sessions are open to everyone unless chosen otherwise');
-select assert(is_invited((select id from event_sessions where name = 'Wedding'), (select id from guests where household_id = 'a0000000-0000-0000-0000-00000000000a' limit 1)), 'everyone is invited to an open session');
+select assert(is_invited((select id from event_sessions where name = 'Wedding'), (select id from guests where household_id = 'a0000000-0000-0000-0000-0000000005e5' limit 1)), 'everyone is invited to an open session');
 insert into session_invites (session_id, guest_id, event_id)
-  select '5e550000-0000-0000-0000-00000000000a', id, event_id from guests where household_id = 'a0000000-0000-0000-0000-00000000000a';
-select assert(is_invited('5e550000-0000-0000-0000-00000000000a', (select id from guests where household_id = 'a0000000-0000-0000-0000-00000000000a' limit 1)), 'an invited guest is invited');
-insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-00000000000a', 'Primo');
+  select '5e550000-0000-0000-0000-00000000000a', id, event_id from guests where household_id = 'a0000000-0000-0000-0000-0000000005e5';
+select assert(is_invited('5e550000-0000-0000-0000-00000000000a', (select id from guests where household_id = 'a0000000-0000-0000-0000-0000000005e5' limit 1)), 'an invited guest is invited');
+insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-0000000005e5', 'Primo');
 select assert(is_invited('5e550000-0000-0000-0000-00000000000a', (select id from guests where first_name = 'Primo')), 'someone added to the invitation inherits its events');
 do $$ begin
   insert into session_invites (session_id, guest_id, event_id)
