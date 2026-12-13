@@ -2,6 +2,7 @@
 import { requireEvent } from "@/lib/auth";
 import { loadGuests, loadSessions } from "@/lib/data";
 import { householdsWithoutContact } from "@/lib/guests/contact";
+import { findDuplicates, pairKey } from "@/lib/guests/duplicates";
 import { guestStatus } from "@/lib/messaging/audience";
 import { daysBetween, nowIn } from "@/lib/planner";
 import { ringoGreeting, ringoProgress, ringoSteps, stepsFor, type RingoMood, type RingoStep } from "@/lib/ringo";
@@ -22,13 +23,14 @@ export interface RingoState {
 export async function loadRingo(eventId: string): Promise<RingoState | null> {
   try {
     const { supabase, event, access } = await requireEvent(eventId);
-    const [guests, sessions, { data: site }, { count: messagesSent }, { count: timelineItems }, { data: tables }] = await Promise.all([
+    const [guests, sessions, { data: site }, { count: messagesSent }, { count: timelineItems }, { data: tables }, { data: notDup }] = await Promise.all([
       loadGuests(supabase, eventId),
       loadSessions(supabase, eventId),
       supabase.from("event_sites").select("published,sections").eq("event_id", eventId).maybeSingle(),
       supabase.from("messages").select("id", { count: "exact", head: true }).eq("event_id", eventId),
       supabase.from("timeline_items").select("id", { count: "exact", head: true }).eq("event_id", eventId),
       supabase.from("seating_tables").select("capacity, layout:venue_layouts!inner(session_id)").eq("event_id", eventId).is("layout.session_id", null),
+      supabase.from("guest_not_duplicates").select("guest_a,guest_b").eq("event_id", eventId),
     ]);
     const today = nowIn(safeTimeZone(event.timezone)).day;
     const steps = ringoSteps({
@@ -38,6 +40,7 @@ export async function loadRingo(eventId: string): Promise<RingoState | null> {
       site: site ? { published: site.published, sections: parseSections(site.sections) } : null,
       guests: guests.length,
       householdsNoContact: householdsWithoutContact(guests),
+      duplicates: findDuplicates(guests, new Set((notDup ?? []).map((d) => pairKey(d.guest_a, d.guest_b)))).length,
       attending: guests.filter((g) => guestStatus(g) === "yes").length,
       chairs: (tables ?? []).reduce((a, t) => a + t.capacity, 0),
       tables: tables?.length ?? 0,

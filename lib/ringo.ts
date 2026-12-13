@@ -12,6 +12,8 @@ export interface RingoFacts {
   site: { published: boolean; sections: SiteSection[] } | null;
   guests: number;
   householdsNoContact: number;
+  /** Possible duplicate guests nobody has reviewed yet. */
+  duplicates?: number;
   attending: number;
   chairs: number;
   tables: number;
@@ -90,6 +92,10 @@ export function ringoSteps(f: RingoFacts): RingoStep[] {
   add({ id: "contacts", area: "guests", label: "A contact for every invitation", done: f.guests > 0 && f.householdsNoContact === 0, path: "/guests", cta: "Add contacts",
     say: f.householdsNoContact === 1 ? "One invitation has no email or phone, so it can't be sent. Add one for someone in it."
       : `${f.householdsNoContact} invitations have no email or phone, so they can't be sent. One per invitation is enough.` });
+
+  if (f.duplicates) add({ id: "duplicates", area: "guests", label: "No duplicate guests", done: false, path: "/guests", cta: "Review",
+    say: f.duplicates === 1 ? "It looks like someone was added twice. Have a look — keep one, or tell me they're different people."
+      : `${f.duplicates} guests look like they were added twice. Have a look — keep one of each, or tell me they're different people.` });
 
   add({ id: "send", area: "messages", label: "Invitations sent", done: f.messagesSent > 0, path: "/messages", cta: "Send invitations",
     say: "Everything's in place — send the invitations! Each family gets its own link by WhatsApp or email." });

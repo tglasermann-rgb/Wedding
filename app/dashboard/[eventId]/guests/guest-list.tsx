@@ -29,6 +29,9 @@ interface Props {
   inviteBase: string;
   finalCount: { due: string | null; count: number | null; at: string | null };
   addPanel: ReactNode;
+  /** Shown above the list (possible duplicates) and below it (recently deleted). */
+  top?: ReactNode;
+  bottom?: ReactNode;
 }
 
 type InvStatus = "coming" | "waiting" | "declined";
@@ -159,6 +162,7 @@ export function GuestList(p: Props) {
         </section>
       </div>
 
+      {p.top}
       <section className="rounded-3xl border border-stone-200 bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 p-4">
           <Input placeholder="Search invitations, names, emails…" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-48 flex-1 rounded-full" />
@@ -225,6 +229,7 @@ export function GuestList(p: Props) {
         {rows.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{invs.length ? "No invitations match." : "No invitations yet — add your first one above."}</p>}
       </section>
 
+      {p.bottom}
       {selected && <InvitationDrawer {...p} inv={selected} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -300,7 +305,7 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
                     <Input defaultValue={g.first_name} disabled={!canEdit} aria-label="First name" className="min-w-0 flex-1" onBlur={(e) => e.target.value.trim() && e.target.value !== g.first_name && run(() => updateGuest(eventId, { id: g.id, first_name: e.target.value.trim() }))} />
                     <Input defaultValue={g.last_name ?? ""} disabled={!canEdit} aria-label="Last name" placeholder="Last name" className="min-w-0 flex-1" onBlur={(e) => e.target.value !== (g.last_name ?? "") && run(() => updateGuest(eventId, { id: g.id, last_name: e.target.value || null }))} />
                     {canEdit && inv.people.length > 1 && (
-                      <button onClick={() => confirm(`Remove ${fullName(g)} from this invitation?`) && run(() => deleteGuest(eventId, g.id))} className="shrink-0 rounded-full px-2 text-lg text-stone-400 hover:text-red-600" aria-label={`Remove ${fullName(g)}`}>×</button>
+                      <button onClick={() => confirm(`Remove ${fullName(g)} from this invitation? You can restore them from “Recently deleted” for 30 days.`) && run(() => deleteGuest(eventId, g.id))} className="shrink-0 rounded-full px-2 text-lg text-stone-400 hover:text-red-600" aria-label={`Remove ${fullName(g)}`}>×</button>
                     )}
                   </div>
                   <div className="mt-2 space-y-1.5">
@@ -365,7 +370,7 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
           <section className="flex flex-wrap gap-2 border-t border-stone-100 pt-4">
             <Button variant="secondary" onClick={() => copy("invite", inviteBase + h.token)}>{copied === "invite" ? "Copied!" : "Copy invitation link"}</Button>
             <Button variant="secondary" onClick={() => copy("rsvp", rsvpBase + h.token)}>{copied === "rsvp" ? "Copied!" : "Copy RSVP link"}</Button>
-            {canEdit && <Button variant="danger" onClick={() => { if (confirm(`Delete the invitation “${h.name}” and everyone on it?`)) start(async () => { await deleteInvitation(eventId, h.id); onClose(); }); }}>Delete invitation</Button>}
+            {canEdit && <Button variant="danger" onClick={() => { if (confirm(`Delete the invitation “${h.name}” and everyone on it? You can restore it from “Recently deleted” for 30 days.`)) start(async () => { await deleteInvitation(eventId, h.id); onClose(); }); }}>Delete invitation</Button>}
           </section>
         </div>
       </aside>
