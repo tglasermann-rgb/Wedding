@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
-import { groupHouseholds, normalizePhone, type ImportRow } from "@/lib/guests/import";
+import { eventsFor, groupHouseholds, matchEvents, normalizePhone, type ImportRow } from "@/lib/guests/import";
 import { invitationGuests, invitationName, newInvitationSchema, type NewInvitation } from "@/lib/guests/invitation";
 import type { ActionState } from "@/components/action-form";
 
@@ -115,7 +115,10 @@ export async function importGuests(eventId: string, rows: ImportRow[]): Promise<
     await checkGuestLimit(supabase, eventId, event.limits.max_guests, rows.length);
     const { data: existing } = await supabase.from("households").select("id,name").eq("event_id", eventId);
     const byName = new Map((existing ?? []).map((h) => [h.name.trim().toLowerCase(), h.id]));
-    let created = 0, guests = 0;
+    // Only events with a guest list need rows; events open to everyone already include them.
+    const { data: sessions } = await supabase.from("event_sessions").select("id,name,invite_all").eq("event_id", eventId);
+    const chosen = new Set((sessions ?? []).filter((x) => !x.invite_all).map((x) => x.id));
+    let created = 0, guests = 0, invites = 0;
     for (const h of groupHouseholds(rows)) {
       let id = byName.get(h.name.trim().toLowerCase());
       if (!id) {
@@ -127,15 +130,26 @@ export async function importGuests(eventId: string, rows: ImportRow[]): Promise<
       // One email and one phone per invitation: the first ones found in the sheet, kept on its first person.
       const email = h.guests.find((g) => g.email)?.email ?? null;
       const phone = h.guests.find((g) => g.phone)?.phone ?? null;
-      const { error } = await supabase.from("guests").insert(h.guests.map((g, i) => ({
+      const { data: added, error } = await supabase.from("guests").insert(h.guests.map((g, i) => ({
         event_id: eventId, household_id: id, first_name: g.first_name, last_name: g.last_name, is_child: g.is_child,
         email: i === 0 ? email : null, phone: i === 0 ? phone : null,
-      })));
+      }))).select("id");
       if (error) throw error;
+      // The "events" column: who is invited to which event.
+      const rowsToInvite = h.guests.flatMap((g, i) => {
+        const gid = added?.[i]?.id;
+        if (!gid) return [];
+        return matchEvents(eventsFor(g, h), sessions ?? []).ids.filter((sid) => chosen.has(sid)).map((session_id) => ({ session_id, guest_id: gid, event_id: eventId }));
+      });
+      if (rowsToInvite.length) {
+        const { error: iErr } = await supabase.from("session_invites").upsert(rowsToInvite, { ignoreDuplicates: true });
+        if (iErr) throw iErr;
+        invites += rowsToInvite.length;
+      }
       guests += h.guests.length;
     }
     revalidatePath(path(eventId));
-    return { ok: true, message: `Imported ${guests} people into ${created} new invitations.` };
+    return { ok: true, message: `Imported ${guests} people into ${created} new invitations.${invites ? ` Added ${invites} event invitations.` : ""}` };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

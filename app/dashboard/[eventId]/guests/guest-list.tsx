@@ -103,6 +103,8 @@ export function GuestList(p: Props) {
       invitation: i.h.name, first_name: g.first_name, last_name: g.last_name ?? "", child: g.is_child ? "yes" : "",
       email: i.email ?? "", phone: i.phone ?? "", side: i.h.side ?? "", status: guestStatus(g), dietary: g.dietary ?? "",
       tags: [...new Set([...i.h.tags, ...g.tags])].join(", "), needs: g.needs.map(needLabel).join(", "), table: p.tableOf[g.id] ?? "",
+      // Which events this person is invited to, in the format the import reads back.
+      ...(p.sessions.length > 1 ? { events: p.sessions.filter((s) => isInvitedTo(g, s.id)).map((s) => s.name).join(", ") } : {}),
       ...Object.fromEntries(p.sessions.map((s) => [s.name, !isInvitedTo(g, s.id) ? "not invited" : g.rsvps.find((r) => r.session_id === s.id)?.status ?? "pending"])),
       rsvp_link: p.rsvpBase + i.h.token,
     })));
