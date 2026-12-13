@@ -4,9 +4,9 @@ import { invitationGuests, invitationName, TITLES, type InvitationKind } from "@
 import { addInvitation } from "./actions";
 
 const KINDS: { k: InvitationKind; label: string; hint: string; icon: string }[] = [
-  { k: "single", label: "One person", hint: "Mr Tomas Glasermann", icon: "👤" },
-  { k: "couple", label: "A couple", hint: "Tomas & Daniela Glasermann", icon: "👫" },
-  { k: "family", label: "A family", hint: "Mr Tomas Glasermann and Family", icon: "👨‍👩‍👧" },
+  { k: "single", label: "One person", hint: "Mr Mateo Rivera", icon: "👤" },
+  { k: "couple", label: "A couple", hint: "Mateo & Lucía Rivera", icon: "👫" },
+  { k: "family", label: "A family", hint: "Mr Mateo Rivera and Family", icon: "👨‍👩‍👧" },
 ];
 const input = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-stone-500 focus:outline-none";
 const label = "mb-1 block text-xs font-medium text-stone-600";
@@ -58,15 +58,15 @@ export function AddInvitation({ eventId }: { eventId: string }) {
             </select>
           </label>
         ) : <span className="hidden sm:block" />}
-        <label><span className={label}>{kind === "couple" ? "First person · first name" : "First name"}</span><input required value={f.first} onChange={(e) => set({ first: e.target.value })} className={input} placeholder="Tomas" /></label>
-        <label><span className={label}>Last name</span><input value={f.last} onChange={(e) => set({ last: e.target.value })} className={input} placeholder="Glasermann" /></label>
+        <label><span className={label}>{kind === "couple" ? "First person · first name" : "First name"}</span><input required value={f.first} onChange={(e) => set({ first: e.target.value })} className={input} placeholder="Mateo" /></label>
+        <label><span className={label}>Last name</span><input value={f.last} onChange={(e) => set({ last: e.target.value })} className={input} placeholder="Rivera" /></label>
       </div>
 
       {kind === "couple" && (
         <div className="grid gap-3 sm:grid-cols-[90px_1fr_1fr]">
           <span className="hidden sm:block" />
-          <label><span className={label}>Second person · first name</span><input required value={f.first2} onChange={(e) => set({ first2: e.target.value })} className={input} placeholder="Daniela" /></label>
-          <label><span className={label}>Last name <span className="font-normal text-stone-400">(leave empty if the same)</span></span><input value={f.last2} onChange={(e) => set({ last2: e.target.value })} className={input} placeholder={f.last || "Cohen"} /></label>
+          <label><span className={label}>Second person · first name</span><input required value={f.first2} onChange={(e) => set({ first2: e.target.value })} className={input} placeholder="Lucía" /></label>
+          <label><span className={label}>Last name <span className="font-normal text-stone-400">(leave empty if the same)</span></span><input value={f.last2} onChange={(e) => set({ last2: e.target.value })} className={input} placeholder={f.last || "Morales"} /></label>
         </div>
       )}
 
@@ -76,20 +76,20 @@ export function AddInvitation({ eventId }: { eventId: string }) {
             <input type="number" min={Math.max(1, members.length + 1)} max={20} value={f.size} onChange={(e) => set({ size: Number(e.target.value) || 1 })} className={input} />
           </label>
           <label><span className={label}>Their names <span className="font-normal text-stone-400">(optional — one per line; they can also add them when they RSVP)</span></span>
-            <textarea rows={2} value={f.members} onChange={(e) => set({ members: e.target.value })} className={input} placeholder={"Daniela Glasermann\nSofia Glasermann"} />
+            <textarea rows={2} value={f.members} onChange={(e) => set({ members: e.target.value })} className={input} placeholder={"Lucía Rivera\nSofia Rivera"} />
           </label>
         </div>
       )}
 
       <label className="block"><span className={label}>Name on the invitation <span className="font-normal text-stone-400">— written on the envelope; you can change it</span></span>
-        <input value={shown} onChange={(e) => setName(e.target.value)} className={`${input} font-medium`} placeholder="Mr Tomas Glasermann" />
+        <input value={shown} onChange={(e) => setName(e.target.value)} className={`${input} font-medium`} placeholder="Mr Mateo Rivera" />
       </label>
       {name !== null && name !== auto && auto && (
         <button type="button" onClick={() => setName(null)} className="-mt-2 text-xs text-stone-500 underline">Use “{auto}”</button>
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label><span className={label}>Email</span><input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} className={input} placeholder="tomas@mail.com" /></label>
+        <label><span className={label}>Email</span><input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} className={input} placeholder="mateo@mail.com" /></label>
         <label><span className={label}>Mobile (WhatsApp)</span><input type="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} className={input} placeholder="+57 300 123 4567" /></label>
         <label><span className={label}>Whose side <span className="font-normal text-stone-400">(optional)</span></span><input value={f.side} onChange={(e) => set({ side: e.target.value })} className={input} placeholder="Bride / Groom" /></label>
       </div>
