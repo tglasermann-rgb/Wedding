@@ -21,9 +21,9 @@ const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").t
 
 /**
  * The name written on the invitation:
- *  single  → "Mr Tomas Glasermann"
- *  couple  → "Tomas & Daniela Glasermann" (same last name) or "Tomas Glasermann & Daniela Cohen"
- *  family  → "Mr Tomas Glasermann and Family"
+ *  single  → "Mr Mateo Rivera"
+ *  couple  → "Mateo & Lucía Rivera" (same last name) or "Mateo Rivera & Lucía Morales"
+ *  family  → "Mr Mateo Rivera and Family"
  */
 export function invitationName(p: InvitationPeople): string {
   const title = clean(p.title);
