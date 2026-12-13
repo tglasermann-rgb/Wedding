@@ -1,0 +1,16 @@
+/* Ringo, the setup guide. */
+.ringo-eyes { transform-box: fill-box; transform-origin: center; animation: ringo-blink 5s infinite; }
+@keyframes ringo-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.ringo-gem { transform-box: fill-box; transform-origin: center; animation: ringo-shine 3.5s ease-in-out infinite; }
+@keyframes ringo-shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.15) drop-shadow(0 0 2px #fff); } }
+.ringo-sparkles { animation: ringo-twinkle 1.2s ease-in-out infinite alternate; }
+@keyframes ringo-twinkle { from { opacity: .35; } to { opacity: 1; } }
+.ringo-float { animation: ringo-float 3s ease-in-out infinite; }
+@keyframes ringo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.ringo-hop { animation: ringo-hop .7s cubic-bezier(.3, 1.6, .5, 1) 2; }
+@keyframes ringo-hop { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-10px) rotate(-8deg); } 70% { transform: translateY(0) rotate(6deg); } }
+.ringo-panel { animation: ringo-panel .25s cubic-bezier(.2, .8, .2, 1); transform-origin: bottom right; }
+@keyframes ringo-panel { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ringo-eyes, .ringo-gem, .ringo-sparkles, .ringo-float, .ringo-hop, .ringo-panel { animation: none; }
+}
