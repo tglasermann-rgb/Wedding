@@ -50,8 +50,9 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
     supabase.from("messages").select("channel,status,sent_at,delivered_at,opened_at,replied_at").eq("event_id", eventId),
     supabase.from("tasks").select("*").eq("event_id", eventId).is("done_at", null).order("due_date", { nullsFirst: false }).limit(200),
     supabase.from("timeline_items").select("*").eq("event_id", eventId).order("start_time"),
-    supabase.from("seat_assignments").select("guest_id").eq("event_id", eventId),
-    supabase.from("seating_tables").select("capacity").eq("event_id", eventId),
+    // The main floor plan only: plans for other events (a Shabbat dinner…) would count people twice.
+    supabase.from("seat_assignments").select("guest_id, layout:venue_layouts!inner(session_id)").eq("event_id", eventId).is("layout.session_id", null),
+    supabase.from("seating_tables").select("capacity, layout:venue_layouts!inner(session_id)").eq("event_id", eventId).is("layout.session_id", null),
     supabase.from("event_sites").select("published").eq("event_id", eventId).maybeSingle(),
     loadActivity(supabase, eventId),
   ]);

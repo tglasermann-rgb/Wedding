@@ -215,4 +215,37 @@ end $$;
 reset role;
 select assert(not is_invited('5e550000-0000-0000-0000-00000000000a', (select id from guests where event_id = 'e0000000-0000-0000-0000-00000000000b' limit 1)), 'a guest who is not listed is not invited');
 
+-- Seating and check-in per event
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into venue_layouts (id, event_id, name, session_id) values
+  ('5e550000-0000-0000-0000-0000000000f1', 'e0000000-0000-0000-0000-00000000000a', 'Shabbat room', '5e550000-0000-0000-0000-00000000000a');
+select assert((select session_id from venue_layouts where id = '5e550000-0000-0000-0000-0000000000f1') = '5e550000-0000-0000-0000-00000000000a', 'a floor plan can belong to one event');
+select assert((select count(*) from venue_layouts where event_id = 'e0000000-0000-0000-0000-00000000000a' and session_id is null) >= 1, 'existing floor plans stay the main plan');
+do $$ begin
+  insert into venue_layouts (event_id, name, session_id) values ('e0000000-0000-0000-0000-00000000000b', 'Ajena', '5e550000-0000-0000-0000-00000000000a');
+  raise exception 'ASSERT FAILED: a plan used another celebration''s event';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+insert into session_checkins (session_id, guest_id, event_id)
+  select '5e550000-0000-0000-0000-00000000000a', id, event_id from guests where first_name = 'Invitada Shabbat';
+select assert((select count(*) from session_checkins) = 1, 'check-in member checks a guest in at one event');
+select assert((select checked_in_at from guests where first_name = 'Invitada Shabbat') is null, 'an event check-in leaves the general check-in alone');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select assert((select count(*) from session_checkins) = 0, 'other events cannot see the arrivals');
+reset role;
+select from (select set_config('test.primo', id::text, false) from guests where first_name = 'Primo') x;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  insert into session_checkins (session_id, guest_id, event_id)
+    values ('5e550000-0000-0000-0000-00000000000a', current_setting('test.primo')::uuid, 'e0000000-0000-0000-0000-00000000000a');
+  raise exception 'ASSERT FAILED: an outsider checked a guest in';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+delete from event_sessions where id = '5e550000-0000-0000-0000-00000000000a';
+select assert((select session_id from venue_layouts where id = '5e550000-0000-0000-0000-0000000000f1') is null, 'deleting an event keeps its floor plan as a main plan');
+select assert((select count(*) from session_checkins) = 0, 'deleting an event clears its arrivals');
+reset role;
+
 select 'ALL RLS TESTS PASSED' as result;

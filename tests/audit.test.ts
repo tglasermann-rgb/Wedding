@@ -18,6 +18,8 @@ group("audit sentences", () => {
     expect(describe(row({ op: "update", changes: { email: ["a@x.com", "b@x.com"], first_name: ["Ana", "Anna"] } }))).toBe("changed guest Ana Ruiz (email, first name)");
     expect(describe(row({ op: "delete", table_name: "tasks", label: "Book the band" }))).toBe("deleted task Book the band");
     expect(describe(row({ table_name: "session_invites" }))).toBe("invited Ana Ruiz to an event");
+    expect(describe(row({ table_name: "session_checkins" }))).toBe("checked Ana Ruiz in at an event");
+    expect(describe(row({ table_name: "session_checkins", op: "delete" }))).toBe("undid the check-in of Ana Ruiz at an event");
     expect(describe(row({ table_name: "seat_assignments", label: "Ana Ruiz → Mesa 3" }))).toBe("seated Ana Ruiz → Mesa 3");
     expect(describe(row({ table_name: "rsvp_responses", op: "update", label: "Ana Ruiz: yes" }))).toBe("set the RSVP of Ana Ruiz: yes");
   });

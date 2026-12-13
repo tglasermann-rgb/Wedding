@@ -7,11 +7,14 @@ import { PrintButton } from "./print-button";
 
 const VIEWS = [["floor", "Floor plan"], ["chart", "Seating chart"], ["escort", "Escort cards"]] as const;
 
-export default async function SeatingPrint({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ view?: string }> }) {
+export default async function SeatingPrint({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ view?: string; plan?: string }> }) {
   const { eventId } = await params;
-  const view = (await searchParams).view ?? "floor";
+  const sp = await searchParams;
+  const view = sp.view ?? "floor";
   const { supabase, event } = await requireEvent(eventId, { area: "seating" });
-  const { data: layout } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").limit(1).maybeSingle<LayoutRow>();
+  const { data: layouts } = await supabase.from("venue_layouts").select("*").eq("event_id", eventId).order("created_at").returns<LayoutRow[]>();
+  const layout = layouts?.find((l) => l.id === sp.plan) ?? layouts?.[0];
+  const q = layout && layout.id !== layouts?.[0]?.id ? `&plan=${layout.id}` : "";
   if (!layout) return <p>No floor plan yet.</p>;
   const plan = await loadPlan(supabase, layout);
   const title = event.hosts ?? event.title;
@@ -22,11 +25,11 @@ export default async function SeatingPrint({ params, searchParams }: { params: P
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 rounded-full bg-stone-100 p-1 text-sm">
           {VIEWS.map(([k, l]) => (
-            <Link key={k} href={`?view=${k}`} className={`rounded-full px-4 py-1.5 ${view === k ? "bg-stone-900 text-white" : "text-stone-600"}`}>{l}</Link>
+            <Link key={k} href={`?view=${k}${q}`} className={`rounded-full px-4 py-1.5 ${view === k ? "bg-stone-900 text-white" : "text-stone-600"}`}>{l}</Link>
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <Link href={`/dashboard/${eventId}/seating`} className="text-sm underline">Back to the editor</Link>
+          <Link href={`/dashboard/${eventId}/seating${q ? `?${q.slice(1)}` : ""}`} className="text-sm underline">Back to the editor</Link>
           <PrintButton />
         </div>
       </div>

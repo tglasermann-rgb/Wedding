@@ -9,6 +9,8 @@ export interface ActivityItem {
   name: string;
   status?: RsvpStatus;
   channel?: string | null;
+  /** For a check-in at one event of the celebration: its name. */
+  where?: string;
 }
 
 const RANK: Record<RsvpStatus, number> = { yes: 3, maybe: 2, no: 1, pending: 0 };
@@ -30,7 +32,7 @@ export function collapseRsvps(rows: { guest_id: string; status: RsvpStatus; chan
 }
 
 export function activityText(a: ActivityItem) {
-  if (a.kind === "checkin") return `${a.name} arrived`;
+  if (a.kind === "checkin") return `${a.name} arrived${a.where ? ` at ${a.where}` : ""}`;
   if (a.kind === "photo") return `${a.name} shared a photo`;
   return a.status === "yes" ? `${a.name} is coming` : a.status === "no" ? `${a.name} can't make it` : a.status === "maybe" ? `${a.name} said maybe` : `${a.name} replied`;
 }
@@ -40,11 +42,13 @@ export const activityEmoji = (a: ActivityItem) =>
 
 /** Recent activity for the overview feed. */
 export async function loadActivity(sb: SupabaseClient, eventId: string, limit = 12): Promise<ActivityItem[]> {
-  const [{ data: rsvps }, { data: checkins }, { data: photos }] = await Promise.all([
+  const [{ data: rsvps }, { data: checkins }, { data: photos }, { data: sessionCheckins }] = await Promise.all([
     sb.from("rsvp_responses").select("guest_id,status,channel,responded_at,guest:guests(first_name,last_name)")
       .eq("event_id", eventId).not("responded_at", "is", null).neq("status", "pending").order("responded_at", { ascending: false }).limit(limit * 3),
     sb.from("guests").select("id,first_name,last_name,checked_in_at").eq("event_id", eventId).not("checked_in_at", "is", null).order("checked_in_at", { ascending: false }).limit(limit),
     sb.from("photos").select("id,uploader_name,created_at").eq("event_id", eventId).eq("hidden", false).order("created_at", { ascending: false }).limit(5),
+    sb.from("session_checkins").select("guest_id,session_id,checked_in_at,guest:guests(first_name,last_name),session:event_sessions(name)")
+      .eq("event_id", eventId).order("checked_in_at", { ascending: false }).limit(limit),
   ]);
   const items: ActivityItem[] = [
     ...collapseRsvps((rsvps ?? []).map((r) => ({
@@ -52,6 +56,11 @@ export async function loadActivity(sb: SupabaseClient, eventId: string, limit = 
       name: fullName(r.guest as unknown as { first_name: string; last_name: string | null }),
     }))),
     ...(checkins ?? []).map((g) => ({ id: `in-${g.id}`, kind: "checkin" as const, at: g.checked_in_at as string, name: fullName(g) })),
+    ...(sessionCheckins ?? []).map((c) => ({
+      id: `in-${c.session_id}-${c.guest_id}`, kind: "checkin" as const, at: c.checked_in_at as string,
+      name: fullName(c.guest as unknown as { first_name: string; last_name: string | null }),
+      where: (c.session as unknown as { name: string } | null)?.name,
+    })),
     ...(photos ?? []).map((p) => ({ id: `ph-${p.id}`, kind: "photo" as const, at: p.created_at, name: p.uploader_name || "A guest" })),
   ];
   return items.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, limit);

@@ -2,6 +2,7 @@
 
 import "./checkin.css";
 import { useCallback, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { RsvpStatus } from "@/lib/types";
 import { tokenFromScan } from "@/lib/pass";
 import { Icon } from "@/components/icons";
@@ -40,7 +41,15 @@ function Ring({ value, total }: { value: number; total: number }) {
   );
 }
 
-export function CheckinApp({ eventId, eventName, households: initial, canEdit }: { eventId: string; eventName: string; households: CheckinHousehold[]; canEdit: boolean }) {
+export function CheckinApp({ eventId, eventName, households: initial, canEdit, sessionId = null, sessions = [] }: {
+  eventId: string; eventName: string; households: CheckinHousehold[]; canEdit: boolean;
+  /** The event of the celebration being checked in; null is the general check-in. */
+  sessionId?: string | null;
+  /** The celebration's events, when it has more than one. */
+  sessions?: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const sessionName = sessions.find((x) => x.id === sessionId)?.name ?? null;
   const [households, setHouseholds] = useState(initial);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -66,12 +75,12 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit }:
   const onCode = useCallback((raw: string) => {
     const token = tokenFromScan(raw);
     const h = token ? households.find((x) => x.token === token) : null;
-    if (!h) { buzz([80, 60, 80]); show("bad", "This code isn’t on the guest list"); return; }
+    if (!h) { buzz([80, 60, 80]); show("bad", sessionName ? `This code isn’t on the list for ${sessionName}` : "This code isn’t on the guest list"); return; }
     buzz(40);
     setSelected(h.id);
     setQuery("");
     show("ok", h.name);
-  }, [households]);
+  }, [households, sessionName]);
 
   function save(ids: string[], on: boolean) {
     if (!canEdit || !ids.length) return;
@@ -81,7 +90,7 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit }:
     setHouseholds((hs) => hs.map((h) => ({ ...h, members: h.members.map((m) => (ids.includes(m.id) ? { ...m, checkedInAt: optimistic } : m)) })));
     if (on) buzz(30);
     startTransition(async () => {
-      const r = await setCheckedIn(eventId, ids, on);
+      const r = await setCheckedIn(eventId, ids, on, sessionId);
       if (!r.ok) { setHouseholds(before); setError(r.message ?? "Couldn’t save. Check your connection and try again."); return; }
       setHouseholds((hs) => hs.map((h) => ({ ...h, members: h.members.map((m) => (ids.includes(m.id) ? { ...m, checkedInAt: r.at } : m)) })));
     });
@@ -92,8 +101,21 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit }:
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-stone-500">{eventName}</p>
-          <h1 className="font-display text-4xl font-bold tracking-tight">Check-in</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight">Check-in{sessionName ? <span className="text-stone-400"> · {sessionName}</span> : null}</h1>
         </div>
+        {sessions.length > 0 && (
+          <label className="flex items-center gap-2 text-sm text-stone-600">
+            Checking in for
+            <select
+              value={sessionId ?? ""}
+              onChange={(e) => router.push(e.target.value ? `?s=${e.target.value}` : "?")}
+              className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-800 outline-none focus:border-marigold"
+            >
+              <option value="">Everyone (general)</option>
+              {sessions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+        )}
         {!canEdit && <p className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600">View only: ask the host for edit access to check guests in.</p>}
       </header>
 

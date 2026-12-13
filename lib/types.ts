@@ -144,6 +144,8 @@ export interface LayoutRow {
   share_token: string;
   share_enabled: boolean;
   share_seating: boolean;
+  /** The event of the celebration this plan is for; null is the main plan. */
+  session_id: string | null;
 }
 
 export interface LayoutItemRow {

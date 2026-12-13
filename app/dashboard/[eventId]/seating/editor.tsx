@@ -324,7 +324,7 @@ export function SeatingEditor(props: EditorProps) {
         </div>
         <div className="flex flex-wrap gap-2">
           {canEdit && tables.length > 0 && !proposal && <Button onClick={suggest}>✦ Suggest seating</Button>}
-          <a href={`/dashboard/${eventId}/seating/print`} className="inline-flex items-center rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50">Print / PDF</a>
+          <a href={`/dashboard/${eventId}/seating/print?plan=${layout.id}`} className="inline-flex items-center rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50">Print / PDF</a>
         </div>
       </div>
 

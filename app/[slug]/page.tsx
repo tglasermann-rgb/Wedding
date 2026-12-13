@@ -1,3 +1,4 @@
+import { PLAN_SEAT_SELECT, asPlanSeats, tableLabels } from "@/lib/seating-plans";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -56,8 +57,12 @@ async function loadPass(event: EventRow, rsvp: RsvpData): Promise<EntryPassData 
   const coming = rsvp.guests.filter((g) => Object.values(g.statuses).includes("yes"));
   if (!coming.length) return null;
   const sb = createAdminClient();
-  const { data: seats } = await sb.from("seat_assignments").select("guest_id, table:seating_tables(label)").in("guest_id", coming.map((g) => g.id));
-  const labels = [...new Set((seats ?? []).map((s) => (s.table as unknown as { label: string } | null)?.label).filter((l): l is string => !!l))];
+  const [{ data: seats }, { data: sessions }] = await Promise.all([
+    sb.from("seat_assignments").select(PLAN_SEAT_SELECT).in("guest_id", coming.map((g) => g.id)),
+    sb.from("event_sessions").select("id,name").eq("event_id", event.id),
+  ]);
+  const perGuest = tableLabels(asPlanSeats(seats), new Map((sessions ?? []).map((x) => [x.id, x.name])));
+  const labels = [...new Set(coming.flatMap((g) => perGuest.get(g.id)?.split(" · ") ?? []))];
   return {
     qr: await qrSvg(passUrl(env.appUrl(), event.slug, rsvp.token)),
     names: coming.map((g) => g.name.split(" ")[0]),

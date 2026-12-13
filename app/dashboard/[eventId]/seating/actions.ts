@@ -118,3 +118,54 @@ export async function deleteConstraint(eventId: string, id: string) {
   const { supabase } = await requireEvent(eventId, { edit: true, area: "seating" });
   await supabase.from("seating_constraints").delete().eq("id", id).eq("event_id", eventId);
 }
+
+// ---------- floor plans per event ----------
+
+const planInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  sessionId: z.string().uuid().nullable(),
+  copyFrom: z.string().uuid().nullable(),
+});
+
+/** A new floor plan, for one event of the celebration or a second main room. Optionally copies another plan's tables (not its seats). */
+export async function createPlan(eventId: string, input: z.infer<typeof planInput>): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "seating" });
+  const { name, sessionId, copyFrom } = planInput.parse(input);
+  let size: { width?: number; height?: number } = {};
+  if (copyFrom) {
+    const { data: src } = await supabase.from("venue_layouts").select("width,height").eq("id", copyFrom).eq("event_id", eventId).maybeSingle();
+    if (src) size = { width: src.width, height: src.height };
+  }
+  const { data: plan, error } = await supabase.from("venue_layouts").insert({ event_id: eventId, name, session_id: sessionId, ...size }).select("id").single();
+  if (error || !plan) return { ok: false, message: error?.message ?? "Couldn’t create the floor plan." };
+  if (copyFrom) {
+    const [{ data: tables }, { data: items }] = await Promise.all([
+      supabase.from("seating_tables").select("label,shape,capacity,x,y,rotation,preset,size_in,one_sided").eq("layout_id", copyFrom).eq("event_id", eventId),
+      supabase.from("layout_items").select("kind,label,x,y,w,h,rotation").eq("layout_id", copyFrom).eq("event_id", eventId),
+    ]);
+    if (tables?.length) await supabase.from("seating_tables").insert(tables.map((t) => ({ ...t, layout_id: plan.id, event_id: eventId })));
+    if (items?.length) await supabase.from("layout_items").insert(items.map((t) => ({ ...t, layout_id: plan.id, event_id: eventId })));
+  }
+  revalidatePath(`/dashboard/${eventId}/seating`);
+  return { ok: true, id: plan.id };
+}
+
+/** Which event a plan is for (null: the main plan). Seats stay. */
+export async function setPlanEvent(eventId: string, layoutId: string, sessionId: string | null) {
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "seating" });
+  const { error } = await supabase.from("venue_layouts").update({ session_id: z.string().uuid().nullable().parse(sessionId) }).eq("id", layoutId).eq("event_id", eventId);
+  if (error) return { ok: false, message: error.message };
+  revalidatePath(`/dashboard/${eventId}`, "layout");
+  return { ok: true };
+}
+
+/** Deletes an extra plan with its tables and seats. The first plan of an event can't be deleted. */
+export async function deletePlan(eventId: string, layoutId: string) {
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "seating" });
+  const { data: first } = await supabase.from("venue_layouts").select("id").eq("event_id", eventId).order("created_at").limit(1).maybeSingle();
+  if (!first || first.id === layoutId) return { ok: false, message: "The first floor plan can’t be deleted." };
+  const { error } = await supabase.from("venue_layouts").delete().eq("id", layoutId).eq("event_id", eventId);
+  if (error) return { ok: false, message: error.message };
+  revalidatePath(`/dashboard/${eventId}`, "layout");
+  return { ok: true };
+}
