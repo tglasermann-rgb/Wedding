@@ -12,6 +12,7 @@ import { ActivityFeed } from "@/components/live/activity-feed";
 import { SetupGuide } from "./setup-guide";
 import { Greeting } from "./greeting";
 import { safeTimeZone } from "@/lib/timezone";
+import { budgetTotals, money, upcomingPayments, type PaymentRow, type VendorRow } from "@/lib/budget";
 
 function Ring({ days, total }: { days: number; total: number }) {
   const r = 52, c = 2 * Math.PI * r;
@@ -56,6 +57,12 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
     supabase.from("event_sites").select("published").eq("event_id", eventId).maybeSingle(),
     loadActivity(supabase, eventId),
   ]);
+  // Money stays private: only members who can see the Budget tab load it.
+  const [{ data: budgetRow }, { data: vendorRows }, { data: paymentRows }] = sees("budget") ? await Promise.all([
+    supabase.from("event_budgets").select("total,currency").eq("event_id", eventId).maybeSingle(),
+    supabase.from("vendors").select("*").eq("event_id", eventId),
+    supabase.from("vendor_payments").select("*").eq("event_id", eventId),
+  ]) : [{ data: null }, { data: null }, { data: null }];
   const s = computeStats(guests, sessions, (msgs ?? []) as MessageRow[]);
   const now = nowIn(safeTimeZone(event.timezone));
   const days = event.event_date ? daysBetween(now.day, event.event_date) : null;
@@ -76,8 +83,19 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
   const pastDeadline = event.rsvp_deadline && event.rsvp_deadline < now.day;
   const countDue = event.final_count_due && !event.final_count ? daysBetween(now.day, event.final_count_due) : null;
 
+  const vendors = (vendorRows ?? []) as VendorRow[];
+  const currency = budgetRow?.currency ?? "USD";
+  const money$ = (n: number) => money(n, currency);
+  const totals = budgetTotals(budgetRow?.total ?? null, vendors, (paymentRows ?? []) as PaymentRow[]);
+  const duePayments = upcomingPayments(vendors, (paymentRows ?? []) as PaymentRow[], now.day);
+  const overduePay = duePayments.filter((p) => p.overdue);
+  const soonPay = duePayments.filter((p) => !p.overdue && p.days !== null && p.days <= 14);
+
   const needs: { text: string; href: string; tone?: "red" }[] = [];
   if (overdueTasks.length) needs.push({ text: `${overdueTasks.length} overdue task${overdueTasks.length > 1 ? "s" : ""}`, href: `${base}/tasks`, tone: "red" });
+  if (overduePay.length) needs.push({ text: `${overduePay.length} vendor payment${overduePay.length > 1 ? "s are" : " is"} overdue`, href: `${base}/budget`, tone: "red" });
+  if (soonPay.length) needs.push({ text: `${soonPay.length} vendor payment${soonPay.length > 1 ? "s" : ""} due in the next 2 weeks (${money$(soonPay.reduce((a, p) => a + Number(p.amount), 0))})`, href: `${base}/budget` });
+  if (totals.over) needs.push({ text: `Booked vendors are ${money$(totals.booked - (totals.budget ?? 0))} over budget`, href: `${base}/budget`, tone: "red" });
   if (countDue !== null && countDue <= 14) needs.push({ text: countDue < 0 ? `Final head count was due ${-countDue} days ago` : `Final head count due in ${countDue} days`, href: `${base}/guests`, tone: countDue < 0 ? "red" : undefined });
   if (waiting && pastDeadline) needs.push({ text: `${waiting} guests never replied — the RSVP deadline has passed`, href: `${base}/messages`, tone: "red" });
   else if (waiting) needs.push({ text: `${waiting} guests haven't replied yet`, href: `${base}/messages` });
@@ -203,6 +221,14 @@ export default async function Overview({ params }: { params: Promise<{ eventId: 
               })}
             </ul>
           )}
+        </Card>
+        <Card show={sees("budget") && (vendors.length > 0 || totals.budget !== null)} title="Budget" href={`${base}/budget`} cta="Budget & vendors">
+          <div className="flex items-baseline gap-2"><span className="text-4xl font-semibold tabular-nums">{money$(totals.paid)}</span><span className="text-stone-500">paid{totals.budget !== null ? ` of ${money$(totals.budget)}` : ""}</span></div>
+          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-stone-100">
+            <div className="bg-emerald-500" style={{ width: `${(totals.paid / Math.max(totals.budget ?? 0, totals.booked, 1)) * 100}%` }} />
+            <div className={totals.over ? "bg-red-400" : "bg-marigold"} style={{ width: `${(Math.max(0, totals.booked - totals.paid) / Math.max(totals.budget ?? 0, totals.booked, 1)) * 100}%` }} />
+          </div>
+          <p className="mt-3 text-sm text-stone-500">{money$(totals.booked)} booked · {money$(totals.toPay)} still to pay{duePayments[0]?.due_date ? ` · next due ${duePayments[0].due_date}` : ""}</p>
         </Card>
         <Card show={sees("timeline")} title="Day-of timeline" href={`${base}/timeline`} cta="Timeline" className="lg:col-span-1">
           {items.length === 0 ? <p className="text-sm text-stone-500">Plan the day minute by minute and share it with your vendors.</p> : (

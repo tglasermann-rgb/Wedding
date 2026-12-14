@@ -68,3 +68,13 @@ describe("Ringo and duplicates", () => {
     expect(step.path).toBe("/guests");
   });
 });
+
+describe("Ringo and the budget", () => {
+  it("suggests a budget only to members who can see it, and nags about overdue payments", () => {
+    expect(ringoSteps({ ...fresh }).some((s) => s.area === "budget")).toBe(false);
+    const steps = ringoSteps({ ...fresh, budget: { set: false, vendors: 0, overduePayments: 2 } });
+    expect(steps.find((s) => s.id === "budget")).toMatchObject({ done: false, optional: true });
+    expect(steps.find((s) => s.id === "payments")!.say).toContain("2 vendor payments");
+    expect(ringoSteps({ ...fresh, budget: { set: true, vendors: 0, overduePayments: 0 } }).find((s) => s.id === "budget")!.done).toBe(true);
+  });
+});

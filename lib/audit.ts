@@ -11,7 +11,7 @@ const NOUNS: Record<string, string> = {
   event_sessions: "event session", event_sites: "website", tasks: "task", timeline_items: "timeline item",
   message_templates: "message template", campaigns: "campaign", automations: "automation", venue_layouts: "floor plan",
   seating_tables: "table", seat_assignments: "seat", seating_constraints: "seating rule", layout_items: "floor-plan item",
-  event_members: "team member", photos: "photo",
+  event_members: "team member", photos: "photo", event_budgets: "budget", vendors: "vendor", vendor_payments: "vendor payment",
 };
 
 /** Column names as people say them. */
@@ -22,7 +22,7 @@ const FIELDS: Record<string, string> = {
   final_count_at: "final count date", final_count_due: "final count due", photos_enabled: "photos", meal_options: "meal options",
   table_id: "table", household_id: "household", starts_at: "start", venue_name: "venue", map_url: "map link", per_guest: "per guest",
   wa_template_name: "WhatsApp template", scheduled_at: "schedule", days_before: "days before", share_enabled: "sharing",
-  theme_id: "theme", seat_index: "seat",
+  theme_id: "theme", seat_index: "seat", paid_on: "paid", contact_name: "contact",
 };
 export const fieldName = (k: string) => FIELDS[k] ?? k.replace(/_/g, " ");
 

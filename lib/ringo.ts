@@ -19,6 +19,8 @@ export interface RingoFacts {
   tables: number;
   messagesSent: number;
   timelineItems: number;
+  /** Budget & vendors, when this member can see them. */
+  budget?: { set: boolean; vendors: number; overduePayments: number };
   /** Days until the event, when it has a date. */
   daysToGo: number | null;
 }
@@ -102,6 +104,14 @@ export function ringoSteps(f: RingoFacts): RingoStep[] {
 
   add({ id: "timeline", area: "timeline", label: "Run of show", done: f.timelineItems > 0, path: "/timeline", cta: "Plan the day", optional: true,
     say: "Sketch the run of the day — ceremony, dinner, first dance. You can share it with your vendors." });
+
+  if (f.budget) {
+    add({ id: "budget", area: "budget", label: "Budget", done: f.budget.set || f.budget.vendors > 0, path: "/budget", cta: "Set a budget", optional: true,
+      say: "Want to keep an eye on the money? Set a total budget and add your vendors — I'll remind you when a payment is due." });
+    if (f.budget.overduePayments) add({ id: "payments", area: "budget", label: "Vendor payments up to date", done: false, path: "/budget", cta: "See payments",
+      say: f.budget.overduePayments === 1 ? "A vendor payment is past its due date. Pay it, or mark it as paid if you already did."
+        : `${f.budget.overduePayments} vendor payments are past their due date. Pay them, or mark them as paid if you already did.` });
+  }
 
   if (f.attending > 0 && f.tables > 0) add({ id: "chairs", area: "seating", label: "Enough chairs", done: f.chairs >= f.attending, path: "/seating", cta: "Add tables",
     say: `${f.attending} guests are coming but there are only ${f.chairs} chairs on the floor plan. Add ${f.attending - f.chairs} more.` });
