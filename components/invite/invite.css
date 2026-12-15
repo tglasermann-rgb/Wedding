@@ -12,13 +12,16 @@
 .inv-to { font-family: var(--card-heading); letter-spacing: .28em; text-transform: uppercase; font-size: 11px; opacity: .6; }
 
 .inv-env {
-  position: relative; width: min(100%, 520px); aspect-ratio: 1.45; border: 0; padding: 0; background: none; cursor: pointer;
+  position: relative; width: min(100%, 520px); aspect-ratio: 1.45; border: 0; padding: 0; background: none; cursor: pointer; perspective: 1800px;
   animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both; -webkit-tap-highlight-color: transparent;
 }
 .inv-root[data-embed] .inv-env { width: 100%; }
 .inv-env:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 8px; border-radius: 8px; }
 .inv-root[data-phase="closed"] .inv-env { animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both, inv-float 5s ease-in-out 1.2s infinite; }
-.inv-root[data-phase="closed"] .inv-env:hover .inv-seal { transform: translate(-50%, -50%) scale(1.06) rotate(-4deg); }
+.inv-root[data-phase="closed"] .inv-env:hover .inv-seal { transform: translate(-50%, -50%) scale(1.05) rotate(-3deg); }
+
+/* The envelope's parts fade away together once the card is out. */
+.inv-env-back, .inv-pocket, .inv-flap, .inv-flap-shade { transition: opacity .8s ease 2.2s, translate 1s cubic-bezier(.4, 0, .6, 1) 2.15s; }
 
 .inv-env-back {
   position: absolute; inset: 0; border-radius: 6px; background: var(--env-shade); overflow: hidden;
@@ -27,21 +30,27 @@
 .inv-env-liner { position: absolute; left: 3.5%; right: 3.5%; top: 3.5%; height: 70%; clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%); }
 
 .inv-peek {
-  position: absolute; left: 7%; right: 7%; top: 7%; bottom: 7%; z-index: 2; border-radius: 3px; background: var(--card-bg); color: var(--card-ink);
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7%; gap: 4px; text-align: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: transform 1.05s cubic-bezier(.22, .9, .25, 1) 1.05s;
+  position: absolute; left: 6%; right: 6%; top: 6%; bottom: 6%; z-index: 2; border-radius: 3px; background: var(--card-bg); color: var(--card-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7%; gap: 4px; text-align: center; overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .1);
+  transition: transform 1.25s cubic-bezier(.33, 0, .15, 1) 1.25s, box-shadow 1s ease 1.6s;
 }
 .inv-peek::before { content: ""; position: absolute; inset: 7px; border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent); border-radius: 2px; }
 .inv-peek b { font-family: var(--card-names, var(--card-heading)); font-weight: 400; font-size: clamp(18px, 5cqi, 30px); line-height: 1.1; padding: 0 10%; }
 .inv-peek small { font-size: 9px; letter-spacing: .25em; text-transform: uppercase; opacity: .65; }
+/* Their own card: the real thing peeks out, top first, exactly as it will open up. */
+.inv-peek[data-custom] { padding: 0; background: #fff; }
+.inv-peek[data-custom]::before { display: none; }
+.inv-peek-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
 
 .inv-pocket {
   position: absolute; inset: 0; z-index: 3; border-radius: 6px;
   clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%);
   background:
-    linear-gradient(to top right, transparent 49.7%, rgba(0, 0, 0, .07) 50%, transparent 50.6%) left bottom / 50.2% 100% no-repeat,
-    linear-gradient(to top left, transparent 49.7%, rgba(0, 0, 0, .07) 50%, transparent 50.6%) right bottom / 50.2% 100% no-repeat,
-    linear-gradient(180deg, var(--env-paper), color-mix(in srgb, var(--env-paper) 88%, #000));
+    linear-gradient(to top right, transparent 49.75%, rgba(0, 0, 0, .06) 50%, rgba(255, 255, 255, .35) 50.25%, transparent 50.9%) left bottom / 50.2% 100% no-repeat,
+    linear-gradient(to top left, transparent 49.75%, rgba(0, 0, 0, .06) 50%, rgba(255, 255, 255, .35) 50.25%, transparent 50.9%) right bottom / 50.2% 100% no-repeat,
+    radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--env-paper) 96%, #fff), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--env-paper) 94%, #000), var(--env-paper) 45%, color-mix(in srgb, var(--env-paper) 92%, #000));
 }
 .inv-name {
   position: absolute; left: 8%; right: 8%; bottom: 13%; text-align: center; color: var(--env-ink);
@@ -49,17 +58,33 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.inv-flap { position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .85s cubic-bezier(.45, 0, .2, 1) .3s, z-index 0s .72s; }
-.inv-flap > i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px 6px 0 0; }
-.inv-flap-face { background: linear-gradient(180deg, color-mix(in srgb, var(--env-paper) 92%, #fff), var(--env-paper) 70%, color-mix(in srgb, var(--env-paper) 90%, #000)); }
+/* A soft shadow under the closed flap, so it reads as a fold of paper and not a drawing. */
+.inv-flap-shade { position: absolute; left: 0; top: 0; width: 100%; height: 62%; z-index: 3; fill: rgba(0, 0, 0, .16); pointer-events: none; transition: opacity .35s ease .3s; }
+
+.inv-flap {
+  position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; transform-style: preserve-3d;
+  transition: transform 1.15s cubic-bezier(.5, 0, .25, 1) .3s, z-index 0s .88s, opacity .8s ease 2.2s, translate 1s cubic-bezier(.4, 0, .6, 1) 2.15s;
+}
+.inv-flap > i {
+  position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px 6px 0 0;
+  clip-path: polygon(0 0, 100% 0, 53.5% 94.5%, 52% 97.4%, 50% 98.6%, 48% 97.4%, 46.5% 94.5%);
+}
+.inv-flap-face {
+  background:
+    linear-gradient(180deg, transparent 70%, rgba(0, 0, 0, .05)),
+    radial-gradient(80% 70% at 50% 0%, color-mix(in srgb, var(--env-paper) 90%, #fff), transparent 75%),
+    linear-gradient(180deg, var(--env-paper), color-mix(in srgb, var(--env-paper) 95%, #000));
+}
 .inv-flap-liner { transform: rotateX(180deg); }
+/* The liner catches the light as the flap turns. */
+.inv-flap-liner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, .05) 55%, rgba(255, 255, 255, .12)); }
 
 .inv-seal {
-  position: absolute; left: 50%; top: 60%; z-index: 5; width: 19%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 59%; z-index: 5; width: 18%; aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 48% 52% 47% 53% / 51% 47% 53% 49%;
   background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--wax) 60%, #fff) 0%, var(--wax) 42%, color-mix(in srgb, var(--wax) 70%, #000) 100%);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, .35), inset 0 -3px 6px rgba(0, 0, 0, .25), inset 0 2px 3px rgba(255, 255, 255, .25);
-  display: grid; place-items: center; transition: transform .45s cubic-bezier(.5, -0.4, .5, 1.4), opacity .4s ease;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .3), inset 0 -3px 6px rgba(0, 0, 0, .25), inset 0 2px 3px rgba(255, 255, 255, .25);
+  display: grid; place-items: center; transition: transform .55s cubic-bezier(.3, 0, .2, 1), opacity .45s ease .05s;
 }
 .inv-seal::before { content: ""; position: absolute; inset: 13%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
 .inv-seal span { font-family: var(--card-heading); color: rgba(255, 255, 255, .82); font-size: clamp(12px, 3.6cqi, 22px); letter-spacing: .02em; text-shadow: 0 -1px 0 rgba(0, 0, 0, .35); }
@@ -67,15 +92,19 @@
 .inv-hint { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; opacity: .75; animation: inv-pulse 2.4s ease-in-out infinite; }
 .inv-hint::before, .inv-hint::after { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .5; }
 
-/* Opening sequence */
-.inv-root[data-phase="opening"] .inv-seal { transform: translate(-50%, -50%) scale(1.35) rotate(12deg); opacity: 0; }
-.inv-root[data-phase="opening"] .inv-flap { transform: rotateX(180deg); z-index: 1; }
-.inv-root[data-phase="opening"] .inv-peek { transform: translateY(-68%); z-index: 2; }
-.inv-root[data-phase="opening"] .inv-hint { opacity: 0; animation: none; transition: opacity .3s; }
-.inv-root[data-phase="opening"] .inv-env { animation: inv-settle 2.6s ease both; cursor: default; }
+/* Opening: the seal lifts away, the flap folds back, the card slides up, the envelope melts away
+   and the card grows into the full invitation (see Invitation). */
+.inv-root[data-phase="opening"] .inv-env { animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both, inv-float 5s ease-in-out 1.2s infinite; animation-play-state: paused; cursor: default; }
+.inv-root[data-phase="opening"] .inv-seal { transform: translate(-50%, -62%) scale(1.06); opacity: 0; }
+.inv-root[data-phase="opening"] .inv-flap-shade { opacity: 0; }
+.inv-root[data-phase="opening"] .inv-flap { transform: rotateX(176deg); z-index: 1; }
+.inv-root[data-phase="opening"] .inv-peek { transform: translateY(-46%); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .35); }
+.inv-root[data-phase="opening"] :is(.inv-env-back, .inv-pocket, .inv-flap) { opacity: 0; translate: 0 10%; }
+.inv-root[data-phase="opening"] :is(.inv-hint, .inv-to) { opacity: 0; animation: none; transition: opacity .5s; }
 
 /* ---------- The invitation card ---------- */
-.inv-open { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; animation: inv-card-in 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.inv-open { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.inv-open > .inv-card:not([data-flip]) { animation: inv-card-in 1.1s cubic-bezier(.2, .8, .2, 1) both; }
 .inv-card {
   position: relative; width: min(100%, 560px); padding: clamp(36px, 8cqi, 64px) clamp(24px, 6cqi, 56px); text-align: center;
   background: var(--card-bg); color: var(--card-ink); border-radius: 4px;
@@ -95,7 +124,7 @@
 .inv-address { margin: 4px 0 0; opacity: .75; font-size: 14px; }
 .inv-reply { margin: 26px 0 0; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
 
-.inv-actions { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 420px); animation: inv-fade 1s ease .5s both; }
+.inv-actions { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 420px); animation: inv-fade 1s ease .8s both; }
 .inv-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 15px 28px; border-radius: 999px; font-weight: 600; letter-spacing: .06em;
   background: var(--card-accent); color: var(--card-on-accent); text-decoration: none; transition: transform .2s ease, box-shadow .2s ease;
@@ -189,8 +218,8 @@
 @keyframes inv-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .inv-env, .inv-root[data-phase="closed"] .inv-env, .inv-open, .inv-actions, .inv-hint { animation: none !important; }
-  .inv-flap, .inv-peek, .inv-seal { transition-duration: .01s !important; transition-delay: 0s !important; }
+  .inv-env, .inv-root[data-phase="closed"] .inv-env, .inv-open, .inv-open > .inv-card, .inv-actions, .inv-hint { animation: none !important; }
+  .inv-flap, .inv-peek, .inv-seal, .inv-env-back, .inv-pocket, .inv-flap-shade { transition-duration: .01s !important; transition-delay: 0s !important; }
   .inv-fx { display: none; }
   .inv-root[data-backdrop="silk"] { animation: none; }
 }
