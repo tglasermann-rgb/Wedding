@@ -13,7 +13,7 @@ describe("templates", () => {
   });
 
   it("resolves the new designs and keeps legacy ids", () => {
-    for (const id of ["riviera", "vintage", "boho", "romantic", "tropical"]) expect(resolveStyle(id, {}).template.id).toBe(id);
+    for (const id of ["riviera", "vintage", "boho", "romantic", "tropical", "ginkgo"]) expect(resolveStyle(id, {}).template.id).toBe(id);
     expect(resolveStyle("classic", {}).template.id).toBe("editorial");
     expect(resolveStyle("nope", {}).template.id).toBe("editorial");
     expect(styleVars(resolveStyle("editorial", {}))["--site-script"]).toBeUndefined();

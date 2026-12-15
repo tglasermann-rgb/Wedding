@@ -352,6 +352,24 @@ function TemplateThumb({ t, names, image }: { t: Template; names: string; image:
           </div>
         </div>
       );
+    case "ginkgo": {
+      const leaf = `color-mix(in oklab, ${p.accent} 40%, ${p.bg})`;
+      const fan = (x: number, y: number, a: number, k: number) => (
+        <g transform={`translate(${x} ${y}) rotate(${a}) scale(${k})`}><path d="M0 0 V-6 M0 -6 C-3 -8 -8 -10 -11 -13 C-10 -17 -6 -20 -1.5 -20 L0 -17 L1.5 -20 C6 -20 10 -17 11 -13 C8 -10 3 -8 0 -6Z" fill={leaf} stroke={leaf} strokeWidth=".8" /></g>
+      );
+      return (
+        <div className="relative flex aspect-[4/3] flex-col justify-center overflow-hidden px-3" style={base}>
+          <svg viewBox="0 0 60 45" className="absolute inset-0 h-full w-full" style={{ filter: "drop-shadow(-.5px -.5px 0 #fff) drop-shadow(.6px .8px .6px #4a3c1440)" }} aria-hidden>
+            <path d="M62 -1 Q53 4 47 11" stroke={leaf} strokeWidth=".55" fill="none" />
+            {fan(56, 3, -125, .3)}{fan(52, 5, -30, .28)}{fan(49, 8, -145, .26)}{fan(47, 11, -85, .27)}
+            {fan(2, 44, 40, .3)}{fan(7, 45, 5, .24)}{fan(59, 44, -40, .28)}
+          </svg>
+          <div className="relative truncate text-[16px] font-bold lowercase leading-[.95]">{short.toLowerCase()}</div>
+          <div className="relative mt-1.5 h-px w-6" style={{ background: p.accent }} />
+          <div className="relative mt-1 text-[8px] lowercase tracking-wide opacity-80">june 14, 2027</div>
+        </div>
+      );
+    }
     case "tropical":
       return (
         <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden text-center" style={{ ...base, ...(photo ?? { background: `linear-gradient(180deg, ${p.muted}, ${p.bg})` }), color: photo ? "#fff" : p.fg }}>

@@ -9,7 +9,7 @@ export const FONTS = {
   "DM Serif Display": { spec: "DM+Serif+Display:ital@0;1", kind: "serif" },
   "Instrument Serif": { spec: "Instrument+Serif:ital@0;1", kind: "serif" },
   "Libre Baskerville": { spec: "Libre+Baskerville:ital,wght@0,400;0,700;1,400", kind: "serif" },
-  "EB Garamond": { spec: "EB+Garamond:ital,wght@0,400;0,500;1,400", kind: "serif" },
+  "EB Garamond": { spec: "EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400", kind: "serif" },
   Lora: { spec: "Lora:ital,wght@0,400;0,500;1,400", kind: "serif" },
   Italiana: { spec: "Italiana", kind: "display" },
   Cinzel: { spec: "Cinzel:wght@400;600", kind: "display" },
@@ -69,7 +69,7 @@ export const styleSchema = z.object({
 });
 export type SiteStyle = z.infer<typeof styleSchema>;
 
-export type TemplateId = "editorial" | "garden" | "minimal" | "golden" | "midnight" | "riviera" | "vintage" | "boho" | "romantic" | "tropical";
+export type TemplateId = "editorial" | "garden" | "minimal" | "golden" | "midnight" | "riviera" | "vintage" | "boho" | "romantic" | "tropical" | "ginkgo";
 
 export interface Template {
   id: TemplateId;
@@ -239,6 +239,21 @@ export const TEMPLATES: Record<TemplateId, Template> = {
       { name: "Lagoon", palette: { bg: "#f2f8fa", fg: "#0f3140", accent: "#1a87a3", muted: "#d8ecf2" } },
       { name: "Coral reef", palette: { bg: "#fdf8f3", fg: "#2b2a26", accent: "#dc6b52", muted: "#f5e6d8" } },
       { name: "Jungle night", palette: { bg: "#0f2a23", fg: "#eaf2ea", accent: "#e6b567", muted: "#153a30" } },
+    ],
+  },
+  ginkgo: {
+    id: "ginkgo",
+    name: "Ginkgo",
+    tagline: "Blind-embossed leaves on soft card stock",
+    mood: "Letterpress · Botanical · Quiet",
+    headingFont: "EB Garamond",
+    bodyFont: "EB Garamond",
+    overlay: 0,
+    palettes: [
+      { name: "Ivory & olive", palette: { bg: "#f7f1ea", fg: "#5c5a1e", accent: "#8f8a4a", muted: "#efe7da" } },
+      { name: "Linen & sage", palette: { bg: "#f4f2ea", fg: "#3f4a36", accent: "#7f8d68", muted: "#e7e8da" } },
+      { name: "Oat & bronze", palette: { bg: "#f6f0e6", fg: "#4a3b26", accent: "#a2814c", muted: "#ece2d1" } },
+      { name: "Stone & ink", palette: { bg: "#f4f2ee", fg: "#2f3440", accent: "#848a98", muted: "#e6e4df" } },
     ],
   },
 };
