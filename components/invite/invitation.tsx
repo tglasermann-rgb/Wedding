@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cardVars, ENVELOPES, envelopeWords, linerBackground, SEALS, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import "./invite.css";
@@ -31,6 +31,28 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
   const audio = useRef<HTMLAudioElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // The card that rises from the envelope grows into the full invitation (measured, then animated).
+  const peekRef = useRef<HTMLSpanElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const from = useRef<DOMRect | null>(null);
+  const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
+  const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useLayoutEffect(() => {
+    const card = cardRef.current, rect = from.current;
+    from.current = null;
+    if (phase !== "open" || !card || !rect || !rect.width || reduceMotion() || typeof card.animate !== "function") return;
+    const to = card.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    const scale = rect.width / to.width;
+    const hidden = Math.max(0, to.height - rect.height / scale);
+    // Marks the card as animated here, so the CSS fade-in doesn't also play (kept after it ends).
+    card.dataset.flip = "";
+    card.animate([
+      { transformOrigin: "0 0", transform: `translate(${rect.left - to.left}px, ${rect.top - to.top}px) scale(${scale})`, clipPath: `inset(0 0 ${hidden}px 0 round 3px)` },
+      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 0 0 round 4px)" },
+    ], { duration: 1500, easing: "cubic-bezier(.45, .05, .2, 1)" });
+  }, [phase]);
 
   const env = ENVELOPES[inv.envelope];
   const vars = {
@@ -51,8 +73,14 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
       audio.current.volume = 0.7;
       audio.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     }
-    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    timer.current = setTimeout(() => setPhase("open"), reduce ? 300 : 2500);
+    const reduce = reduceMotion();
+    timer.current = setTimeout(() => {
+      const peek = peekRef.current;
+      from.current = peek ? peek.getBoundingClientRect() : null;
+      const img = peek?.querySelector("img");
+      if (img?.naturalWidth) setImgSize({ w: img.naturalWidth, h: img.naturalHeight });
+      setPhase("open");
+    }, reduce ? 300 : 3000);
   }
   function replay() {
     clearTimeout(timer.current);
@@ -73,14 +101,24 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
         {data.guestName && <p className="inv-to">An invitation for you</p>}
         <button type="button" className="inv-env" onClick={open} aria-label="Open your invitation">
           <span className="inv-env-back"><span className="inv-env-liner" style={{ background: liner }} /></span>
-          <span className="inv-peek">
-            <small>{inv.intro || "You're invited"}</small>
-            <b>{data.hosts}</b>
+          <span className="inv-peek" ref={peekRef} data-custom={inv.cardImageUrl ? "" : undefined}>
+            {inv.cardImageUrl ? (
+              <img src={inv.cardImageUrl} alt="" className="inv-peek-img" />
+            ) : (
+              <>
+                <small>{inv.intro || "You're invited"}</small>
+                <b>{data.hosts}</b>
+              </>
+            )}
           </span>
           <span className="inv-pocket">
             <span className="inv-name">{envelopeWords(inv.envelopeText, data.guestName)}</span>
             {stamp && <span className="inv-stamp" style={{ backgroundImage: `url("${svgDataUri(stamp)}")` }} />}
           </span>
+          <svg className="inv-flap-shade" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden>
+            <defs><filter id="inv-shade-blur" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="1.2" /></filter></defs>
+            <path d="M0 1 L100 1 L52 59.5 Q50 61.5 48 59.5 Z" filter="url(#inv-shade-blur)" />
+          </svg>
           <span className="inv-flap"><i className="inv-flap-face" /><i className="inv-flap-liner" style={{ background: liner }} /></span>
           <span className="inv-seal"><SealMark inv={inv} /></span>
         </button>
@@ -89,7 +127,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
 
       {phase === "open" && (
         <div className="inv-open">
-          <Card data={data} inv={inv} />
+          <Card data={data} inv={inv} cardRef={cardRef} imgSize={imgSize} />
           <Actions data={data} onReplay={replay} />
           {inv.effect !== "none" && <Effect kind={inv.effect} color={inv.accentColor} />}
         </div>
@@ -104,19 +142,19 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
   );
 }
 
-function Card({ data, inv }: { data: InviteData; inv: ResolvedInvitation }) {
+function Card({ data, inv, cardRef, imgSize }: { data: InviteData; inv: ResolvedInvitation; cardRef?: React.Ref<HTMLElement>; imgSize?: { w: number; h: number } | null }) {
   if (inv.cardImageUrl) {
     return (
-      <article className="inv-card" data-d="custom">
+      <article className="inv-card" data-d="custom" ref={cardRef}>
         { }
-        <img src={inv.cardImageUrl} alt={`Invitation from ${data.hosts}`} className="inv-custom-img" />
+        <img src={inv.cardImageUrl} alt={`Invitation from ${data.hosts}`} className="inv-custom-img" width={imgSize?.w} height={imgSize?.h} />
       </article>
     );
   }
   const d = inv.design;
   const photo = inv.showPhoto && data.photoUrl ? data.photoUrl : null;
   return (
-    <article className="inv-card" data-d={d} data-shape={inv.shape} data-texture={inv.texture}>
+    <article className="inv-card" data-d={d} data-shape={inv.shape} data-texture={inv.texture} ref={cardRef}>
       {inv.texture !== "smooth" && <i className="inv-tex" aria-hidden />}
       {d === "photo" && photo && (
         <>
