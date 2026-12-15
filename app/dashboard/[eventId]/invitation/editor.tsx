@@ -223,8 +223,12 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
                   <FontChip key={f} label={f} font={f} active={inv.namesFont === f} sample={data.hosts} onClick={() => look("card", { namesFont: f })} />
                 ))}
               </div>
+            </Panel>
+          )}
 
-              <p className="mb-2 mt-5 text-sm font-medium">When the card comes out</p>
+          {/* Opening: shown for every card, their own uploaded card too. */}
+          <Panel n={num()} title="Opening">
+              <p className="mb-2 text-sm font-medium">When the card comes out</p>
               <Chips<EffectId> options={EFFECTS} value={inv.effect} onPick={(id) => look("card", { effect: id })}
                 render={(id) => <span className="text-lg leading-none">{EFFECT_ICONS[id]}</span>} />
 
@@ -239,8 +243,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
                 ))}
               </div>
               {inv.backdrop === "photo" && !data.photoUrl && <p className="mt-2 text-xs text-amber-700">Add a cover photo in Website to use it here.</p>}
-            </Panel>
-          )}
+          </Panel>
 
           {/* 4. Envelope */}
           <Panel n={num()} title="Envelope">
