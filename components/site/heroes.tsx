@@ -1,7 +1,7 @@
-/* Covers for the Riviera, Heirloom, Desert Boho, Rosé and Paradise templates. */
+/* Covers for the Riviera, Heirloom, Desert Boho, Rosé, Paradise and Ginkgo templates. */
 import type { CSSProperties } from "react";
 import { fmtDate, HeroLogo, monogram, splitNames, type HeroProps } from "./kit";
-import { DeckleFilter, FloralCluster, Flourish, LemonSprig, Laurel, PalmFrond, Pampas, SunBurst, TileBand, Tiles, Waves } from "./ornaments";
+import { DeckleFilter, FloralCluster, Flourish, GinkgoBranch, LemonSprig, Laurel, PalmFrond, Pampas, SunBurst, TileBand, Tiles, Waves } from "./ornaments";
 
 const d = (n: number) => ({ "--d": n }) as CSSProperties;
 
@@ -222,6 +222,36 @@ export function TropicalHero({ s, names, event, rsvpCta, household, logo }: Hero
         {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={d(5)}>RSVP</a>}
       </div>
       <Waves className="absolute inset-x-0 bottom-0 h-16 w-full @3xl:h-24" />
+    </header>
+  );
+}
+
+/* ---------------- Ginkgo ---------------- */
+export function GinkgoHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
+  const [a, b] = splitNames(names);
+  return (
+    <header className="paper relative flex min-h-[var(--site-vh)] items-center overflow-hidden px-7 pb-[30cqw] pt-[60cqw] @3xl:px-[8cqw] @3xl:pb-24 @3xl:pt-28">
+      <GinkgoBranch className="pointer-events-none absolute -right-[10cqw] -top-[6cqw] w-[78cqw] @3xl:-right-[4cqw] @3xl:-top-[5cqw] @3xl:w-[33cqw]" />
+      <GinkgoBranch variant={1} className="pointer-events-none absolute -bottom-[8cqw] -right-[8cqw] w-[56cqw] -scale-y-100 @3xl:-bottom-[2cqw] @3xl:-right-[2cqw] @3xl:w-[28cqw]" />
+      <GinkgoBranch variant={1} className="pointer-events-none absolute -bottom-[6cqw] -left-[10cqw] w-[50cqw] rotate-180 @3xl:-bottom-[2cqw] @3xl:-left-[3cqw] @3xl:w-[24cqw]" />
+      <div className={`relative mx-auto grid w-full max-w-6xl items-center gap-12 ${s.imageUrl ? "@3xl:grid-cols-[1fr_minmax(0,22rem)] @3xl:gap-16" : ""}`}>
+        <div>
+          <HeroLogo src={logo} d={0} className="mb-8 h-20 @3xl:!mx-0 @3xl:h-24" />
+          <p className="in eyebrow" style={d(0)}>{household ? `dear ${household}` : s.subtitle || "together with their families"}</p>
+          <h1 className="h-font mt-6 text-[clamp(3.6rem,14cqw,9rem)] font-bold lowercase leading-[.92] tracking-[-.015em]">
+            <span className="in inline-block" style={d(1)}>{a}</span>
+            {b && <> <span className="in inline-block font-normal" style={{ ...d(2), color: "var(--site-accent)" }}>&amp;</span> <span className="in inline-block" style={d(3)}>{b}</span></>}
+          </h1>
+          <div className="in mt-8 h-px w-20" style={{ ...d(4), background: "var(--site-accent)" }} />
+          {event.date && <p className="in mt-6 text-[clamp(1.15rem,3.6cqw,1.5rem)] lowercase tracking-[.04em]" style={d(4)}>{fmtDate(event.date, event.locale)}</p>}
+          {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={d(5)}>kindly reply</a>}
+        </div>
+        {s.imageUrl && (
+          <div className="in relative mx-auto w-[min(74cqw,22rem)] @3xl:mx-0 @3xl:w-full" style={d(2)}>
+            <div className="gk-plate p-3"><img src={s.imageUrl} alt="" className="zoom aspect-[4/5] w-full object-cover" /></div>
+          </div>
+        )}
+      </div>
     </header>
   );
 }

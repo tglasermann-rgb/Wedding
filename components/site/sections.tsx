@@ -9,8 +9,8 @@ import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
 import { EntryPass, type EntryPassData } from "./entry-pass";
 import { fmtDate, HeroLogo, monogram, splitNames, type HeroProps, type HeroSection, type SiteEvent } from "./kit";
-import { BohoHero, RivieraHero, RomanticHero, TropicalHero, VintageHero, roman } from "./heroes";
-import { BloomRule, Flourish, PalmCrown, Rainbow, TileBand, TileMedallion } from "./ornaments";
+import { BohoHero, GinkgoHero, RivieraHero, RomanticHero, TropicalHero, VintageHero, roman } from "./heroes";
+import { BloomRule, Flourish, GinkgoPair, PalmCrown, Rainbow, TileBand, TileMedallion } from "./ornaments";
 
 export type { SiteEvent };
 
@@ -205,7 +205,7 @@ function MidnightHero({ s, names, event, rsvpCta, household, logo }: HeroProps) 
 
 const HEROES: Record<TemplateId, (p: HeroProps) => ReactNode> = {
   editorial: EditorialHero, garden: GardenHero, minimal: MinimalHero, golden: GoldenHero, midnight: MidnightHero,
-  riviera: RivieraHero, vintage: VintageHero, boho: BohoHero, romantic: RomanticHero, tropical: TropicalHero,
+  riviera: RivieraHero, vintage: VintageHero, boho: BohoHero, romantic: RomanticHero, tropical: TropicalHero, ginkgo: GinkgoHero,
 };
 
 /** Countdown eyebrow per template. */
@@ -216,6 +216,7 @@ const COUNTDOWN_LINE: Partial<Record<TemplateId, string>> = {
   boho: "Counting down the desert days",
   romantic: "Until forever begins",
   tropical: "Counting the tides",
+  ginkgo: "counting the days",
 };
 
 /* ---------------- Section frame ---------------- */
@@ -259,6 +260,8 @@ function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: 
       <div className="rv mb-12 text-center"><Rainbow className="mx-auto mb-5 w-16" /><h2 className="h-font sec-title">{title}</h2></div>
     ) : t === "romantic" ? (
       <div className="rv mb-12 text-center"><BloomRule className="mx-auto mb-3 w-40" /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "ginkgo" ? (
+      <div className="rv mb-12 text-center"><GinkgoPair className="mx-auto mb-4 w-20" /><h2 className="h-font sec-title">{title}</h2></div>
     ) : t === "tropical" ? (
       <div className="rv mb-12 text-center">
         <PalmCrown className="mx-auto mb-3 w-24" />

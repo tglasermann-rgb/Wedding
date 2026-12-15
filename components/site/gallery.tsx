@@ -13,6 +13,7 @@ const GRID: Record<TemplateId, string> = {
   boho: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6",
   romantic: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6 [&>*:nth-child(3n+2)]:translate-y-6",
   tropical: "grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-5",
+  ginkgo: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6",
 };
 const ITEM: Record<TemplateId, string> = {
   editorial: "aspect-square",
@@ -25,6 +26,7 @@ const ITEM: Record<TemplateId, string> = {
   boho: "aspect-[3/4] rounded-t-full",
   romantic: "aspect-[4/5] rounded-t-[999px] rounded-b-2xl",
   tropical: "aspect-square rounded-tl-[2.5rem] rounded-br-[2.5rem] rounded-tr-md rounded-bl-md",
+  ginkgo: "gk-plate aspect-[4/5] p-2",
 };
 
 export function Gallery({ images, template }: { images: string[]; template: TemplateId }) {

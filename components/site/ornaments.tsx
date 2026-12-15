@@ -350,3 +350,103 @@ export function BloomRule({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+
+/* ---------------- Ginkgo: embossed leaves and branches ---------------- */
+/* A ginkgo leaf with its stalk at the origin, opening upwards (−y). */
+const GK_STALK = "M0 0 Q1.2 -8 0 -16";
+const GK_FAN = "M0 -16 C-8 -20 -21 -25 -31.5 -35 C-31 -44 -21 -54.5 -5 -55.5 Q-1.8 -51 0 -47 Q1.8 -51 5 -55.5 C21 -54.5 31 -44 31.5 -35 C21 -25 8 -20 0 -16Z";
+const GK_VEINS = (() => {
+  const out: string[] = [];
+  for (let a = -51; a <= 51; a += 8.5) {
+    if (Math.abs(a) < 3) continue;
+    const t = (a * Math.PI) / 180;
+    const r = 34 - Math.abs(a) * 0.12;
+    const end: Pt = [Math.sin(t) * r, -17 - Math.cos(t) * r];
+    const mid: Pt = [Math.sin(t * 0.8) * r * 0.5, -17 - Math.cos(t * 0.8) * r * 0.5];
+    out.push(`M0 -17Q${r1(mid[0])} ${r1(mid[1])} ${r1(end[0])} ${r1(end[1])}`);
+  }
+  return out.join("");
+})();
+const GK_LEAF = "color-mix(in oklab, var(--site-accent) 36%, var(--site-bg))";
+const GK_LINE = "color-mix(in oklab, var(--site-accent) 62%, var(--site-bg))";
+
+function GkLeaf({ x, y, a, s = 1 }: { x: number; y: number; a: number; s?: number }) {
+  return (
+    <g transform={`translate(${r1(x)} ${r1(y)}) rotate(${r1(a)}) scale(${s})`}>
+      <path d={GK_STALK} fill="none" stroke={GK_LINE} strokeWidth={1.4 / s} strokeLinecap="round" />
+      <path d={GK_FAN} fill={GK_LEAF} />
+      <path d={GK_VEINS} fill="none" stroke={GK_LINE} strokeWidth={0.55 / s} opacity=".55" />
+    </g>
+  );
+}
+function GkBud({ x, y, a, s = 1 }: { x: number; y: number; a: number; s?: number }) {
+  return (
+    <g transform={`translate(${r1(x)} ${r1(y)}) rotate(${r1(a)}) scale(${s})`}>
+      <path d="M0 0 Q.8 -6 0 -11" fill="none" stroke={GK_LINE} strokeWidth="1.2" strokeLinecap="round" />
+      <ellipse cx="0" cy="-15" rx="3.6" ry="5" fill={GK_LEAF} />
+    </g>
+  );
+}
+
+type GkSpec = { stem: [Pt, Pt, Pt]; leaves: [number, number, number][]; buds: [number, number][]; twig?: [Pt, Pt, Pt]; twigLeaves?: [number, number, number][] };
+/** [t along the stem, side (−1/1), size] for leaves; [t, side] for buds. */
+const GK_BRANCHES: GkSpec[] = [
+  {
+    stem: [[312, -4], [188, 40], [36, 214]],
+    leaves: [[0.16, 1, 1.25], [0.27, -1, 1.1], [0.4, 1, 1.35], [0.52, -1, 1], [0.63, 1, 1.15], [0.74, -1, 0.9], [0.85, 1, 0.95], [1, 0, 1.05]],
+    buds: [[0.22, 1], [0.46, -1], [0.69, 1], [0.92, -1]],
+    twig: [[205, 46], [190, 96], [150, 140]],
+    twigLeaves: [[0.45, 1, 0.85], [0.75, -1, 0.75], [1, 0, 0.9]],
+  },
+  {
+    stem: [[300, 10], [210, 70], [70, 120]],
+    leaves: [[0.2, -1, 1.1], [0.36, 1, 1.25], [0.55, -1, 0.95], [0.72, 1, 1.05], [1, 0, 0.9]],
+    buds: [[0.3, -1], [0.64, 1], [0.88, -1]],
+  },
+];
+const GK_DRAWN = GK_BRANCHES.map((b) => {
+  const leaves: { x: number; y: number; a: number; s: number }[] = [];
+  const buds: { x: number; y: number; a: number }[] = [];
+  const place = (curve: [Pt, Pt, Pt], list: [number, number, number][]) => {
+    for (const [t, side, s] of list) {
+      const p = quad(...curve, t);
+      const d = quadTan(...curve, t);
+      const along = (Math.atan2(d[0], -d[1]) * 180) / Math.PI;
+      leaves.push({ x: p[0], y: p[1], a: along + side * 58, s });
+    }
+  };
+  place(b.stem, b.leaves);
+  if (b.twig && b.twigLeaves) place(b.twig, b.twigLeaves);
+  for (const [t, side] of b.buds) {
+    const p = quad(...b.stem, t);
+    const d = quadTan(...b.stem, t);
+    buds.push({ x: p[0], y: p[1], a: (Math.atan2(d[0], -d[1]) * 180) / Math.PI + side * 40 });
+  }
+  const line = (c: [Pt, Pt, Pt]) => `M${c[0].join(" ")}Q${c[1].join(" ")} ${c[2].join(" ")}`;
+  return { stems: [line(b.stem), ...(b.twig ? [line(b.twig)] : [])], leaves, buds };
+});
+
+/**
+ * A ginkgo branch, blind-embossed like the card stock of a letterpress invitation.
+ * `variant` picks the shape; position, mirror and rotate it from CSS.
+ */
+export function GinkgoBranch({ className = "", style, variant = 0 }: { className?: string; style?: CSSProperties; variant?: 0 | 1 }) {
+  const b = GK_DRAWN[variant];
+  return (
+    <svg viewBox="0 0 300 260" overflow="visible" className={`gk-emboss ${className}`} style={style} aria-hidden>
+      {b.stems.map((d, i) => <path key={i} d={d} fill="none" stroke={GK_LINE} strokeWidth={i ? 1.6 : 2.2} strokeLinecap="round" />)}
+      {b.buds.map((x, i) => <GkBud key={i} {...x} />)}
+      {b.leaves.map((x, i) => <GkLeaf key={i} {...x} />)}
+    </svg>
+  );
+}
+
+/** Two small leaves on one stalk, for section headings. */
+export function GinkgoPair({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="-52 -58 104 62" className={`gk-emboss ${className}`} aria-hidden>
+      <GkLeaf x={-2} y={0} a={-46} s={0.78} />
+      <GkLeaf x={2} y={0} a={40} s={0.9} />
+    </svg>
+  );
+}
