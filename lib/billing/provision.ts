@@ -1,11 +1,12 @@
 import "server-only";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { platformAdminEmails } from "@/lib/admin/notify";
 import { env } from "@/lib/env";
 import { createEventWithDefaults, findOrCreateUser } from "@/lib/events/create";
 import { emailProvider } from "@/lib/messaging/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventStatusFor, parseCheckoutDetails, planEndsAt, planForPrice, PLANS, slugCandidates, type PlanId } from "./plans";
+import { eventStatusFor, formatMonthly, parseCheckoutDetails, planEndsAt, planForPrice, PLANS, slugCandidates, type PlanId } from "./plans";
 import { stripe } from "./stripe";
 
 const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id ?? null);
@@ -99,7 +100,14 @@ export async function provisionCheckout(session: Stripe.Checkout.Session): Promi
   else await admin.from("event_invites").insert({ event_id: eventId, email, role: "owner" });
   await s.subscriptions.update(subscriptionId, { metadata: { ...sub.metadata, event_id: eventId, slug } }).catch(() => undefined);
   await scheduleSubscriptionEnd(eventId, d.event_date || null).catch((e) => console.error("could not schedule the plan's end", e));
-  await sendLoginEmail(admin, email, eventId, d.hosts, slug, true).catch((e) => console.error("welcome email failed", e));
+  const welcome = await sendLoginEmail(admin, email, eventId, d.hosts, slug, true).then(() => null, (e: Error) => {
+    console.error("welcome email failed", e);
+    return e.message;
+  });
+  await notifySale(admin, {
+    eventId, slug, hosts: d.hosts, email, plan, eventDate: d.event_date || null,
+    amount: session.amount_total, currency: session.currency, welcomeError: welcome,
+  }).catch((e) => console.error("sale notice failed", e));
   return `provisioned ${eventId} (${slug})`;
 }
 
@@ -123,6 +131,35 @@ export async function syncSubscription(subscriptionId: string): Promise<string> 
   if (plan !== bill.plan && PLANS[plan]) patch.limits = PLANS[plan].limits;
   if (Object.keys(patch).length) await admin.from("events").update(patch).eq("id", bill.event_id);
   return `synced ${bill.event_id}: ${sub.status}, ${plan}`;
+}
+
+export interface Sale {
+  eventId: string; slug: string; hosts: string; email: string; plan: PlanId; eventDate: string | null;
+  amount: number | null; currency: string | null; welcomeError: string | null;
+}
+
+/** The email platform admins get for each sale. */
+export function saleNotice(sale: Sale, app: string): { subject: string; html: string; text: string } {
+  const paid = sale.amount != null && sale.currency ? (formatMonthly(sale.amount, sale.currency) ?? "").replace(/\/mo.*$/, "") : "";
+  const rows: [string, string][] = [
+    ["Hosts", sale.hosts], ["Email", sale.email], ["Plan", PLANS[sale.plan]?.name ?? sale.plan],
+    ["Paid now", paid || "—"], ["Event date", sale.eventDate ?? "Not set"], ["Website", `${app.replace(/^https?:\/\//, "")}/${sale.slug}`],
+  ];
+  const warn = sale.welcomeError ? `The welcome email to the buyer failed (${sale.welcomeError}). They can log in at ${app}/login, or send them a link from /admin.` : null;
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#2b1d33"><h2 style="margin:0 0 12px">New sale: ${esc(sale.hosts)}</h2>${
+    warn ? `<p style="background:#fff1f2;color:#9f1239;padding:10px 12px;border-radius:8px">${esc(warn)}</p>` : ""
+  }<table cellpadding="6">${rows.map(([k, v]) => `<tr><td style="color:#78716c">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><p><a href="${app}/admin">Open in Celebrate</a></p></div>`;
+  const text = [`New sale: ${sale.hosts}`, warn, ...rows.map(([k, v]) => `${k}: ${v}`), `${app}/admin`].filter(Boolean).join("\n");
+  return { subject: `New Celebrate sale: ${sale.hosts} (${PLANS[sale.plan]?.name ?? sale.plan})`, html, text };
+}
+
+async function notifySale(admin: SupabaseClient, sale: Sale) {
+  if (!env.sender()) return;
+  const to = await platformAdminEmails(admin);
+  if (!to.length) return;
+  const msg = saleNotice(sale, env.appUrl());
+  const provider = emailProvider();
+  await Promise.all(to.map((t) => provider.send({ to: t, ...msg, replyTo: sale.email })));
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
