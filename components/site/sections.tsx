@@ -216,7 +216,7 @@ const COUNTDOWN_LINE: Partial<Record<TemplateId, string>> = {
   boho: "Counting down the desert days",
   romantic: "Until forever begins",
   tropical: "Counting the tides",
-  ginkgo: "counting the days",
+  ginkgo: "Counting the days",
 };
 
 /* ---------------- Section frame ---------------- */

@@ -233,13 +233,13 @@
 .site .gk-emboss { filter: drop-shadow(-1px -1px 0 rgb(255 255 255 / .85)) drop-shadow(1.2px 1.6px 1.2px rgb(70 60 20 / .22)); }
 .site .gk-plate { background: var(--site-bg); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--site-accent) 38%, transparent), -1px -1px 0 rgb(255 255 255 / .7), 2px 3px 6px -2px rgb(70 60 20 / .18); }
 .site .gk-plate > img { width: 100%; height: 100%; object-fit: cover; }
-.site[data-t="ginkgo"] .sec-title { font-size: clamp(2.5rem, 7cqw, 4.4rem); font-weight: 600; text-transform: lowercase; line-height: 1; letter-spacing: -.01em; }
-.site[data-t="ginkgo"] .eyebrow { text-transform: lowercase; letter-spacing: .1em; font-size: 1.1rem; font-style: italic; opacity: .85; }
-.site[data-t="ginkgo"] .btn { border-radius: 0; background: transparent; color: var(--site-fg); border: 1px solid var(--site-accent); font-family: var(--site-heading); text-transform: lowercase; letter-spacing: .14em; font-size: 1.08rem; font-weight: 500; padding: .7rem 2.2rem; }
+.site[data-t="ginkgo"] .sec-title { font-size: clamp(2.2rem, 6cqw, 3.8rem); font-weight: 500; text-transform: uppercase; line-height: 1.05; letter-spacing: .02em; }
+.site[data-t="ginkgo"] .eyebrow { text-transform: none; letter-spacing: .01em; font-size: 1.2rem; opacity: .9; }
+.site[data-t="ginkgo"] .btn { border-radius: 0; background: transparent; color: var(--site-fg); border: 1px solid var(--site-accent); font-family: var(--site-heading); text-transform: uppercase; letter-spacing: .18em; font-size: .9rem; font-weight: 500; padding: .8rem 2.2rem; }
 .site[data-t="ginkgo"] .btn:hover { background: var(--site-accent); color: var(--site-on-accent); box-shadow: none; }
 .site[data-t="ginkgo"] .card { background: var(--site-bg); border: 0; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--site-accent) 35%, transparent), -1px -1px 0 rgb(255 255 255 / .7), 2px 4px 10px -4px rgb(70 60 20 / .16); padding: 2.5rem 2rem; }
-.site[data-t="ginkgo"] .card h3 { text-transform: lowercase; font-weight: 600; }
-.site[data-t="ginkgo"] .cd-n { font-weight: 600; }
-.site[data-t="ginkgo"] .cd-l { text-transform: lowercase; letter-spacing: .14em; font-style: italic; font-size: .95rem; }
+.site[data-t="ginkgo"] .card h3 { text-transform: uppercase; font-weight: 500; letter-spacing: .03em; font-size: clamp(1.6rem, 4.5cqw, 2.2rem); line-height: 1.15; }
+.site[data-t="ginkgo"] .cd-n { font-weight: 500; }
+.site[data-t="ginkgo"] .cd-l { text-transform: none; letter-spacing: .08em; font-style: italic; font-size: .95rem; }
 .site[data-t="ginkgo"] .cd-u + .cd-u { border-left: 1px solid color-mix(in oklab, var(--site-accent) 40%, transparent); padding-left: clamp(.75rem, 4cqw, 3rem); }
-.site[data-t="ginkgo"] details summary { text-transform: lowercase; font-weight: 600; font-size: 1.2rem; }
+.site[data-t="ginkgo"] details summary { font-weight: 500; font-size: 1.2rem; }

@@ -366,9 +366,9 @@ function TemplateThumb({ t, names, image }: { t: Template; names: string; image:
             {fan(56, 3, -125, .3)}{fan(52, 5, -30, .28)}{fan(49, 8, -145, .26)}{fan(47, 11, -85, .27)}
             {fan(2, 44, 40, .3)}{fan(7, 45, 5, .24)}{fan(59, 44, -40, .28)}
           </svg>
-          <div className="relative truncate text-[16px] font-bold lowercase leading-[.95]">{short.toLowerCase()}</div>
+          <div className="relative truncate text-[15px] font-medium uppercase leading-[.95]">{parts[0]}{parts[1] && <> <i style={{ fontFamily: fontStack("Cormorant Garamond") }} className="normal-case">&amp;</i> {parts[1]}</>}</div>
           <div className="relative mt-1.5 h-px w-6" style={{ background: p.accent }} />
-          <div className="relative mt-1 text-[8px] lowercase tracking-wide opacity-80">june 14, 2027</div>
+          <div className="relative mt-1 text-[8px] tracking-wide opacity-80">Saturday, June 14, 2027</div>
         </div>
       );
     }
