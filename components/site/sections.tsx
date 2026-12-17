@@ -1,7 +1,7 @@
 import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
-import type { SiteSection } from "@/lib/site/schema";
+import { safeUrl, type SiteSection } from "@/lib/site/schema";
 import { fontsHref, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
@@ -27,7 +27,7 @@ export interface RsvpData {
 
 const navLabel = (s: SiteSection) => {
   switch (s.type) {
-    case "text": case "schedule": case "gifts": case "gallery": case "faq": return s.title;
+    case "text": case "schedule": case "gifts": case "gallery": case "faq": case "travel": return s.title;
     default: return null;
   }
 };
@@ -381,6 +381,40 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                 </div>
               </Section>
             );
+          case "travel": {
+            const hotels = s.hotels.filter((h) => h.name.trim() || safeUrl(h.url));
+            if (!hotels.length && !s.text.trim() && !s.gettingThere.trim()) return null;
+            return (
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt} wide={hotels.length > 1}>
+                {s.text && <p className={`mb-10 whitespace-pre-line text-lg leading-relaxed ${rows ? "" : "text-center"}`}>{s.text}</p>}
+                {hotels.length > 0 && (
+                  <div className={`grid gap-6 ${hotels.length > 1 ? "@3xl:grid-cols-2" : "mx-auto max-w-xl"}`}>
+                    {hotels.map((h, k) => {
+                      const url = safeUrl(h.url);
+                      return (
+                        <div key={k} className="card text-center">
+                          {h.name && <h3 className="h-font text-3xl @3xl:text-4xl" style={t === "midnight" ? { color: "var(--site-accent)", letterSpacing: ".08em" } : undefined}>{h.name}</h3>}
+                          {h.address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm opacity-70 underline decoration-[color-mix(in_oklab,currentColor_35%,transparent)]">{h.address}</a>}
+                          {(h.code || h.deadline) && <div className="mx-auto my-6 h-px w-12" style={{ background: "var(--site-accent)" }} />}
+                          {h.code && <p className="eyebrow">Group code</p>}
+                          {h.code && <p className="h-font mt-2 text-2xl tracking-wide" style={{ color: t === "midnight" ? undefined : "var(--site-accent)" }}>{h.code}</p>}
+                          {h.deadline && <p className="mt-3 text-sm opacity-80">Book by {h.deadline}</p>}
+                          {h.note && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed opacity-80">{h.note}</p>}
+                          {url && <a href={url} target="_blank" rel="noreferrer" className="btn mt-7">Book your room ↗</a>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {s.gettingThere && (
+                  <div className={`mt-12 ${rows ? "" : "mx-auto max-w-2xl text-center"}`}>
+                    <p className="eyebrow mb-3">Getting there</p>
+                    <p className="whitespace-pre-line text-lg leading-relaxed">{s.gettingThere}</p>
+                  </div>
+                )}
+              </Section>
+            );
+          }
           case "gallery":
             return s.images.length ? (
               <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt} wide><Gallery images={s.images} template={t} /></Section>

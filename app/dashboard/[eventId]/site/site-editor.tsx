@@ -23,8 +23,10 @@ const NEW: Record<SectionType, () => SiteSection> = {
   gallery: () => ({ id: crypto.randomUUID(), type: "gallery", title: "Gallery", images: [] }),
   faq: () => ({ id: crypto.randomUUID(), type: "faq", title: "Good to know", items: [] }),
   rsvp: () => ({ id: crypto.randomUUID(), type: "rsvp", title: "RSVP", text: "" }),
+  travel: () => ({ id: crypto.randomUUID(), type: "travel", title: "Travel & stay", text: "", hotels: [{ ...BLANK_HOTEL }], gettingThere: "" }),
 };
-const SECTION_ICON: Record<SectionType, string> = { hero: "✦", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉" };
+const BLANK_HOTEL = { name: "", address: "", url: "", code: "", deadline: "", note: "" };
+const SECTION_ICON: Record<SectionType, string> = { hero: "✦", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
 const COLOR_LABELS: [keyof Palette, string][] = [["bg", "Background"], ["fg", "Text"], ["accent", "Accent"], ["muted", "Soft fill"]];
 
 /** Switching template resets colors and fonts; the couple's logo stays. */
@@ -466,10 +468,11 @@ function SectionFields({ sec, patch, upload }: { sec: SiteSection; patch: (p: Pa
       <p className="text-xs text-stone-500">Change the cover photo in the Design tab.</p>
     </>}
     {sec.type === "text" && <L label="Text"><Textarea rows={6} value={sec.body} onChange={(e) => patch({ body: e.target.value })} /></L>}
-    {(sec.type === "rsvp" || sec.type === "gifts") && <L label="Text"><Textarea rows={3} value={sec.text} onChange={(e) => patch({ text: e.target.value })} /></L>}
+    {(sec.type === "rsvp" || sec.type === "gifts" || sec.type === "travel") && <L label={sec.type === "travel" ? "Intro" : "Text"}><Textarea rows={3} value={sec.text} onChange={(e) => patch({ text: e.target.value })} /></L>}
     {sec.type === "schedule" && <p className="text-xs text-stone-500">Shows each part of your event (ceremony, reception…) from Settings, with time, venue and directions.</p>}
     {sec.type === "countdown" && <p className="text-xs text-stone-500">A live countdown to your first event.</p>}
     {sec.type === "gifts" && <Pairs items={sec.links} a="label" b="url" pa="Zola, Amazon…" pb="https://…" onChange={(links) => patch({ links })} />}
+    {sec.type === "travel" && <TravelFields sec={sec} patch={patch} />}
     {sec.type === "faq" && <Pairs items={sec.items} a="q" b="a" pa="Question" pb="Answer" multiline onChange={(items) => patch({ items })} />}
     {sec.type === "gallery" && (
       <div>
@@ -492,6 +495,35 @@ function SectionFields({ sec, patch, upload }: { sec: SiteSection; patch: (p: Pa
       </div>
     )}
   </>;
+}
+
+type TravelSection = Extract<SiteSection, { type: "travel" }>;
+function TravelFields({ sec, patch }: { sec: TravelSection; patch: (p: Partial<TravelSection>) => void }) {
+  const set = (k: number, v: Partial<TravelSection["hotels"][number]>) => patch({ hotels: sec.hotels.map((h, j) => (j === k ? { ...h, ...v } : h)) });
+  const bad = (u: string) => !!u.trim() && !/^https?:\/\/\S+$/i.test(u.trim());
+  return (
+    <div className="space-y-3">
+      <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">Hotels</div>
+      {sec.hotels.map((h, k) => (
+        <div key={k} className="space-y-1.5 rounded-xl bg-stone-50 p-2">
+          <div className="flex gap-1.5">
+            <Input placeholder="Hotel name" value={h.name} onChange={(e) => set(k, { name: e.target.value })} />
+            <button type="button" title="Remove hotel" className="px-1 text-stone-400 hover:text-red-600" onClick={() => patch({ hotels: sec.hotels.filter((_, j) => j !== k) })}>✕</button>
+          </div>
+          <Input placeholder="Address" value={h.address} onChange={(e) => set(k, { address: e.target.value })} />
+          <Input placeholder="Booking link — https://…" value={h.url} onChange={(e) => set(k, { url: e.target.value })} />
+          {bad(h.url) && <p className="text-[11px] text-red-600">Paste the full link, starting with https://</p>}
+          <div className="grid grid-cols-2 gap-1.5">
+            <Input placeholder="Group code" value={h.code} onChange={(e) => set(k, { code: e.target.value })} />
+            <Input placeholder="Book by (e.g. May 1)" value={h.deadline} onChange={(e) => set(k, { deadline: e.target.value })} />
+          </div>
+          <Textarea rows={2} placeholder="Note (rate, shuttle, breakfast…)" value={h.note} onChange={(e) => set(k, { note: e.target.value })} />
+        </div>
+      ))}
+      <button type="button" className="text-sm font-medium text-marigold-dark hover:underline" onClick={() => patch({ hotels: [...sec.hotels, { ...BLANK_HOTEL }] })}>+ Add a hotel</button>
+      <L label="Getting there"><Textarea rows={3} placeholder="Nearest airport, transfers, parking…" value={sec.gettingThere} onChange={(e) => patch({ gettingThere: e.target.value })} /></L>
+    </div>
+  );
 }
 
 function Pairs<K extends string, T extends Record<K, string>>({ items, a, b, pa, pb, multiline, onChange }: { items: T[]; a: K; b: K; pa: string; pb: string; multiline?: boolean; onChange: (v: T[]) => void }) {
