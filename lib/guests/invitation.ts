@@ -39,6 +39,10 @@ export function invitationName(p: InvitationPeople): string {
   return one;
 }
 
+/** First name given to family members the hosts didn't name. */
+export const PLACEHOLDER_FIRST_NAME = "Guest";
+export const isPlaceholderName = (first: string | null | undefined) => clean(first).toLowerCase() === PLACEHOLDER_FIRST_NAME.toLowerCase();
+
 /** The people (guests) an invitation creates. Unnamed family members get a placeholder the family can rename when they RSVP. */
 export function invitationGuests(p: InvitationPeople): { first_name: string; last_name: string | null; is_child: boolean }[] {
   const last = clean(p.last) || null;
@@ -50,7 +54,7 @@ export function invitationGuests(p: InvitationPeople): { first_name: string; las
       people.push({ first_name: f, last_name: l.join(" ") || last, is_child: false });
     }
     const size = Math.min(Math.max(Math.round(p.size ?? people.length), people.length), 20);
-    for (let i = people.length; i < size; i++) people.push({ first_name: "Guest", last_name: last, is_child: false });
+    for (let i = people.length; i < size; i++) people.push({ first_name: PLACEHOLDER_FIRST_NAME, last_name: last, is_child: false });
   }
   return people.filter((x) => x.first_name);
 }

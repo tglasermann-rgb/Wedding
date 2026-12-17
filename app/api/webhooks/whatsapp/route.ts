@@ -3,7 +3,8 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { applyStatus } from "@/lib/messaging/dispatcher";
 import { parseWhatsAppWebhook, sendWhatsAppText, verifyMetaSignature } from "@/lib/messaging/whatsapp";
-import { parseReply, RSVP_LABELS } from "@/lib/rsvp/logic";
+import { parseReply, whatsappRsvpReply } from "@/lib/rsvp/logic";
+import { rsvpLink } from "@/lib/data";
 import { setGuestStatusAllSessions } from "@/lib/rsvp/service";
 
 // Meta webhook verification handshake
@@ -40,7 +41,16 @@ export async function POST(req: NextRequest) {
       if (wa) await sendWhatsAppText(wa, ev.from, "Done. We won't send you any more messages on WhatsApp.");
     } else if (parsed && parsed !== "pending") {
       await setGuestStatusAllSessions(sb, m.guest_id, m.event_id, parsed, "whatsapp");
-      if (wa) await sendWhatsAppText(wa, ev.from, `Thank you! We saved your RSVP: ${RSVP_LABELS[parsed]}.`);
+      if (wa) {
+        // A quick reply speaks only for this person: if the invitation covers more people, send the RSVP link.
+        const { data: g } = await sb.from("guests")
+          .select("household:households(token, guests(count)), event:events(slug)").eq("id", m.guest_id).maybeSingle();
+        const hh = g?.household as unknown as { token: string; guests: { count: number }[] } | null;
+        const slug = (g?.event as unknown as { slug: string } | null)?.slug;
+        const people = hh?.guests?.[0]?.count ?? 1;
+        const link = hh && slug ? rsvpLink(env.appUrl(), slug, hh.token) : "";
+        await sendWhatsAppText(wa, ev.from, whatsappRsvpReply(parsed, link ? people : 1, link));
+      }
     }
   }
   return NextResponse.json({ ok: true });

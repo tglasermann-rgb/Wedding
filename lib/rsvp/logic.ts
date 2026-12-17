@@ -10,6 +10,8 @@ export const rsvpSubmissionSchema = z.object({
   answers: z.array(z.object({ questionId: z.string().uuid(), guestId: z.string().uuid(), value: z.string().max(1000) })).default([]),
   dietary: z.array(z.object({ guestId: z.string().uuid(), value: z.string().max(300) })).default([]),
   meals: z.array(z.object({ guestId: z.string().uuid(), value: z.string().max(60) })).default([]),
+  /** Names for family members the hosts left unnamed ("Guest"); applied only to those placeholders. */
+  names: z.array(z.object({ guestId: z.string().uuid(), firstName: z.string().trim().min(1).max(60), lastName: z.string().trim().max(80).optional() })).default([]),
 });
 export type RsvpSubmission = z.infer<typeof rsvpSubmissionSchema>;
 
@@ -36,7 +38,7 @@ export function validateRsvp(sub: RsvpSubmission, ctx: RsvpContext): RsvpError |
     if (!ctx.sessionIds.includes(r.sessionId)) return "unknown_session";
     if (ctx.invited?.[r.guestId] && !ctx.invited[r.guestId].includes(r.sessionId)) return "unknown_session";
   }
-  for (const a of [...sub.answers, ...sub.dietary, ...sub.meals]) if (!ctx.householdGuestIds.includes(a.guestId)) return "unknown_guest";
+  for (const a of [...sub.answers, ...sub.dietary, ...sub.meals, ...sub.names]) if (!ctx.householdGuestIds.includes(a.guestId)) return "unknown_guest";
   if (ctx.existingPlusOnes + sub.plusOnes.length > ctx.maxPlusOnes) return "too_many_plus_ones";
   return null;
 }
@@ -49,6 +51,16 @@ export function parseReply(text: string): RsvpStatus | "stop" | null {
   if (["no", "n", "cant make it", "cannot make it", "not attending", "decline", "regretfully declines", "rsvp_no", "no puedo", "no voy", "no asistire"].includes(t)) return "no";
   if (["maybe", "not sure", "not sure yet", "perhaps", "rsvp_maybe", "tal vez", "talvez", "quiza", "quizas", "no se"].includes(t)) return "maybe";
   return null;
+}
+
+/**
+ * What we answer on WhatsApp after a quick reply. A quick reply only speaks for the person who sent it,
+ * so when the invitation covers more people we point them to the RSVP page to answer for everyone.
+ */
+export function whatsappRsvpReply(status: Exclude<RsvpStatus, "pending">, people: number, link: string): string {
+  const saved = `Thank you! We saved your RSVP: ${RSVP_LABELS[status]}.`;
+  if (people <= 1) return saved;
+  return `${saved} Your invitation is for ${people} people. Please tell us who's coming (and their names) here: ${link}`;
 }
 
 export const RSVP_LABELS: Record<RsvpStatus, string> = { pending: "Pending", yes: "Yes", no: "No", maybe: "Maybe" };
