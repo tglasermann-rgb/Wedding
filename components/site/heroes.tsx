@@ -237,14 +237,14 @@ export function GinkgoHero({ s, names, event, rsvpCta, household, logo }: HeroPr
       <div className={`relative mx-auto grid w-full max-w-6xl items-center gap-12 ${s.imageUrl ? "@3xl:grid-cols-[1fr_minmax(0,22rem)] @3xl:gap-16" : ""}`}>
         <div>
           <HeroLogo src={logo} d={0} className="mb-8 h-20 @3xl:!mx-0 @3xl:h-24" />
-          <p className="in eyebrow" style={d(0)}>{household ? `dear ${household}` : s.subtitle || "together with their families"}</p>
-          <h1 className="h-font mt-6 text-[clamp(3.6rem,14cqw,9rem)] font-bold lowercase leading-[.92] tracking-[-.015em]">
+          <p className="in eyebrow" style={d(0)}>{household ? `Dear ${household}` : s.subtitle || "Together with their families"}</p>
+          <h1 className="h-font mt-6 text-[clamp(2.3rem,11.5cqw,7.6rem)] font-medium uppercase leading-[.98] tracking-[.005em]">
             <span className="in inline-block" style={d(1)}>{a}</span>
-            {b && <> <span className="in inline-block font-normal" style={{ ...d(2), color: "var(--site-accent)" }}>&amp;</span> <span className="in inline-block" style={d(3)}>{b}</span></>}
+            {b && <> <span className="in s-font inline-block px-[.04em] align-[.04em] text-[.78em] normal-case italic" style={d(2)}>&amp;</span> <span className="in inline-block" style={d(3)}>{b}</span></>}
           </h1>
           <div className="in mt-8 h-px w-20" style={{ ...d(4), background: "var(--site-accent)" }} />
-          {event.date && <p className="in mt-6 text-[clamp(1.15rem,3.6cqw,1.5rem)] lowercase tracking-[.04em]" style={d(4)}>{fmtDate(event.date, event.locale)}</p>}
-          {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={d(5)}>kindly reply</a>}
+          {event.date && <p className="in mt-6 text-[clamp(1.15rem,3.6cqw,1.5rem)] tracking-[.01em]" style={d(4)}>{fmtDate(event.date, event.locale)}</p>}
+          {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={d(5)}>Kindly reply</a>}
         </div>
         {s.imageUrl && (
           <div className="in relative mx-auto w-[min(74cqw,22rem)] @3xl:mx-0 @3xl:w-full" style={d(2)}>

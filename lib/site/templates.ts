@@ -248,6 +248,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     mood: "Letterpress · Botanical · Quiet",
     headingFont: "EB Garamond",
     bodyFont: "EB Garamond",
+    accentFont: "Cormorant Garamond",
     overlay: 0,
     palettes: [
       { name: "Ivory & olive", palette: { bg: "#f7f1ea", fg: "#5c5a1e", accent: "#8f8a4a", muted: "#efe7da" } },
