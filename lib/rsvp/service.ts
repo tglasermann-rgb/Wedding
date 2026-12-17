@@ -4,6 +4,7 @@ import type { RsvpChannel, RsvpStatus } from "../types";
 import { validateRsvp, type RsvpError, type RsvpSubmission } from "./logic";
 import { safeTimeZone } from "@/lib/timezone";
 import { invitedSessionIds, listedByGuest } from "@/lib/sessions";
+import { isPlaceholderName } from "@/lib/guests/invitation";
 
 function todayIn(tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -16,12 +17,12 @@ function todayIn(tz: string) {
 export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channel: RsvpChannel = "web"): Promise<{ ok: true } | { ok: false; error: RsvpError | "not_found" }> {
   const { data: hh } = await sb
     .from("households")
-    .select("id, event_id, max_plus_ones, guests(id, is_plus_one), event:events(status, rsvp_deadline, timezone)")
+    .select("id, event_id, max_plus_ones, guests(id, is_plus_one, first_name), event:events(status, rsvp_deadline, timezone)")
     .eq("token", sub.token)
     .maybeSingle();
   if (!hh) return { ok: false, error: "not_found" };
   const event = hh.event as unknown as { status: string; rsvp_deadline: string | null; timezone: string };
-  const guests = hh.guests as { id: string; is_plus_one: boolean }[];
+  const guests = hh.guests as { id: string; is_plus_one: boolean; first_name: string }[];
   const [{ data: sessions }, { data: listed }] = await Promise.all([
     sb.from("event_sessions").select("id, invite_all").eq("event_id", hh.event_id),
     sb.from("session_invites").select("guest_id, session_id").in("guest_id", guests.map((g) => g.id)),
@@ -63,6 +64,12 @@ export async function submitRsvp(sb: SupabaseClient, sub: RsvpSubmission, channe
   if (sub.answers.length)
     await sb.from("rsvp_answers").upsert(sub.answers.map((a) => ({ question_id: a.questionId, guest_id: a.guestId, event_id: hh.event_id, value: a.value })));
   for (const d of sub.dietary) await sb.from("guests").update({ dietary: d.value || null }).eq("id", d.guestId).eq("household_id", hh.id);
+  // Families fill in the names their hosts left as placeholders; names the hosts typed stay as they are.
+  const placeholders = new Set(guests.filter((g) => isPlaceholderName(g.first_name)).map((g) => g.id));
+  for (const n of sub.names) {
+    if (!placeholders.has(n.guestId)) continue;
+    await sb.from("guests").update({ first_name: n.firstName, ...(n.lastName ? { last_name: n.lastName } : {}) }).eq("id", n.guestId).eq("household_id", hh.id);
+  }
   for (const m of sub.meals) await sb.from("guests").update({ meal: m.value || null }).eq("id", m.guestId).eq("household_id", hh.id);
   return { ok: true };
 }

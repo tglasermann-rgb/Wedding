@@ -19,7 +19,8 @@ export interface RsvpData {
   householdName: string;
   plusOnesLeft: number;
   /** `sessions`: ids of the events this person is invited to. */
-  guests: { id: string; name: string; dietary: string; meal: string; statuses: Record<string, RsvpStatus>; sessions: string[] }[];
+  /** `unnamed`: a family member the hosts didn't name; the family can name them here. */
+  guests: { id: string; name: string; lastName: string; unnamed: boolean; dietary: string; meal: string; statuses: Record<string, RsvpStatus>; sessions: string[] }[];
   mealOptions: string[];
   questions: { id: string; label: string; kind: "text" | "select"; options: string[] }[];
   answers: Record<string, string>;

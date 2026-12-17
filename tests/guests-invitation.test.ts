@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitationGuests, invitationName, kindOf } from "@/lib/guests/invitation";
+import { invitationGuests, invitationName, isPlaceholderName, kindOf } from "@/lib/guests/invitation";
 
 describe("invitationName", () => {
   it("names one person with a title", () => {
@@ -39,5 +39,14 @@ describe("kindOf", () => {
     expect(kindOf("Mr Mateo Rivera and Family", 1)).toBe("family");
     expect(kindOf("Mateo & Lucía", 2)).toBe("couple");
     expect(kindOf("Mateo", 1)).toBe("single");
+  });
+});
+
+describe("placeholder names", () => {
+  it("unnamed family members get a placeholder the RSVP page can recognise", () => {
+    const people = invitationGuests({ kind: "family", first: "Mateo", last: "Rivera", size: 3 });
+    expect(people.map((p) => isPlaceholderName(p.first_name))).toEqual([false, true, true]);
+    expect(isPlaceholderName(" guest ")).toBe(true);
+    expect(isPlaceholderName("Guestavo")).toBe(false);
   });
 });

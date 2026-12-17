@@ -14,6 +14,7 @@ import { passUrl } from "@/lib/pass";
 import { qrSvg } from "@/lib/qr";
 import { safeTimeZone } from "@/lib/timezone";
 import { invitedSessionIds, publicSessions, sessionsForGuests } from "@/lib/sessions";
+import { isPlaceholderName } from "@/lib/guests/invitation";
 
 const loadEvent = cache(async (slug: string) => {
   const sb = createAdminClient();
@@ -42,7 +43,7 @@ async function loadRsvp(eventId: string, token: string, mealOptions: string[], s
     token: hh.token, householdName: hh.name,
     plusOnesLeft: hh.max_plus_ones - guests.filter((g) => g.is_plus_one).length,
     guests: guests.map((g) => ({
-      id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), dietary: g.dietary ?? "", meal: g.meal ?? "",
+      id: g.id, name: `${g.first_name} ${g.last_name ?? ""}`.trim(), lastName: g.last_name ?? "", unnamed: isPlaceholderName(g.first_name), dietary: g.dietary ?? "", meal: g.meal ?? "",
       statuses: Object.fromEntries(g.rsvp_responses.map((r) => [r.session_id, r.status])),
       sessions: invitedSessionIds(sessions, g.session_invites.map((i) => i.session_id)),
     })),
