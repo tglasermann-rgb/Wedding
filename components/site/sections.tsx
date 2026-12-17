@@ -394,13 +394,13 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                       return (
                         <div key={k} className="card text-center">
                           {h.name && <h3 className="h-font text-3xl @3xl:text-4xl" style={t === "midnight" ? { color: "var(--site-accent)", letterSpacing: ".08em" } : undefined}>{h.name}</h3>}
-                          {h.address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm opacity-70 underline decoration-[color-mix(in_oklab,currentColor_35%,transparent)]">{h.address}</a>}
+                          {h.address && <p className="mt-3"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`} target="_blank" rel="noreferrer" className="text-sm opacity-70 underline decoration-[color-mix(in_oklab,currentColor_35%,transparent)]">{h.address}</a></p>}
                           {(h.code || h.deadline) && <div className="mx-auto my-6 h-px w-12" style={{ background: "var(--site-accent)" }} />}
                           {h.code && <p className="eyebrow">Group code</p>}
                           {h.code && <p className="h-font mt-2 text-2xl tracking-wide" style={{ color: t === "midnight" ? undefined : "var(--site-accent)" }}>{h.code}</p>}
                           {h.deadline && <p className="mt-3 text-sm opacity-80">Book by {h.deadline}</p>}
                           {h.note && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed opacity-80">{h.note}</p>}
-                          {url && <a href={url} target="_blank" rel="noreferrer" className="btn mt-7">Book your room ↗</a>}
+                          {url && <div className="mt-8"><a href={url} target="_blank" rel="noreferrer" className="btn whitespace-nowrap">Book your room ↗</a></div>}
                         </div>
                       );
                     })}
