@@ -22,7 +22,28 @@ export const sectionSchema = z.discriminatedUnion("type", [
     items: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
   }),
   z.object({ ...base, type: z.literal("rsvp"), title: z.string(), text: z.string().default("") }),
+  z.object({
+    ...base,
+    type: z.literal("travel"),
+    title: z.string(),
+    text: z.string().default(""),
+    hotels: z.array(z.object({
+      name: z.string().default(""),
+      address: z.string().default(""),
+      /** Booking link for the room block. */
+      url: z.string().default(""),
+      /** Group code or "mention our wedding". */
+      code: z.string().default(""),
+      /** Free text, e.g. "May 1, 2027". */
+      deadline: z.string().default(""),
+      note: z.string().default(""),
+    })).default([]),
+    gettingThere: z.string().default(""),
+  }),
 ]);
+
+/** Only plain web links become clickable on the public site. */
+export const safeUrl = (u: string) => (/^https?:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : null);
 
 export const sectionsSchema = z.array(sectionSchema);
 export type SiteSection = z.infer<typeof sectionSchema>;
@@ -37,6 +58,7 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   gallery: "Gallery",
   faq: "FAQ",
   rsvp: "RSVP",
+  travel: "Travel & stay",
 };
 
 export function parseSections(raw: unknown): SiteSection[] {
