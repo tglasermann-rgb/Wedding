@@ -1,5 +1,6 @@
 "use server";
 
+import { platformAdminEmails } from "@/lib/admin/notify";
 import { env } from "@/lib/env";
 import { EVENT_TYPES } from "@/lib/event-types";
 import { parseLead, type LeadInput } from "@/lib/leads";
@@ -41,9 +42,7 @@ export async function submitLead(_prev: LeadState, fd: FormData): Promise<LeadSt
 
 async function notifyAdmins(admin: ReturnType<typeof createAdminClient>, lead: LeadInput) {
   if (!env.sender()) return; // Email isn't connected yet: the lead is still in /admin/leads.
-  const { data: rows } = await admin.from("platform_admins").select("user_id");
-  const emails = (await Promise.all((rows ?? []).map((r) => admin.auth.admin.getUserById(r.user_id).then((u) => u.data.user?.email))))
-    .filter((e): e is string => !!e);
+  const emails = await platformAdminEmails(admin);
   if (!emails.length) return;
   const type = lead.event_type ? EVENT_TYPES[lead.event_type as EventType]?.label ?? lead.event_type : "Not said";
   const rows2: [string, string | null][] = [
