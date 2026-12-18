@@ -17,6 +17,8 @@ export const env = {
           apiKey: process.env.SENDER_API_KEY.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, ""),
           fromEmail: req("EMAIL_FROM").trim(),
           fromName: process.env.EMAIL_FROM_NAME?.trim() || "Invitations",
+          // Sender transactional campaign with click tracking off (see lib/messaging/sender.ts).
+          transactionalId: process.env.SENDER_TRANSACTIONAL_ID?.trim() || undefined,
         }
       : null,
   whatsapp: () =>

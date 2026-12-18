@@ -77,6 +77,8 @@ supabase/migrations         schema + RLS
 
 Set `SENDER_API_KEY` and a verified sender in `EMAIL_FROM`. Opens and clicks are measured with our pixel and redirect. For deliveries/bounces, point the provider's webhook at `https://YOUR_DOMAIN/api/webhooks/email?secret=CRON_SECRET`. Without `SENDER_API_KEY`, emails are only logged to the console (useful in development). Switching providers = implementing `EmailProvider` (`lib/messaging/email-provider.ts`).
 
+Sender rewrites links through its own click tracker (`campaign-statistics.com`), which can show guests a captcha. To avoid it, create a transactional campaign in Sender (Transactional → Create, HTML editor, any content), turn **Enable click tracking** off, and put its id in `SENDER_TRANSACTIONAL_ID`. Emails are then sent through that campaign with our own HTML, using the campaign's sender name and address.
+
 ### Production (Vercel)
 
 Deploy the repo, set the environment variables, and the cron in `vercel.json` will call `/api/cron/dispatch` every 5 minutes with `CRON_SECRET`.

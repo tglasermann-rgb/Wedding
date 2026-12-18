@@ -4,18 +4,34 @@ import type { EmailProvider, EmailSend, SendResult } from "./email-provider";
  * Sender (sender.net) transactional email API.
  * POST https://api.sender.net/v2/message/send  (Bearer token)
  * Open/click tracking is done by our own pixel + redirect so we do not depend on provider webhooks.
+ *
+ * Sender wraps every link of a template-less send in its own click tracker (campaign-statistics.com),
+ * which can show guests an hCaptcha before the invitation opens. When `transactionalId` is set we send
+ * through that transactional campaign instead (POST /v2/message/{id}/send with our HTML as an override),
+ * so the campaign's own "Enable click tracking" switch, turned off in Sender, applies. The campaign's
+ * sender name and address are used in that case.
  */
-export function senderProvider(opts: { apiKey: string; fromEmail: string; fromName: string; fetchImpl?: typeof fetch }): EmailProvider {
+export function senderProvider(opts: {
+  apiKey: string;
+  fromEmail: string;
+  fromName: string;
+  transactionalId?: string;
+  fetchImpl?: typeof fetch;
+}): EmailProvider {
   const f = opts.fetchImpl ?? fetch;
   return {
     name: "sender",
     async send(msg: EmailSend): Promise<SendResult> {
       try {
-        const res = await f("https://api.sender.net/v2/message/send", {
+        const viaCampaign = Boolean(opts.transactionalId);
+        const url = viaCampaign
+          ? `https://api.sender.net/v2/message/${encodeURIComponent(opts.transactionalId!)}/send`
+          : "https://api.sender.net/v2/message/send";
+        const res = await f(url, {
           method: "POST",
           headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
-            from: { email: opts.fromEmail, name: opts.fromName },
+            ...(viaCampaign ? {} : { from: { email: opts.fromEmail, name: opts.fromName } }),
             to: { email: msg.to, name: msg.toName ?? "" },
             subject: msg.subject,
             html: msg.html,
