@@ -15,6 +15,8 @@ export interface InvitationPeople {
   /** Other family members' names (optional), and how many people the family is in total. */
   members?: string[];
   size?: number;
+  /** One person only: they may bring a plus one, whom they name when they RSVP. */
+  plusOne?: boolean;
 }
 
 const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -24,6 +26,7 @@ const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").t
  *  single  → "Mr Mateo Rivera"
  *  couple  → "Mateo & Lucía Rivera" (same last name) or "Mateo Rivera & Lucía Morales"
  *  family  → "Mr Mateo Rivera and Family"
+ *  single with a plus one → "Mr Mateo Rivera and Guest"
  */
 export function invitationName(p: InvitationPeople): string {
   const title = clean(p.title);
@@ -36,7 +39,13 @@ export function invitationName(p: InvitationPeople): string {
     return `${one} & ${first2} ${last2}`;
   }
   if (p.kind === "family") return one ? `${one} and Family` : "";
+  if (p.plusOne && one) return `${one} and Guest`;
   return one;
+}
+
+/** How many plus-ones an invitation may bring: one for a single person who was given a plus one, none otherwise. */
+export function plusOnesFor(p: Pick<InvitationPeople, "kind" | "plusOne">): number {
+  return p.kind === "single" && p.plusOne ? 1 : 0;
 }
 
 /** The people (guests) an invitation creates. Unnamed family members get a placeholder the family can rename when they RSVP. */
@@ -70,6 +79,7 @@ export const newInvitationSchema = z.object({
   last2: z.string().max(80).optional(),
   members: z.array(z.string().max(120)).max(20).optional(),
   size: z.number().int().min(1).max(20).optional(),
+  plusOne: z.boolean().optional(),
   name: z.string().max(160).optional(),
   email: z.string().trim().toLowerCase().email("That email doesn't look right").max(200).or(z.literal("")).optional(),
   phone: z.string().max(40).optional(),

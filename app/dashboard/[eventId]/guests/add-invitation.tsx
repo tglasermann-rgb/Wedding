@@ -15,14 +15,14 @@ const label = "mb-1 block text-xs font-medium text-stone-600";
 export function AddInvitation({ eventId, events = [] }: { eventId: string; events?: { id: string; name: string }[] }) {
   const [evs, setEvs] = useState<string[]>([]);
   const [kind, setKind] = useState<InvitationKind>("single");
-  const [f, setF] = useState({ title: "", first: "", last: "", first2: "", last2: "", members: "", size: 4, email: "", phone: "", side: "" });
+  const [f, setF] = useState({ title: "", first: "", last: "", first2: "", last2: "", members: "", size: 4, plusOne: false, email: "", phone: "", side: "" });
   const [name, setName] = useState<string | null>(null); // null = follow the automatic name
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
 
   const members = f.members.split("\n").map((m) => m.trim()).filter(Boolean);
-  const people = { kind, title: kind === "couple" ? "" : f.title, first: f.first, last: f.last, first2: f.first2, last2: f.last2, members, size: f.size };
+  const people = { kind, title: kind === "couple" ? "" : f.title, first: f.first, last: f.last, first2: f.first2, last2: f.last2, members, size: f.size, plusOne: kind === "single" && f.plusOne };
   const auto = invitationName(people);
   const shown = name ?? auto;
   const count = f.first.trim() ? invitationGuests(people).length : 0;
@@ -32,7 +32,7 @@ export function AddInvitation({ eventId, events = [] }: { eventId: string; event
     start(async () => {
       const r = await addInvitation(eventId, { ...people, name: shown, email: f.email, phone: f.phone, side: f.side }, evs);
       setMsg({ ok: !!r?.ok, text: r?.message ?? (r?.ok ? "Added" : "Couldn't add") });
-      if (r?.ok) { setF((x) => ({ ...x, title: "", first: "", last: "", first2: "", last2: "", members: "", email: "", phone: "" })); setName(null); }
+      if (r?.ok) { setF((x) => ({ ...x, title: "", first: "", last: "", first2: "", last2: "", members: "", plusOne: false, email: "", phone: "" })); setName(null); }
     });
   }
 
@@ -70,6 +70,14 @@ export function AddInvitation({ eventId, events = [] }: { eventId: string; event
           <label><span className={label}>Second person · first name</span><input required value={f.first2} onChange={(e) => set({ first2: e.target.value })} className={input} placeholder="Lucía" /></label>
           <label><span className={label}>Last name <span className="font-normal text-stone-400">(leave empty if the same)</span></span><input value={f.last2} onChange={(e) => set({ last2: e.target.value })} className={input} placeholder={f.last || "Morales"} /></label>
         </div>
+      )}
+
+      {kind === "single" && (
+        <label className="flex items-start gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm">
+          <input type="checkbox" checked={f.plusOne} onChange={(e) => set({ plusOne: e.target.checked })} className="mt-0.5" />
+          <span><span className="font-medium">Can bring a plus one</span>
+            <span className="block text-xs text-stone-500">They&rsquo;ll be able to add their guest&rsquo;s name when they RSVP.</span></span>
+        </label>
       )}
 
       {kind === "family" && (
@@ -112,7 +120,7 @@ export function AddInvitation({ eventId, events = [] }: { eventId: string; event
 
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={pending || !f.first.trim()} className="rounded-full bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
-          {pending ? "Adding…" : count > 0 ? `Add invitation · ${count} ${count === 1 ? "person" : "people"}` : "Add invitation"}
+          {pending ? "Adding…" : count > 0 ? `Add invitation · ${count} ${count === 1 ? "person" : "people"}${people.plusOne ? " + plus one" : ""}` : "Add invitation"}
         </button>
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
       </div>

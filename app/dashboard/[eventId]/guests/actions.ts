@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
 import { eventsFor, groupHouseholds, matchEvents, normalizePhone, type ImportRow } from "@/lib/guests/import";
-import { invitationGuests, invitationName, newInvitationSchema, type NewInvitation } from "@/lib/guests/invitation";
+import { invitationGuests, invitationName, newInvitationSchema, plusOnesFor, type NewInvitation } from "@/lib/guests/invitation";
 import type { ActionState } from "@/components/action-form";
 
 const path = (id: string) => `/dashboard/${id}/guests`;
@@ -26,7 +26,7 @@ export async function addInvitation(eventId: string, input: NewInvitation, sessi
     await checkGuestLimit(supabase, eventId, event.limits.max_guests, people.length);
     const name = v.name?.trim() || invitationName(v);
     const { data: hh, error } = await supabase.from("households").insert({
-      event_id: eventId, name, side: v.side?.trim() || null, tags: v.tags ?? [], max_plus_ones: 0,
+      event_id: eventId, name, side: v.side?.trim() || null, tags: v.tags ?? [], max_plus_ones: plusOnesFor(v),
     }).select("id").single();
     if (error) throw error;
     // The invitation's email and phone live on its first person.
@@ -40,7 +40,8 @@ export async function addInvitation(eventId: string, input: NewInvitation, sessi
       if (iErr) return { ok: false, message: `“${name}” was added, but not to the chosen events: ${iErr.message}` };
     }
     revalidatePath(path(eventId));
-    return { ok: true, message: `“${name}” added (${people.length} ${people.length === 1 ? "person" : "people"}).` };
+    const plus = plusOnesFor(v) ? " + a plus one" : "";
+    return { ok: true, message: `“${name}” added (${people.length} ${people.length === 1 ? "person" : "people"}${plus}).` };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
@@ -53,6 +54,7 @@ const invitationUpdate = z.object({
   side: z.string().max(60).optional(),
   tags: z.array(z.string().min(1).max(40)).max(30).optional(),
   notes: z.string().max(2000).optional(),
+  max_plus_ones: z.number().int().min(0).max(10).optional(),
 });
 
 /** Edit an invitation: its name, its single email / phone (kept on its first person), side, tags and notes. */
