@@ -12,7 +12,7 @@ import { addConstraint, deleteConstraint } from "../seating/actions";
 import { isInvitedTo } from "@/lib/sessions";
 import { addPerson, confirmFinalCount, deleteGuest, deleteInvitation, setInvites, setRsvp, updateGuest, updateInvitation } from "./actions";
 
-export interface HouseholdInfo { id: string; name: string; token: string; side: string | null; tags: string[]; notes: string | null }
+export interface HouseholdInfo { id: string; name: string; token: string; side: string | null; tags: string[]; notes: string | null; max_plus_ones: number }
 
 interface Props {
   eventId: string;
@@ -41,6 +41,14 @@ const FILTERS: { k: InvStatus | "all"; label: string }[] = [{ k: "coming", label
 const fullName = (g: GuestWithContext) => `${g.first_name} ${g.last_name ?? ""}`.trim();
 const fmtDate = (d: string) => new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const KIND_LABEL = { single: "1 person", couple: "Couple", family: "Family" } as const;
+
+/** "+1 allowed" until the guest names their plus one at RSVP, then "+1 added". */
+function plusOneLabel(i: Inv): string | null {
+  if (!i.h.max_plus_ones) return null;
+  const used = i.people.filter((g) => g.is_plus_one).length;
+  const n = i.h.max_plus_ones;
+  return used >= n ? `+${n} added` : `+${n} allowed`;
+}
 
 function buildInvitations(households: HouseholdInfo[], guests: GuestWithContext[]): Inv[] {
   const by = new Map<string, GuestWithContext[]>();
@@ -206,7 +214,7 @@ export function GuestList(p: Props) {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{i.h.name}</div>
                     <div className="truncate text-sm text-stone-500">
-                      {[kind === "family" ? `Family · ${i.people.length}` : KIND_LABEL[kind], i.h.side && `${i.h.side}'s side`, i.email, i.phone].filter(Boolean).join(" · ")}
+                      {[kind === "family" ? `Family · ${i.people.length}` : KIND_LABEL[kind], plusOneLabel(i), i.h.side && `${i.h.side}'s side`, i.email, i.phone].filter(Boolean).join(" · ")}
                       {!i.email && !i.phone && <span className="text-amber-700"> · no email or phone yet</span>}
                     </div>
                     {chosenOnly.some((s) => i.people.some((g) => isInvitedTo(g, s.id))) && (
@@ -352,6 +360,12 @@ function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit
           </section>
 
           <section className="grid gap-3">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" defaultChecked={h.max_plus_ones > 0} disabled={!canEdit}
+                onChange={(e) => saveInv({ max_plus_ones: e.target.checked ? Math.max(1, h.max_plus_ones) : 0 })} />
+              <span><span className="font-medium">Can bring a plus one</span>
+                <span className="block text-xs text-stone-500">They add their guest&rsquo;s name when they RSVP. A plus one already added stays on the invitation.</span></span>
+            </label>
             <label className="text-xs text-stone-500">Whose side<Input defaultValue={h.side ?? ""} disabled={!canEdit} placeholder="Bride / Groom" onBlur={(e) => e.target.value !== (h.side ?? "") && saveInv({ side: e.target.value })} /></label>
             <div>
               <p className="mb-1 text-xs text-stone-500">Tags</p>

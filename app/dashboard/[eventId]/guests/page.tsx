@@ -20,7 +20,7 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
     supabase.from("messages").select("guest_id,channel,status,queued_at").eq("event_id", eventId).order("queued_at", { ascending: false }),
     supabase.from("seating_constraints").select("*").eq("event_id", eventId),
     supabase.from("seat_assignments").select(PLAN_SEAT_SELECT).eq("event_id", eventId),
-    supabase.from("households").select("id,name,token,side,tags,notes").eq("event_id", eventId).order("created_at"),
+    supabase.from("households").select("id,name,token,side,tags,notes,max_plus_ones").eq("event_id", eventId).order("created_at"),
     supabase.from("guest_not_duplicates").select("guest_a,guest_b").eq("event_id", eventId),
     supabase.from("trash").select("id,kind,label,deleted_at,deleted_by_email,data->guests").eq("event_id", eventId)
       .gte("deleted_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("deleted_at", { ascending: false }).limit(100),
