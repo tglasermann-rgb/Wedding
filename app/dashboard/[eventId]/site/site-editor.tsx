@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { SECTION_LABELS, type SectionType, type SiteSection } from "@/lib/site/schema";
+import { safeHref, SECTION_LABELS, type SectionType, type SiteSection } from "@/lib/site/schema";
 import {
   BODY_FONTS, FONT_NAMES, FONTS, fontsHref, fontStack, resolveStyle, TEMPLATE_IDS, TEMPLATES,
   type FontName, type Palette, type SiteStyle, type Template, type TemplateId,
@@ -16,6 +16,8 @@ type State = { templateId: TemplateId; published: boolean; sections: SiteSection
 
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
+  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "" }),
+  split: () => ({ id: crypto.randomUUID(), type: "split", imageUrl: "", side: "left", eyebrow: "", title: "Welcome!", body: "", buttonLabel: "", buttonUrl: "" }),
   countdown: () => ({ id: crypto.randomUUID(), type: "countdown" }),
   text: () => ({ id: crypto.randomUUID(), type: "text", title: "Our story", body: "" }),
   schedule: () => ({ id: crypto.randomUUID(), type: "schedule", title: "Schedule" }),
@@ -26,7 +28,12 @@ const NEW: Record<SectionType, () => SiteSection> = {
   travel: () => ({ id: crypto.randomUUID(), type: "travel", title: "Travel & stay", text: "", hotels: [{ ...BLANK_HOTEL }], gettingThere: "" }),
 };
 const BLANK_HOTEL = { name: "", address: "", url: "", code: "", deadline: "", note: "" };
-const SECTION_ICON: Record<SectionType, string> = { hero: "✦", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
+const SECTION_ICON: Record<SectionType, string> = { hero: "✦", banner: "▬", split: "◧", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
+/** Free layout blocks, offered first and drawn as little diagrams. */
+const LAYOUT_BLOCKS: { type: SectionType; hint: string }[] = [
+  { type: "split", hint: "Photo on one side, words and a button on the other" },
+  { type: "banner", hint: "A photo the full width of the screen" },
+];
 const COLOR_LABELS: [keyof Palette, string][] = [["bg", "Background"], ["fg", "Text"], ["accent", "Accent"], ["muted", "Soft fill"]];
 
 /** Switching template resets colors and fonts; the couple's logo stays. */
@@ -42,10 +49,22 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
   const [tab, setTab] = useState<"design" | "content">("design");
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [open, setOpen] = useState<string | null>(null);
+  const [scratch, setScratch] = useState<"ask" | State | null>(null);
 
   const update = (fn: (s: State) => State) => { setS(fn); setDirty(true); setMsg(null); };
   const setStyle = (p: Partial<FullStyle>) => update((st) => ({ ...st, style: { ...st.style, ...p } }));
   const patch = (id: string, p: Partial<SiteSection>) => update((st) => ({ ...st, sections: st.sections.map((x) => (x.id === id ? ({ ...x, ...p } as SiteSection) : x)) }));
+  /** Empty page on the Blank canvas design; the logo stays. Nothing is lost until Save, and Undo brings it back. */
+  const startFromScratch = () => {
+    const before = s;
+    update((st) => ({ ...st, templateId: "canvas", style: templateStyle(TEMPLATES.canvas, st.style.logoUrl), sections: [] }));
+    setOpen(null); setScratch(before);
+  };
+  const addBlock = (k: SectionType) => { const n = NEW[k](); update((st) => ({ ...st, sections: [...st.sections, n] })); setOpen(n.id); setScratch(null); };
+  const anchors = s.sections.filter((x) => !x.hidden && x.type !== "countdown").map((x) => ({
+    href: x.type === "rsvp" ? "#rsvp" : x.type === "hero" ? "#top" : `#${x.id}`,
+    label: x.type === "hero" ? "Top of the page" : ("title" in x && x.title) || SECTION_LABELS[x.type],
+  }));
   const resolved = useMemo(() => resolveStyle(s.templateId, s.style), [s.templateId, s.style]);
   const visible = useMemo(() => s.sections.filter((x) => !x.hidden), [s.sections]);
   const heroImage = (s.sections.find((x) => x.type === "hero") as { imageUrl?: string } | undefined)?.imageUrl || "";
@@ -174,8 +193,8 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                 <ImageDrop url={s.style.logoUrl} upload={upload} contain onChange={(u) => setStyle({ logoUrl: u })} />
               </Group>
 
-              <Group title="Cover photo" hint="The first thing guests see.">
-                <ImageDrop url={heroImage} upload={upload} onChange={(u) => { const h = s.sections.find((x) => x.type === "hero"); if (h) patch(h.id, { imageUrl: u }); }} />
+              <Group title="Cover photo" hint={s.sections.some((x) => x.type === "hero") ? "The first thing guests see." : "Your page has no Cover block. Add one in Content, or use a wide photo banner."}>
+                {s.sections.some((x) => x.type === "hero") && <ImageDrop url={heroImage} upload={upload} onChange={(u) => { const h = s.sections.find((x) => x.type === "hero"); if (h) patch(h.id, { imageUrl: u }); }} />}
                 {heroImage && (
                   <label className="mt-3 block text-xs text-stone-500">Photo darkness · {s.style.overlay}%
                     <input type="range" min={0} max={80} value={s.style.overlay} onChange={(e) => setStyle({ overlay: Number(e.target.value) })} className="mt-1 w-full accent-[#f29e38]" />
@@ -183,21 +202,47 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                 )}
               </Group>
             </> : <>
+              <div className="rounded-2xl bg-stone-50 p-3 text-xs text-stone-600">
+                {scratch === "ask" ? <>
+                  <p>This empties the page and switches to the <b>Blank canvas</b> design, so you can build it block by block. Nothing changes for guests until you save.</p>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={startFromScratch} className="rounded-full bg-aubergine px-3 py-1.5 font-semibold text-linen">Empty the page</button>
+                    <button type="button" onClick={() => setScratch(null)} className="rounded-full px-3 py-1.5 font-medium hover:bg-stone-200">Cancel</button>
+                  </div>
+                </> : scratch ? <>
+                  <p>Blank page ready. Add your first block below.</p>
+                  <button type="button" onClick={() => { const prev = scratch; setScratch(null); update(() => prev); }} className="mt-2 font-semibold text-marigold-dark hover:underline">Undo, bring my sections back</button>
+                </> : <>
+                  <p>Want to design it yourself instead of a template?</p>
+                  <button type="button" onClick={() => setScratch("ask")} className="mt-1 font-semibold text-marigold-dark hover:underline">Start from scratch →</button>
+                </>}
+              </div>
               <div>
-              <p className="mb-3 text-xs text-stone-500">Drag to reorder. Tap a section to edit it.</p>
+              {s.sections.length ? <p className="mb-3 text-xs text-stone-500">Drag to reorder. Tap a block to edit it.</p>
+                : <p className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">Your page is empty. Add blocks below and arrange them however you like.</p>}
               <SectionList
                 sections={s.sections} open={open} setOpen={setOpen}
                 onReorder={(sections) => update((st) => ({ ...st, sections }))}
                 onToggle={(id) => { const x = s.sections.find((y) => y.id === id)!; patch(id, { hidden: !x.hidden }); }}
                 onDelete={(id) => update((st) => ({ ...st, sections: st.sections.filter((x) => x.id !== id) }))}
-                render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} />}
+                render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} anchors={anchors.filter((a) => a.href !== `#${sec.id}`)} />}
               />
               </div>
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-400">Add a section</div>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-400">Add a block</div>
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  {LAYOUT_BLOCKS.map(({ type, hint }) => (
+                    <button key={type} type="button" onClick={() => addBlock(type)} title={hint}
+                      className="rounded-xl border border-dashed border-stone-300 p-2 text-left text-sm text-stone-600 transition hover:border-marigold hover:bg-marigold/5">
+                      <BlockDiagram type={type} />
+                      <div className="mt-1.5 font-medium">{SECTION_LABELS[type]}</div>
+                      <div className="text-[11px] leading-snug text-stone-400">{hint}</div>
+                    </button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {(Object.keys(SECTION_LABELS) as SectionType[]).filter((k) => k !== "hero" || !s.sections.some((x) => x.type === "hero")).map((k) => (
-                    <button key={k} type="button" onClick={() => { const n = NEW[k](); update((st) => ({ ...st, sections: [...st.sections, n] })); setOpen(n.id); }}
+                  {(Object.keys(SECTION_LABELS) as SectionType[]).filter((k) => !LAYOUT_BLOCKS.some((b) => b.type === k) && (k !== "hero" || !s.sections.some((x) => x.type === "hero"))).map((k) => (
+                    <button key={k} type="button" onClick={() => addBlock(k)}
                       className="flex items-center gap-2 rounded-xl border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-600 transition hover:border-marigold hover:bg-marigold/5">
                       <span className="w-4 text-center text-marigold-dark">{SECTION_ICON[k]}</span>{SECTION_LABELS[k]}
                     </button>
@@ -252,6 +297,21 @@ function TemplateThumb({ t, names, image }: { t: Template; names: string; image:
   const short = parts.length === 2 ? `${parts[0]} & ${parts[1]}` : names;
   const base: CSSProperties = { background: p.bg, color: p.fg, fontFamily: f };
   switch (t.id) {
+    case "canvas":
+      return (
+        <div className="flex aspect-[4/3] flex-col gap-1 p-2" style={base}>
+          <div className="grid flex-1 grid-cols-2 items-center gap-1.5">
+            <div className="h-full rounded-sm" style={photo ?? { background: p.muted }} />
+            <div className="min-w-0">
+              <div className="truncate text-[11px] leading-tight">{short}</div>
+              <div className="mt-1 h-1 w-full rounded-full opacity-20" style={{ background: p.fg }} />
+              <div className="mt-0.5 h-1 w-3/4 rounded-full opacity-20" style={{ background: p.fg }} />
+              <div className="mt-1.5 h-2.5 w-10 rounded-full" style={{ background: p.accent }} />
+            </div>
+          </div>
+          <div className="h-[30%] rounded-sm border border-dashed" style={{ borderColor: `${p.fg}40` }} />
+        </div>
+      );
     case "editorial":
       return (
         <div className="relative flex aspect-[4/3] flex-col justify-end p-3" style={{ ...base, ...(photo ?? { background: `linear-gradient(160deg, ${p.accent}, #1b1714)` }), color: "#fff" }}>
@@ -460,7 +520,72 @@ const L = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block"><span className="mb-1 block text-xs font-medium text-stone-500">{label}</span>{children}</label>
 );
 
-function SectionFields({ sec, patch, upload }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void; upload: (f: File) => Promise<string | null> }) {
+/** Mini wireframe of a layout block for the "Add a block" buttons. */
+function BlockDiagram({ type }: { type: SectionType }) {
+  const lines = <div className="space-y-1"><div className="h-1.5 w-10 rounded-full bg-stone-400" /><div className="h-1 w-12 rounded-full bg-stone-300" /><div className="h-1 w-9 rounded-full bg-stone-300" /><div className="mt-1.5 h-2.5 w-8 rounded-full bg-marigold" /></div>;
+  return type === "split" ? (
+    <div className="grid aspect-[2/1] grid-cols-2 items-center gap-2 rounded-lg bg-stone-100 p-1.5"><div className="h-full rounded bg-stone-300" />{lines}</div>
+  ) : (
+    <div className="grid aspect-[2/1] place-items-center rounded-lg bg-gradient-to-br from-stone-400 to-stone-500 p-1.5"><div className="space-y-1"><div className="mx-auto h-1.5 w-14 rounded-full bg-white" /><div className="mx-auto h-1 w-9 rounded-full bg-white/70" /></div></div>
+  );
+}
+
+function Choice<V extends string>({ value, options, onPick }: { value: V; options: [V, string][]; onPick: (v: V) => void }) {
+  return (
+    <div className="flex rounded-full bg-stone-100 p-1 text-xs">
+      {options.map(([v, label]) => (
+        <button key={v} type="button" onClick={() => onPick(v)} className={`flex-1 rounded-full px-2 py-1 transition ${value === v ? "bg-white font-semibold shadow-sm" : "text-stone-500"}`}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Button text plus where it goes: a block on this page or any web link. */
+function ButtonFields({ label, url, anchors, onChange }: { label: string; url: string; anchors: { href: string; label: string }[]; onChange: (p: { buttonLabel?: string; buttonUrl?: string }) => void }) {
+  const onPage = anchors.some((a) => a.href === url);
+  const [custom, setCustom] = useState(!!url && !onPage);
+  const bad = custom && !!url.trim() && !safeHref(url);
+  return (
+    <div className="space-y-1.5 rounded-xl bg-stone-50 p-2">
+      <L label="Button (leave empty for none)"><Input value={label} placeholder="Events, RSVP, Our story…" onChange={(e) => onChange({ buttonLabel: e.target.value })} /></L>
+      {label.trim() && <>
+        <L label="Button goes to">
+          <select className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm" value={custom ? "__custom" : url}
+            onChange={(e) => { if (e.target.value === "__custom") { setCustom(true); onChange({ buttonUrl: "" }); } else { setCustom(false); onChange({ buttonUrl: e.target.value }); } }}>
+            <option value="">Choose…</option>
+            {anchors.map((a) => <option key={a.href} value={a.href}>{a.label}</option>)}
+            <option value="__custom">A web link…</option>
+          </select>
+        </L>
+        {custom && <Input value={url} placeholder="https://…" onChange={(e) => onChange({ buttonUrl: e.target.value })} />}
+        {bad && <p className="text-[11px] text-red-600">Paste the full link, starting with https://</p>}
+      </>}
+    </div>
+  );
+}
+
+function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void; upload: (f: File) => Promise<string | null>; anchors: { href: string; label: string }[] }) {
+  if (sec.type === "split") return <>
+    <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
+    <L label="Photo side"><Choice value={sec.side} options={[["left", "◧ Left"], ["right", "Right ◨"]]} onPick={(side) => patch({ side })} /></L>
+    <L label="Small line above (optional)"><Input value={sec.eyebrow} placeholder="Welcome" onChange={(e) => patch({ eyebrow: e.target.value })} /></L>
+    <L label="Title"><Input value={sec.title} placeholder="Bienvenidos a Bogotá!" onChange={(e) => patch({ title: e.target.value })} /></L>
+    <L label="Text"><Textarea rows={5} value={sec.body} onChange={(e) => patch({ body: e.target.value })} /></L>
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+  </>;
+  if (sec.type === "banner") return <>
+    <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
+    <L label="Height"><Choice value={sec.height} options={[["short", "Short"], ["tall", "Tall"], ["full", "Full screen"]]} onPick={(height) => patch({ height })} /></L>
+    <L label="Words on the photo"><Choice value={sec.align} options={[["center", "Middle"], ["bottom", "Bottom"]]} onPick={(align) => patch({ align })} /></L>
+    <L label="Big text (optional)"><Textarea rows={2} value={sec.title} placeholder="We're getting married" onChange={(e) => patch({ title: e.target.value })} /></L>
+    <L label="Small line above (optional)"><Input value={sec.subtitle} onChange={(e) => patch({ subtitle: e.target.value })} /></L>
+    {sec.imageUrl && (sec.title || sec.subtitle || sec.buttonLabel) && (
+      <label className="block text-xs text-stone-500">Photo darkness · {sec.shade}%
+        <input type="range" min={0} max={80} value={sec.shade} onChange={(e) => patch({ shade: Number(e.target.value) })} className="mt-1 w-full accent-[#f29e38]" />
+      </label>
+    )}
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+  </>;
   return <>
     {"title" in sec && <L label={sec.type === "hero" ? "Names" : "Title"}><Input value={sec.title} placeholder={sec.type === "hero" ? "Ana & Leo" : ""} onChange={(e) => patch({ title: e.target.value })} /></L>}
     {sec.type === "hero" && <>

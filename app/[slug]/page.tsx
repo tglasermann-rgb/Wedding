@@ -75,7 +75,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const d = await loadEvent(slug);
   if (!d) return {};
-  const hero = parseSections(d.site?.sections).find((s) => s.type === "hero");
+  const sections = parseSections(d.site?.sections);
+  const hero = sections.find((s) => s.type === "hero" && s.imageUrl) ?? sections.find((s) => (s.type === "banner" || s.type === "split") && s.imageUrl);
   return {
     title: d.event.hosts ? `${d.event.hosts} — ${d.event.title}` : d.event.title,
     openGraph: { title: d.event.title, images: hero && "imageUrl" in hero && hero.imageUrl ? [hero.imageUrl] : [] },
