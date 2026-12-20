@@ -31,6 +31,51 @@ export const sectionSchema = z.discriminatedUnion("type", [
     ...buttonFields,
   }),
   z.object({ ...base, type: z.literal("hero"), title: z.string(), subtitle: z.string().default(""), imageUrl: z.string().default("") }),
+  /** One big sentence in the heading font, e.g. a quote or a line about the couple. */
+  z.object({ ...base, type: z.literal("quote"), text: z.string().default(""), author: z.string().default("") }),
+  /** Two to four photos side by side. */
+  z.object({
+    ...base,
+    type: z.literal("photos"),
+    images: z.array(z.string()).max(8).default([]),
+    shape: z.enum(["portrait", "square", "landscape"]).default("portrait"),
+    wide: z.boolean().default(false),
+  }),
+  /** A colored band with a title, a line and a button: "Book your hotel", "RSVP by May 1". */
+  z.object({
+    ...base,
+    type: z.literal("cta"),
+    title: z.string().default(""),
+    text: z.string().default(""),
+    tone: z.enum(["accent", "soft", "dark"]).default("accent"),
+    ...buttonFields,
+  }),
+  /** Up to six cards in columns, each with a photo, title, text and link: things to do, restaurants, dress code… */
+  z.object({
+    ...base,
+    type: z.literal("cards"),
+    title: z.string().default(""),
+    items: z.array(z.object({
+      imageUrl: z.string().default(""),
+      title: z.string().default(""),
+      text: z.string().default(""),
+      ...buttonFields,
+    })).max(6).default([]),
+  }),
+  /** A YouTube or Vimeo video. */
+  z.object({ ...base, type: z.literal("video"), title: z.string().default(""), url: z.string().max(2000).default(""), caption: z.string().default("") }),
+  /** Moments in order: how we met, first trip, the proposal… */
+  z.object({
+    ...base,
+    type: z.literal("story"),
+    title: z.string().default(""),
+    items: z.array(z.object({
+      date: z.string().default(""),
+      title: z.string().default(""),
+      text: z.string().default(""),
+      imageUrl: z.string().default(""),
+    })).max(20).default([]),
+  }),
   z.object({ ...base, type: z.literal("countdown") }),
   z.object({ ...base, type: z.literal("text"), title: z.string(), body: z.string().default("") }),
   z.object({ ...base, type: z.literal("schedule"), title: z.string() }),
@@ -71,6 +116,16 @@ export const sectionSchema = z.discriminatedUnion("type", [
 
 /** Only plain web links become clickable on the public site. */
 export const safeUrl = (u: string) => (/^https?:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : null);
+/** YouTube / Vimeo page link → privacy-friendly embed URL. Anything else → null. */
+export function videoEmbed(raw: string): string | null {
+  const u = raw.trim();
+  const yt = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/);
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}`;
+  const vm = u.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d{6,12})(?:\/([0-9a-f]{6,20}))?(?:[?#/].*)?$/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}${vm[2] ? `?h=${vm[2]}` : ""}`;
+  return null;
+}
+
 /** A block button may also jump to a section on the same page (#rsvp). */
 export const safeHref = (u: string) => (/^#[A-Za-z0-9_-]+$/.test(u.trim()) ? u.trim() : safeUrl(u));
 
@@ -82,6 +137,12 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   hero: "Cover",
   banner: "Wide photo banner",
   split: "Photo + text",
+  quote: "Big quote",
+  photos: "Photo row",
+  cta: "Button band",
+  cards: "Cards",
+  video: "Video",
+  story: "Our story timeline",
   countdown: "Countdown",
   text: "Text",
   schedule: "Schedule & venues",

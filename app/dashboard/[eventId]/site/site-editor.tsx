@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { safeHref, SECTION_LABELS, type SectionType, type SiteSection } from "@/lib/site/schema";
+import { safeHref, SECTION_LABELS, videoEmbed, type SectionType, type SiteSection } from "@/lib/site/schema";
 import {
   BODY_FONTS, FONT_NAMES, FONTS, fontsHref, fontStack, resolveStyle, TEMPLATE_IDS, TEMPLATES,
   type FontName, type Palette, type SiteStyle, type Template, type TemplateId,
@@ -17,6 +17,12 @@ type State = { templateId: TemplateId; published: boolean; sections: SiteSection
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
   banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "" }),
+  quote: () => ({ id: crypto.randomUUID(), type: "quote", text: "", author: "" }),
+  photos: () => ({ id: crypto.randomUUID(), type: "photos", images: [], shape: "portrait", wide: false }),
+  cta: () => ({ id: crypto.randomUUID(), type: "cta", title: "", text: "", tone: "accent", buttonLabel: "RSVP", buttonUrl: "#rsvp" }),
+  cards: () => ({ id: crypto.randomUUID(), type: "cards", title: "Things to do", items: [{ ...BLANK_CARD }, { ...BLANK_CARD }, { ...BLANK_CARD }] }),
+  video: () => ({ id: crypto.randomUUID(), type: "video", title: "", url: "", caption: "" }),
+  story: () => ({ id: crypto.randomUUID(), type: "story", title: "Our story", items: [{ ...BLANK_MOMENT }, { ...BLANK_MOMENT }] }),
   split: () => ({ id: crypto.randomUUID(), type: "split", imageUrl: "", side: "left", eyebrow: "", title: "Welcome!", body: "", buttonLabel: "", buttonUrl: "" }),
   countdown: () => ({ id: crypto.randomUUID(), type: "countdown" }),
   text: () => ({ id: crypto.randomUUID(), type: "text", title: "Our story", body: "" }),
@@ -27,12 +33,20 @@ const NEW: Record<SectionType, () => SiteSection> = {
   rsvp: () => ({ id: crypto.randomUUID(), type: "rsvp", title: "RSVP", text: "" }),
   travel: () => ({ id: crypto.randomUUID(), type: "travel", title: "Travel & stay", text: "", hotels: [{ ...BLANK_HOTEL }], gettingThere: "" }),
 };
+const BLANK_CARD = { imageUrl: "", title: "", text: "", buttonLabel: "", buttonUrl: "" };
+const BLANK_MOMENT = { date: "", title: "", text: "", imageUrl: "" };
 const BLANK_HOTEL = { name: "", address: "", url: "", code: "", deadline: "", note: "" };
-const SECTION_ICON: Record<SectionType, string> = { hero: "✦", banner: "▬", split: "◧", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
+const SECTION_ICON: Record<SectionType, string> = { hero: "✦", banner: "▬", split: "◧", quote: "❝", photos: "▥", cta: "➜", cards: "▤", video: "▶", story: "⋮", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
 /** Free layout blocks, offered first and drawn as little diagrams. */
 const LAYOUT_BLOCKS: { type: SectionType; hint: string }[] = [
   { type: "split", hint: "Photo on one side, words and a button on the other" },
   { type: "banner", hint: "A photo the full width of the screen" },
+  { type: "photos", hint: "Two to four photos side by side" },
+  { type: "cards", hint: "Columns with a photo, title and link each" },
+  { type: "quote", hint: "One big sentence or a quote" },
+  { type: "cta", hint: "A colored band with a button" },
+  { type: "story", hint: "Your moments in order: how you met…" },
+  { type: "video", hint: "A YouTube or Vimeo video" },
 ];
 const COLOR_LABELS: [keyof Palette, string][] = [["bg", "Background"], ["fg", "Text"], ["accent", "Accent"], ["muted", "Soft fill"]];
 
@@ -520,9 +534,47 @@ const L = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block"><span className="mb-1 block text-xs font-medium text-stone-500">{label}</span>{children}</label>
 );
 
+type CardsSection = Extract<SiteSection, { type: "cards" }>;
+type StorySection = Extract<SiteSection, { type: "story" }>;
+
+/** Upload several photos at once, remove any, up to `max`. */
+function PhotoPicker({ images, max, upload, onChange }: { images: string[]; max: number; upload: (f: File) => Promise<string | null>; onChange: (v: string[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {images.map((u, k) => (
+        <div key={u + k} className="group relative aspect-square overflow-hidden rounded-lg">
+          <img src={u} alt="" className="h-full w-full object-cover" />
+          <button type="button" className="absolute right-1 top-1 rounded-full bg-white/90 px-1.5 text-xs shadow" onClick={() => onChange(images.filter((_, j) => j !== k))}>✕</button>
+        </div>
+      ))}
+      {images.length < max && (
+        <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border-2 border-dashed border-stone-300 text-xl text-stone-400 hover:border-marigold hover:text-marigold-dark">
+          {busy ? "…" : "+"}
+          <input type="file" accept="image/*" multiple className="sr-only" onChange={async (e) => {
+            setBusy(true);
+            const urls: string[] = [];
+            for (const f of Array.from(e.target.files ?? []).slice(0, max - images.length)) { const u = await upload(f); if (u) urls.push(u); }
+            setBusy(false);
+            onChange([...images, ...urls]);
+          }} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 /** Mini wireframe of a layout block for the "Add a block" buttons. */
 function BlockDiagram({ type }: { type: SectionType }) {
   const lines = <div className="space-y-1"><div className="h-1.5 w-10 rounded-full bg-stone-400" /><div className="h-1 w-12 rounded-full bg-stone-300" /><div className="h-1 w-9 rounded-full bg-stone-300" /><div className="mt-1.5 h-2.5 w-8 rounded-full bg-marigold" /></div>;
+  const box = "rounded bg-stone-300";
+  const card = "flex aspect-[2/1] items-center justify-center gap-1.5 rounded-lg bg-stone-100 p-1.5";
+  if (type === "photos") return <div className={card}>{[0, 1, 2].map((k) => <div key={k} className={`h-full flex-1 ${box}`} />)}</div>;
+  if (type === "cards") return <div className={card}>{[0, 1, 2].map((k) => <div key={k} className="flex h-full flex-1 flex-col gap-0.5"><div className={`flex-1 ${box}`} /><div className="h-1 w-3/4 rounded-full bg-stone-400" /><div className="h-1 w-1/2 rounded-full bg-stone-300" /></div>)}</div>;
+  if (type === "quote") return <div className={`${card} flex-col`}><div className="font-serif text-lg leading-none text-marigold">&ldquo;</div><div className="h-1.5 w-16 rounded-full bg-stone-400" /><div className="h-1.5 w-12 rounded-full bg-stone-400" /></div>;
+  if (type === "cta") return <div className="flex aspect-[2/1] flex-col items-center justify-center gap-1 rounded-lg bg-marigold/80 p-1.5"><div className="h-1.5 w-14 rounded-full bg-white" /><div className="h-1 w-10 rounded-full bg-white/70" /><div className="mt-0.5 h-2.5 w-8 rounded-full border border-white" /></div>;
+  if (type === "story") return <div className={`${card} !justify-start pl-4`}><div className="relative h-full border-l-2 border-marigold/60">{[0, 1, 2].map((k) => <div key={k} className="relative mb-1.5 flex items-center gap-1.5 pl-2"><span className="absolute -left-[5px] h-2 w-2 rounded-full bg-marigold" /><div className="h-1 w-10 rounded-full bg-stone-400" /></div>)}</div></div>;
+  if (type === "video") return <div className="grid aspect-[2/1] place-items-center rounded-lg bg-stone-700"><div className="grid h-6 w-9 place-items-center rounded-md bg-red-500 text-[10px] text-white">▶</div></div>;
   return type === "split" ? (
     <div className="grid aspect-[2/1] grid-cols-2 items-center gap-2 rounded-lg bg-stone-100 p-1.5"><div className="h-full rounded bg-stone-300" />{lines}</div>
   ) : (
@@ -573,6 +625,64 @@ function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patc
     <L label="Text"><Textarea rows={5} value={sec.body} onChange={(e) => patch({ body: e.target.value })} /></L>
     <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
   </>;
+  if (sec.type === "quote") return <>
+    <L label="The sentence"><Textarea rows={4} value={sec.text} placeholder="Two souls, one adventure." onChange={(e) => patch({ text: e.target.value })} /></L>
+    <L label="Who said it (optional)"><Input value={sec.author} placeholder="Rumi" onChange={(e) => patch({ author: e.target.value })} /></L>
+  </>;
+  if (sec.type === "photos") return <>
+    <PhotoPicker images={sec.images} max={4} upload={upload} onChange={(images) => patch({ images })} />
+    <L label="Shape"><Choice value={sec.shape} options={[["portrait", "Tall"], ["square", "Square"], ["landscape", "Wide"]]} onPick={(shape) => patch({ shape })} /></L>
+    <L label="Width"><Choice value={sec.wide ? "edge" : "inside"} options={[["inside", "With margins"], ["edge", "Edge to edge"]]} onPick={(v) => patch({ wide: v === "edge" })} /></L>
+  </>;
+  if (sec.type === "cta") return <>
+    <L label="Title"><Input value={sec.title} placeholder="Please RSVP by May 1" onChange={(e) => patch({ title: e.target.value })} /></L>
+    <L label="Text (optional)"><Textarea rows={2} value={sec.text} onChange={(e) => patch({ text: e.target.value })} /></L>
+    <L label="Color"><Choice value={sec.tone} options={[["accent", "Accent"], ["soft", "Soft"], ["dark", "Dark"]]} onPick={(tone) => patch({ tone })} /></L>
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+  </>;
+  if (sec.type === "video") return <>
+    <L label="Title (optional)"><Input value={sec.title} placeholder="Our engagement" onChange={(e) => patch({ title: e.target.value })} /></L>
+    <L label="YouTube or Vimeo link"><Input value={sec.url} placeholder="https://youtu.be/…" onChange={(e) => patch({ url: e.target.value })} /></L>
+    {sec.url.trim() && !videoEmbed(sec.url) && <p className="text-[11px] text-red-600">Paste the link of a YouTube or Vimeo video (the address from the browser or the Share button).</p>}
+    <L label="Caption (optional)"><Input value={sec.caption} onChange={(e) => patch({ caption: e.target.value })} /></L>
+  </>;
+  if (sec.type === "cards") {
+    const set = (k: number, v: Partial<CardsSection["items"][number]>) => patch({ items: sec.items.map((c, j) => (j === k ? { ...c, ...v } : c)) });
+    return <>
+      <L label="Title (optional)"><Input value={sec.title} placeholder="Things to do in Bogotá" onChange={(e) => patch({ title: e.target.value })} /></L>
+      {sec.items.map((c, k) => (
+        <div key={k} className="space-y-1.5 rounded-xl border border-stone-200 p-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-stone-500">Card {k + 1}
+            <button type="button" title="Remove card" className="px-1 text-stone-400 hover:text-red-600" onClick={() => patch({ items: sec.items.filter((_, j) => j !== k) })}>✕</button></div>
+          <ImageDrop url={c.imageUrl} upload={upload} onChange={(u) => set(k, { imageUrl: u })} />
+          <Input placeholder="Title" value={c.title} onChange={(e) => set(k, { title: e.target.value })} />
+          <Textarea rows={2} placeholder="Text" value={c.text} onChange={(e) => set(k, { text: e.target.value })} />
+          <ButtonFields label={c.buttonLabel} url={c.buttonUrl} anchors={anchors} onChange={(p) => set(k, p)} />
+        </div>
+      ))}
+      {sec.items.length < 6 && <button type="button" className="text-sm font-medium text-marigold-dark hover:underline" onClick={() => patch({ items: [...sec.items, { ...BLANK_CARD }] })}>+ Add a card</button>}
+    </>;
+  }
+  if (sec.type === "story") {
+    const set = (k: number, v: Partial<StorySection["items"][number]>) => patch({ items: sec.items.map((m, j) => (j === k ? { ...m, ...v } : m)) });
+    const move = (k: number, d: number) => { const to = k + d; if (to < 0 || to >= sec.items.length) return; const a = [...sec.items]; [a[k], a[to]] = [a[to], a[k]]; patch({ items: a }); };
+    return <>
+      <L label="Title (optional)"><Input value={sec.title} onChange={(e) => patch({ title: e.target.value })} /></L>
+      {sec.items.map((m, k) => (
+        <div key={k} className="space-y-1.5 rounded-xl border border-stone-200 p-2">
+          <div className="flex items-center gap-1 text-xs font-semibold text-stone-500"><span className="mr-auto">Moment {k + 1}</span>
+            <button type="button" title="Move up" className="rounded px-1 hover:bg-stone-100" onClick={() => move(k, -1)}>↑</button>
+            <button type="button" title="Move down" className="rounded px-1 hover:bg-stone-100" onClick={() => move(k, 1)}>↓</button>
+            <button type="button" title="Remove" className="px-1 text-stone-400 hover:text-red-600" onClick={() => patch({ items: sec.items.filter((_, j) => j !== k) })}>✕</button></div>
+          <Input placeholder="When (e.g. Summer 2019)" value={m.date} onChange={(e) => set(k, { date: e.target.value })} />
+          <Input placeholder="What happened" value={m.title} onChange={(e) => set(k, { title: e.target.value })} />
+          <Textarea rows={2} placeholder="Tell the story" value={m.text} onChange={(e) => set(k, { text: e.target.value })} />
+          <ImageDrop url={m.imageUrl} upload={upload} onChange={(u) => set(k, { imageUrl: u })} />
+        </div>
+      ))}
+      {sec.items.length < 20 && <button type="button" className="text-sm font-medium text-marigold-dark hover:underline" onClick={() => patch({ items: [...sec.items, { ...BLANK_MOMENT }] })}>+ Add a moment</button>}
+    </>;
+  }
   if (sec.type === "banner") return <>
     <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
     <L label="Height"><Choice value={sec.height} options={[["short", "Short"], ["tall", "Tall"], ["full", "Full screen"]]} onPick={(height) => patch({ height })} /></L>
