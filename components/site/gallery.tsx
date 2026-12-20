@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { TemplateId } from "@/lib/site/templates";
 
 const GRID: Record<TemplateId, string> = {
+  canvas: "grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-4",
   editorial: "grid grid-cols-2 gap-3 @3xl:grid-cols-4 @3xl:gap-4 [&>*:nth-child(5n+1)]:col-span-2 [&>*:nth-child(5n+1)]:row-span-2",
   garden: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6",
   minimal: "-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-4 [scrollbar-width:none] [&>*]:w-[78%] [&>*]:shrink-0 [&>*]:snap-center @3xl:[&>*]:w-[38%]",
@@ -16,6 +17,7 @@ const GRID: Record<TemplateId, string> = {
   ginkgo: "grid grid-cols-2 gap-4 @3xl:grid-cols-3 @3xl:gap-6",
 };
 const ITEM: Record<TemplateId, string> = {
+  canvas: "aspect-[4/5]",
   editorial: "aspect-square",
   garden: "arch aspect-[3/4]",
   minimal: "aspect-[4/5]",

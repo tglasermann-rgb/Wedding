@@ -69,7 +69,7 @@ export const styleSchema = z.object({
 });
 export type SiteStyle = z.infer<typeof styleSchema>;
 
-export type TemplateId = "editorial" | "garden" | "minimal" | "golden" | "midnight" | "riviera" | "vintage" | "boho" | "romantic" | "tropical" | "ginkgo";
+export type TemplateId = "canvas" | "editorial" | "garden" | "minimal" | "golden" | "midnight" | "riviera" | "vintage" | "boho" | "romantic" | "tropical" | "ginkgo";
 
 export interface Template {
   id: TemplateId;
@@ -86,6 +86,22 @@ export interface Template {
 }
 
 export const TEMPLATES: Record<TemplateId, Template> = {
+  /** No theme of its own: plain type and colors, so the couple builds the look from blocks. */
+  canvas: {
+    id: "canvas",
+    name: "Blank canvas",
+    tagline: "Start from scratch and build it block by block",
+    mood: "Your own · Clean · From scratch",
+    headingFont: "Cormorant Garamond",
+    bodyFont: "Jost",
+    overlay: 30,
+    palettes: [
+      { name: "Terracotta", palette: { bg: "#f8f5f0", fg: "#1f1a17", accent: "#a5381f", muted: "#efe8de" } },
+      { name: "Ink", palette: { bg: "#ffffff", fg: "#121212", accent: "#121212", muted: "#f3f2ef" } },
+      { name: "Sage", palette: { bg: "#f6f6f0", fg: "#26302a", accent: "#5f7a5a", muted: "#e7eadf" } },
+      { name: "Night", palette: { bg: "#151515", fg: "#f2eee8", accent: "#c9a46a", muted: "#201f1d" } },
+    ],
+  },
   editorial: {
     id: "editorial",
     name: "Editorial",

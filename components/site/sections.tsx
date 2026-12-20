@@ -1,7 +1,7 @@
 import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
-import { safeUrl, type SiteSection } from "@/lib/site/schema";
+import { safeHref, safeUrl, type SiteSection } from "@/lib/site/schema";
 import { fontsHref, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
@@ -203,8 +203,39 @@ function MidnightHero({ s, names, event, rsvpCta, household, logo }: HeroProps) 
   );
 }
 
+/** Blank canvas: names and date, plain; with a photo it becomes a full-width banner. */
+function CanvasHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
+  const [a, b] = splitNames(names);
+  const img = !!s.imageUrl;
+  return (
+    <header className={`relative flex min-h-[var(--site-vh)] items-center justify-center overflow-hidden px-6 py-28 text-center ${img ? "text-white" : ""}`}>
+      {img && <>
+        <img src={s.imageUrl} alt="" className="zoom absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0" style={{ background: "rgb(0 0 0 / var(--site-overlay))" }} />
+      </>}
+      <div className="relative">
+        <HeroLogo src={logo} d={0} className="mb-8 h-24 @3xl:h-32" />
+        <p className="in eyebrow" style={{ "--d": 0 } as CSSProperties}>{household ? `Dear ${household}` : s.subtitle || "We're getting married"}</p>
+        <h1 className="h-font in mt-6 text-[clamp(3.2rem,11cqw,8.5rem)] font-normal leading-[.95]" style={{ "--d": 1 } as CSSProperties}>
+          {b ? <>{a} <span style={{ color: img ? undefined : "var(--site-accent)" }}>&amp;</span> {b}</> : a}
+        </h1>
+        {event.date && <p className="in mt-6 text-lg opacity-90" style={{ "--d": 2 } as CSSProperties}>{fmtDate(event.date, event.locale)}</p>}
+        {rsvpCta && <a href="#rsvp" className="btn in mt-10" style={{ "--d": 3 } as CSSProperties}>RSVP</a>}
+      </div>
+    </header>
+  );
+}
+
+/** Button of a free block; only page anchors and web links become clickable. */
+function BlockButton({ label, url, ghost }: { label: string; url: string; ghost?: boolean }) {
+  const href = safeHref(url);
+  if (!label.trim() || !href) return null;
+  const external = !href.startsWith("#");
+  return <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})} className={`btn ${ghost ? "btn-ghost" : ""}`}>{label}</a>;
+}
+
 const HEROES: Record<TemplateId, (p: HeroProps) => ReactNode> = {
-  editorial: EditorialHero, garden: GardenHero, minimal: MinimalHero, golden: GoldenHero, midnight: MidnightHero,
+  canvas: CanvasHero, editorial: EditorialHero, garden: GardenHero, minimal: MinimalHero, golden: GoldenHero, midnight: MidnightHero,
   riviera: RivieraHero, vintage: VintageHero, boho: BohoHero, romantic: RomanticHero, tropical: TropicalHero, ginkgo: GinkgoHero,
 };
 
@@ -260,6 +291,8 @@ function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: 
       <div className="rv mb-12 text-center"><Rainbow className="mx-auto mb-5 w-16" /><h2 className="h-font sec-title">{title}</h2></div>
     ) : t === "romantic" ? (
       <div className="rv mb-12 text-center"><BloomRule className="mx-auto mb-3 w-40" /><h2 className="h-font sec-title">{title}</h2></div>
+    ) : t === "canvas" ? (
+      <div className="rv mb-12 text-center"><h2 className="h-font sec-title">{title}</h2></div>
     ) : t === "ginkgo" ? (
       <div className="rv mb-12 text-center"><GinkgoPair className="mx-auto mb-4 w-20" /><h2 className="h-font sec-title">{title}</h2></div>
     ) : t === "tropical" ? (
@@ -295,7 +328,9 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   const hero = sections.find((s): s is HeroSection => s.type === "hero");
   const firstStart = sessions.find((s) => s.starts_at)?.starts_at ?? (event.date ? event.date + "T18:00:00" : null);
   const hasRsvp = sections.some((s) => s.type === "rsvp");
-  const darkNav = !!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical");
+  const first = sections[0];
+  const darkNav = (!!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical" || t === "canvas"))
+    || (first?.type === "banner" && !!first.imageUrl);
   const links = sections.map((s) => [s.id, navLabel(s)] as const).filter((x): x is [string, string] => !!x[1]).slice(0, 5);
   const rows = t === "editorial" || t === "minimal";
 
@@ -319,7 +354,43 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
           const Hero = HEROES[t];
           return <Hero key={s.id} s={s} names={names} event={event} rsvpCta={hasRsvp} household={rsvp?.householdName} overlay={style.overlay > 0} logo={style.logoUrl} />;
         }
+        if (s.type === "banner") {
+          // Full-bleed photo: it doesn't take part in the alternating section backgrounds.
+          const img = !!s.imageUrl;
+          if (!img && !s.title.trim() && !s.subtitle.trim()) return null;
+          return (
+            <section key={s.id} id={s.id} className={`blk-banner ${img ? "text-white" : ""}`} data-h={s.height} data-a={s.align}
+              style={img ? undefined : { background: "var(--site-muted)" }}>
+              {img && <>
+                <img src={s.imageUrl} alt="" className="parallax absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgb(0 0 0 / ${s.shade * .006}) 0%, rgb(0 0 0 / ${s.shade / 100}) 100%)` }} />
+              </>}
+              <div className="rv relative mx-auto max-w-4xl">
+                {s.subtitle && <p className="eyebrow mb-5">{s.subtitle}</p>}
+                {s.title && <h2 className="h-font blk-title whitespace-pre-line">{s.title}</h2>}
+                {s.buttonLabel && <div className="mt-10"><BlockButton label={s.buttonLabel} url={s.buttonUrl} ghost={img} /></div>}
+              </div>
+            </section>
+          );
+        }
         alt = !alt;
+        if (s.type === "split") {
+          return (
+            <section key={s.id} id={s.id} className={`sec ${alt ? "sec-alt" : ""}`}>
+              <div className="blk-split mx-auto max-w-6xl" data-side={s.side}>
+                <div className="blk-photo rv">
+                  {s.imageUrl ? <img src={s.imageUrl} alt="" /> : <div className="aspect-[4/5] w-full" style={{ background: "color-mix(in oklab, var(--site-fg) 8%, var(--site-muted))" }} />}
+                </div>
+                <div className="rv min-w-0">
+                  {s.eyebrow && <p className="eyebrow mb-4">{s.eyebrow}</p>}
+                  {s.title && <h2 className="h-font sec-title">{s.title}</h2>}
+                  {s.body && <p className="mt-6 whitespace-pre-line text-lg leading-[1.8]">{s.body}</p>}
+                  {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} /></div>}
+                </div>
+              </div>
+            </section>
+          );
+        }
         if (s.type !== "countdown") n++;
         switch (s.type) {
           case "countdown":

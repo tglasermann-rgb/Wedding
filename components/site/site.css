@@ -243,3 +243,20 @@
 .site[data-t="ginkgo"] .cd-l { text-transform: none; letter-spacing: .08em; font-style: italic; font-size: .95rem; }
 .site[data-t="ginkgo"] .cd-u + .cd-u { border-left: 1px solid color-mix(in oklab, var(--site-accent) 40%, transparent); padding-left: clamp(.75rem, 4cqw, 3rem); }
 .site[data-t="ginkgo"] details summary { font-weight: 500; font-size: 1.2rem; }
+
+/* Blank canvas: no theme of its own, just the couple's colors and fonts */
+.site[data-t="canvas"] .sec-title { font-size: clamp(2.4rem, 6.5cqw, 4.4rem); font-weight: 400; line-height: 1.05; letter-spacing: -.01em; }
+.site[data-t="canvas"] .btn { text-transform: none; letter-spacing: .02em; font-size: 1rem; padding: .85rem 2.6rem; }
+.site[data-t="canvas"] .card { border-radius: 1rem; }
+
+/* ---------- Free blocks (any template) ---------- */
+.site .blk-split { display: grid; gap: clamp(2rem, 6cqw, 5rem); align-items: center; }
+@container (min-width: 48rem) { .site .blk-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .site .blk-split[data-side="right"] > .blk-photo { order: 2; } }
+.site .blk-photo img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.site .blk-banner { position: relative; display: flex; overflow: hidden; padding: 5.5rem 1.5rem 3.5rem; }
+.site .blk-banner[data-h="short"] { min-height: calc(var(--site-vh) * .55); }
+.site .blk-banner[data-h="tall"] { min-height: calc(var(--site-vh) * .8); }
+.site .blk-banner[data-h="full"] { min-height: var(--site-vh); }
+.site .blk-banner[data-a="center"] { align-items: center; justify-content: center; text-align: center; }
+.site .blk-banner[data-a="bottom"] { align-items: flex-end; justify-content: center; text-align: center; }
+.site .blk-banner .blk-title { font-size: clamp(2.6rem, 9cqw, 7rem); line-height: .95; font-weight: 400; }
