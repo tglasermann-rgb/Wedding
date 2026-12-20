@@ -20,8 +20,8 @@
 .inv-root[data-phase="closed"] .inv-env { animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both, inv-float 5s ease-in-out 1.2s infinite; }
 .inv-root[data-phase="closed"] .inv-env:hover .inv-seal { transform: translate(-50%, -50%) scale(1.05) rotate(-3deg); }
 
-/* The envelope's parts fade away together once the card is out. */
-.inv-env-back, .inv-pocket, .inv-flap, .inv-flap-shade { transition: opacity .8s ease 2.2s, translate 1s cubic-bezier(.4, 0, .6, 1) 2.15s; }
+/* Once the card is out, the envelope's parts drop away together and fade. */
+.inv-env-back, .inv-pocket, .inv-flap, .inv-flap-shade { transition: opacity .6s ease 2.5s, translate .9s cubic-bezier(.55, 0, .8, .4) 2.15s; }
 
 .inv-env-back {
   position: absolute; inset: 0; border-radius: 6px; background: var(--env-shade); overflow: hidden;
@@ -29,19 +29,15 @@
 }
 .inv-env-liner { position: absolute; left: 3.5%; right: 3.5%; top: 3.5%; height: 70%; clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%); }
 
+/* The card slot: the real invitation, scaled to the slot's width. Inside the envelope only its top shows;
+   as the envelope drops away the clip opens and the whole card is there, never cut off. */
 .inv-peek {
-  position: absolute; left: 6%; right: 6%; top: 6%; bottom: 6%; z-index: 2; border-radius: 3px; background: var(--card-bg); color: var(--card-ink);
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7%; gap: 4px; text-align: center; overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .1);
-  transition: transform 1.25s cubic-bezier(.33, 0, .15, 1) 1.25s, box-shadow 1s ease 1.6s;
+  position: absolute; left: 6%; right: 6%; top: 6%; bottom: 6%; z-index: 2;
+  clip-path: inset(0 0 0 0 round 3px);
+  transition: transform 1.25s cubic-bezier(.33, 0, .15, 1) 1.25s, clip-path .9s cubic-bezier(.55, 0, .8, .4) 2.15s;
 }
-.inv-peek::before { content: ""; position: absolute; inset: 7px; border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent); border-radius: 2px; }
-.inv-peek b { font-family: var(--card-names, var(--card-heading)); font-weight: 400; font-size: clamp(18px, 5cqi, 30px); line-height: 1.1; padding: 0 10%; }
-.inv-peek small { font-size: 9px; letter-spacing: .25em; text-transform: uppercase; opacity: .65; }
-/* Their own card: the real thing peeks out, top first, exactly as it will open up. */
-.inv-peek[data-custom] { padding: 0; background: #fff; }
-.inv-peek[data-custom]::before { display: none; }
-.inv-peek-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.inv-peek-card { position: absolute; left: 0; top: 0; width: min(100cqi, 560px); transform-origin: 0 0; transform: scale(var(--peek-scale, .85)); pointer-events: none; }
+.inv-peek-card > .inv-card { width: 100%; }
 
 .inv-pocket {
   position: absolute; inset: 0; z-index: 3; border-radius: 6px;
@@ -64,7 +60,7 @@
 
 .inv-flap {
   position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; transform-style: preserve-3d;
-  transition: transform 1.15s cubic-bezier(.5, 0, .25, 1) .3s, z-index 0s .88s, opacity .8s ease 2.2s, translate 1s cubic-bezier(.4, 0, .6, 1) 2.15s;
+  transition: transform 1.15s cubic-bezier(.5, 0, .25, 1) .3s, z-index 0s .88s, opacity .6s ease 2.5s, translate .9s cubic-bezier(.55, 0, .8, .4) 2.15s;
 }
 .inv-flap > i {
   position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px 6px 0 0;
@@ -93,14 +89,14 @@
 .inv-hint { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; opacity: .75; animation: inv-pulse 2.4s ease-in-out infinite; }
 .inv-hint::before, .inv-hint::after { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .5; }
 
-/* Opening: the seal lifts away, the flap folds back, the card slides up, the envelope melts away
-   and the card grows into the full invitation (see Invitation). */
+/* Opening: the seal lifts away, the flap folds back, the card slides up, the envelope drops away
+   leaving the whole card, which then grows into the full invitation (see Invitation). */
 .inv-root[data-phase="opening"] .inv-env { animation: inv-arrive 1.1s cubic-bezier(.2, .8, .2, 1) both, inv-float 5s ease-in-out 1.2s infinite; animation-play-state: paused; cursor: default; }
 .inv-root[data-phase="opening"] .inv-seal { transform: translate(-50%, -62%) scale(1.06); opacity: 0; }
 .inv-root[data-phase="opening"] .inv-flap-shade { opacity: 0; }
 .inv-root[data-phase="opening"] .inv-flap { transform: rotateX(176deg); z-index: 1; }
-.inv-root[data-phase="opening"] .inv-peek { transform: translateY(-46%); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .35); }
-.inv-root[data-phase="opening"] :is(.inv-env-back, .inv-pocket, .inv-flap) { opacity: 0; translate: 0 10%; }
+.inv-root[data-phase="opening"] .inv-peek { transform: translateY(-46%); clip-path: inset(0 -50% -400% -50%); }
+.inv-root[data-phase="opening"] :is(.inv-env-back, .inv-pocket, .inv-flap) { opacity: 0; translate: 0 80%; }
 .inv-root[data-phase="opening"] :is(.inv-hint, .inv-to) { opacity: 0; animation: none; transition: opacity .5s; }
 
 /* ---------- The invitation card ---------- */

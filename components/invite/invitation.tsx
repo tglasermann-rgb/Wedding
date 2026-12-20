@@ -24,15 +24,16 @@ export interface InviteData {
 
 type Phase = "closed" | "opening" | "open";
 
-/** The whole guest experience: sealed envelope → tap → seal breaks, flap opens, card rises → full invitation. */
+/** The whole guest experience: sealed envelope → tap → seal breaks, flap opens, card rises, envelope drops away → the whole card grows into the full invitation. */
 export function Invitation({ data, inv, embed = false, startOpen = false }: { data: InviteData; inv: ResolvedInvitation; embed?: boolean; startOpen?: boolean }) {
   const [phase, setPhase] = useState<Phase>(startOpen ? "open" : "closed");
   const [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  // The card that rises from the envelope grows into the full invitation (measured, then animated).
+  // The card in the envelope is the real invitation, scaled down; once the envelope drops away it grows into place.
   const peekRef = useRef<HTMLSpanElement>(null);
+  const peekCardRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const from = useRef<DOMRect | null>(null);
   const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
@@ -45,13 +46,23 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     const to = card.getBoundingClientRect();
     if (!to.width || !to.height) return;
     const scale = rect.width / to.width;
-    const hidden = Math.max(0, to.height - rect.height / scale);
     // Marks the card as animated here, so the CSS fade-in doesn't also play (kept after it ends).
     card.dataset.flip = "";
     card.animate([
-      { transformOrigin: "0 0", transform: `translate(${rect.left - to.left}px, ${rect.top - to.top}px) scale(${scale})`, clipPath: `inset(0 0 ${hidden}px 0 round 3px)` },
-      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 0 0 round 4px)" },
-    ], { duration: 1500, easing: "cubic-bezier(.45, .05, .2, 1)" });
+      { transformOrigin: "0 0", transform: `translate(${rect.left - to.left}px, ${rect.top - to.top}px) scale(${scale})` },
+      { transformOrigin: "0 0", transform: "none" },
+    ], { duration: 1200, easing: "cubic-bezier(.45, .05, .2, 1)" });
+  }, [phase]);
+
+  // Scale the real card down to the width of the card slot inside the envelope.
+  useLayoutEffect(() => {
+    const peek = peekRef.current, inner = peekCardRef.current;
+    if (!peek || !inner || typeof ResizeObserver === "undefined") return;
+    const fit = () => { if (inner.offsetWidth) peek.style.setProperty("--peek-scale", String(peek.clientWidth / inner.offsetWidth)); };
+    const ro = new ResizeObserver(fit);
+    ro.observe(peek); ro.observe(inner);
+    fit();
+    return () => ro.disconnect();
   }, [phase]);
 
   const env = envelopePaper(inv);
@@ -75,12 +86,12 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     }
     const reduce = reduceMotion();
     timer.current = setTimeout(() => {
-      const peek = peekRef.current;
+      const peek = peekCardRef.current;
       from.current = peek ? peek.getBoundingClientRect() : null;
-      const img = peek?.querySelector("img");
+      const img = inv.cardImageUrl ? peek?.querySelector("img") : null;
       if (img?.naturalWidth) setImgSize({ w: img.naturalWidth, h: img.naturalHeight });
       setPhase("open");
-    }, reduce ? 300 : 3000);
+    }, reduce ? 300 : 3300);
   }
   function replay() {
     clearTimeout(timer.current);
@@ -99,17 +110,11 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
 
       <div className="inv-stage">
         {data.guestName && <p className="inv-to">An invitation for you</p>}
-        <button type="button" className="inv-env" onClick={open} aria-label="Open your invitation">
+        <div role="button" tabIndex={phase === "closed" ? 0 : -1} className="inv-env" onClick={open} aria-label="Open your invitation"
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}>
           <span className="inv-env-back"><span className="inv-env-liner" style={{ background: liner }} /></span>
-          <span className="inv-peek" ref={peekRef} data-custom={inv.cardImageUrl ? "" : undefined}>
-            {inv.cardImageUrl ? (
-              <img src={inv.cardImageUrl} alt="" className="inv-peek-img" />
-            ) : (
-              <>
-                <small>{inv.intro || "You're invited"}</small>
-                <b>{data.hosts}</b>
-              </>
-            )}
+          <span className="inv-peek" ref={peekRef} aria-hidden>
+            <span className="inv-peek-card" ref={peekCardRef}><Card data={data} inv={inv} /></span>
           </span>
           <span className="inv-pocket">
             <span className="inv-name">{envelopeWords(inv.envelopeText, data.guestName)}</span>
@@ -121,7 +126,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
           </svg>
           <span className="inv-flap"><i className="inv-flap-face" /><i className="inv-flap-liner" style={{ background: liner }} /></span>
           <span className="inv-seal"><SealMark inv={inv} /></span>
-        </button>
+        </div>
         <p className="inv-hint">Tap to open</p>
       </div>
 
