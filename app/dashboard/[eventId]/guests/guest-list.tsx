@@ -1,7 +1,7 @@
 "use client";
 import Papa from "papaparse";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { guestStatus } from "@/lib/messaging/audience";
 import { STATUS_LABELS } from "@/lib/messaging/status";
 import { kindOf } from "@/lib/guests/invitation";
@@ -95,6 +95,39 @@ export function GuestList(p: Props) {
       (!ev || i.people.some((g) => isInvitedTo(g, ev))),
     ).sort((a, b) => a.h.name.localeCompare(b.h.name));
   }, [invs, q, filter, ev]);
+
+  // The matrix: one checkbox per invitation per event. Ticks show at once; the server catches up.
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const [matrixErr, setMatrixErr] = useState<string | null>(null);
+  const saved = (i: Inv, sid: string): boolean | "some" => {
+    const n = i.people.filter((g) => isInvitedTo(g, sid)).length;
+    return n === 0 ? false : n === i.people.length ? true : "some";
+  };
+  // Once the list reloads with a tick saved, the saved value takes over.
+  useEffect(() => setTicks((t) => {
+    const byId = new Map(invs.map((i) => [i.h.id, i]));
+    const left = Object.entries(t).filter(([k, v]) => { const [hid, sid] = k.split(":"); const i = byId.get(hid); return i && saved(i, sid) !== v; });
+    return left.length === Object.keys(t).length ? t : Object.fromEntries(left);
+  }), [invs]);
+  const cell = (i: Inv, sid: string): boolean | "some" => {
+    const k = `${i.h.id}:${sid}`;
+    return k in ticks ? ticks[k] : saved(i, sid);
+  };
+  function toggleCell(i: Inv, sid: string) {
+    const on = cell(i, sid) !== true;
+    const k = `${i.h.id}:${sid}`;
+    setTicks((t) => ({ ...t, [k]: on }));
+    setMatrixErr(null);
+    start(async () => {
+      const r = await setInvites(eventId, sid, i.people.map((g) => g.id), on);
+      if (!r?.ok) {
+        setTicks((t) => { const n = { ...t }; delete n[k]; return n; });
+        setMatrixErr(r?.message ?? "Couldn’t save");
+      }
+    });
+  }
+  const invitedCount = (sid: string) => invs.filter((i) => cell(i, sid) !== false).length;
+  const showPick = canEdit && chosenOnly.length > 0;
 
   const togglePick = (id: string) => setPicked((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   function bulk(invited: boolean) {
@@ -200,13 +233,30 @@ export function GuestList(p: Props) {
             {picked.size > 0 && <button className="text-xs underline" onClick={() => setPicked(new Set(rows.map((i) => i.h.id)))}>Select all {rows.length} shown</button>}
           </div>
         )}
+        {chosenOnly.length > 0 && rows.length > 0 && (
+          <div className="sticky top-0 z-[1] flex items-end border-b border-stone-100 bg-white/95 text-xs text-stone-500 backdrop-blur">
+            {showPick && <span className="w-9 shrink-0" />}
+            <div className="min-w-0 flex-1 px-5 py-2">
+              Invitation
+              {p.sessions.some((s) => s.invite_all) && <span className="text-stone-400"> · {p.sessions.filter((s) => s.invite_all).map((s) => s.name).join(", ")}: everyone</span>}
+            </div>
+            {chosenOnly.map((s) => (
+              <div key={s.id} className="w-16 shrink-0 px-1 py-2 text-center sm:w-24" title={s.name}>
+                <div className="line-clamp-2 font-medium leading-tight text-stone-700">{s.name}</div>
+                <div className="tabular-nums text-[11px] text-stone-400">{invitedCount(s.id)}</div>
+              </div>
+            ))}
+            <span className="w-2 shrink-0" />
+          </div>
+        )}
+        {matrixErr && <p className="border-b border-stone-100 bg-red-50 px-4 py-2 text-sm text-red-700">{matrixErr}</p>}
         <ul className="divide-y divide-stone-100">
           {rows.map((i) => {
             const kind = kindOf(i.h.name, i.people.length);
             return (
               <li key={i.h.id} className="flex items-center">
-                {canEdit && chosenOnly.length > 0 && (
-                  <label className="flex self-stretch items-center pl-4 pr-1">
+                {showPick && (
+                  <label className="flex w-9 shrink-0 self-stretch items-center justify-end pr-1">
                     <input type="checkbox" checked={picked.has(i.h.id)} onChange={() => { setBulkMsg(null); togglePick(i.h.id); }} aria-label={`Select ${i.h.name}`} />
                   </label>
                 )}
@@ -217,19 +267,18 @@ export function GuestList(p: Props) {
                       {[kind === "family" ? `Family · ${i.people.length}` : KIND_LABEL[kind], plusOneLabel(i), i.h.side && `${i.h.side}'s side`, i.email, i.phone].filter(Boolean).join(" · ")}
                       {!i.email && !i.phone && <span className="text-amber-700"> · no email or phone yet</span>}
                     </div>
-                    {chosenOnly.some((s) => i.people.some((g) => isInvitedTo(g, s.id))) && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {chosenOnly.filter((s) => i.people.some((g) => isInvitedTo(g, s.id))).map((s) => (
-                          <span key={s.id} className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">{s.name}</span>
-                        ))}
-                      </div>
-                    )}
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${i.status === "coming" ? "bg-emerald-700 text-white" : i.status === "declined" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${chosenOnly.length > 0 ? "hidden sm:inline" : ""} ${i.status === "coming" ? "bg-emerald-700 text-white" : i.status === "declined" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
                     {i.status === "coming" ? (i.people.length > 1 ? `${i.coming} of ${i.people.length} coming` : "Coming") : i.status === "declined" ? "Not coming" : "Waiting"}
                   </span>
-                  <span className="text-stone-300">›</span>
+                  <span className={`text-stone-300 ${chosenOnly.length > 0 ? "hidden sm:inline" : ""}`}>›</span>
                 </button>
+                {chosenOnly.map((s) => (
+                  <label key={s.id} className={`flex w-16 shrink-0 self-stretch items-center justify-center sm:w-24 ${canEdit ? "cursor-pointer hover:bg-stone-50" : ""}`}>
+                    <MatrixBox value={cell(i, s.id)} disabled={!canEdit} onChange={() => toggleCell(i, s.id)} label={`${i.h.name} invited to ${s.name}`} />
+                  </label>
+                ))}
+                {chosenOnly.length > 0 && <span className="w-2 shrink-0" />}
               </li>
             );
           })}
@@ -241,6 +290,13 @@ export function GuestList(p: Props) {
       {selected && <InvitationDrawer {...p} inv={selected} onClose={() => setOpen(null)} />}
     </div>
   );
+}
+
+/** A checkbox that shows a dash when only some people on the invitation are invited. */
+function MatrixBox({ value, disabled, onChange, label }: { value: boolean | "some"; disabled: boolean; onChange: () => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = value === "some"; }, [value]);
+  return <input ref={ref} type="checkbox" className="h-4 w-4 accent-stone-900" checked={value === true} disabled={disabled} onChange={onChange} aria-label={label} title={value === "some" ? "Some people on this invitation" : undefined} />;
 }
 
 function InvitationDrawer({ eventId, inv, guests, sessions, lastMessage, canEdit, canEditSeating, rsvpBase, inviteBase, tableOf, constraints, onClose }: Props & { inv: Inv; onClose: () => void }) {
