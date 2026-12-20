@@ -178,18 +178,21 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
             )}
           </Panel>
 
-          {/* 2. Colors */}
-          {!inv.cardImageUrl && (
-            <Panel n={num()} title="Card colors">
-              <p className="mb-2 text-sm font-medium">Card</p>
-              <Swatches colors={CARD_COLORS} value={inv.cardColor} onPick={(c) => look("card", { cardColor: c })} />
-              <p className="mb-2 mt-4 text-sm font-medium">Details &amp; buttons</p>
-              <Swatches colors={ACCENT_COLORS} value={inv.accentColor} onPick={(c) => look("card", { accentColor: c })} />
-              {(s.cardColor || s.accentColor) && (
-                <button type="button" onClick={() => look("card", { cardColor: undefined, accentColor: undefined })} className="mt-3 text-sm text-stone-600 underline">Reset to the design&rsquo;s colors</button>
-              )}
-            </Panel>
-          )}
+          {/* 2. Colors (with an uploaded card only the buttons & details color applies) */}
+          <Panel n={num()} title={inv.cardImageUrl ? "Button color" : "Card colors"}>
+            {!inv.cardImageUrl && (
+              <>
+                <p className="mb-2 text-sm font-medium">Card</p>
+                <Swatches colors={CARD_COLORS} value={inv.cardColor} onPick={(c) => look("card", { cardColor: c })} />
+              </>
+            )}
+            <p className={`mb-2 text-sm font-medium ${inv.cardImageUrl ? "" : "mt-4"}`}>Details &amp; buttons</p>
+            <Swatches colors={ACCENT_COLORS} value={inv.accentColor} onPick={(c) => look("card", { accentColor: c })} />
+            {inv.cardImageUrl && <p className="mt-2 text-xs text-stone-500">Used for the RSVP button and the links under your card. Tap the rainbow circle for any color.</p>}
+            {(s.cardColor || s.accentColor) && (
+              <button type="button" onClick={() => look("card", { cardColor: undefined, accentColor: undefined })} className="mt-3 text-sm text-stone-600 underline">Reset to the design&rsquo;s colors</button>
+            )}
+          </Panel>
 
           {/* 3. Wording */}
           {!inv.cardImageUrl && (
