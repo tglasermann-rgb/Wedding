@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { envelopePaper, envelopeWords, resolveInvitation, SEALS, type ResolvedInvitation } from "@/lib/invitation";
+import { envelopePaper, envelopeWords, resolveInvitation, sealWax, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg } from "@/lib/invitation-art";
 import { siteLogo } from "@/lib/invitation-data";
 import type { EventRow } from "@/lib/types";
@@ -101,7 +101,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       <div style={{ width: w, height: h, display: "flex", alignItems: "center", justifyContent: clear ? "flex-start" : "center", flexDirection: "column", paddingTop: clear ? 30 : 0, ...(clear ? {} : { background: dark ? "#2a2c33" : "#efe9e0" }) }}>
         <div style={{ position: "relative", width: EW, height: EH, display: "flex", boxShadow: clear ? "0 24px 48px rgba(0,0,0,.22)" : "0 30px 60px rgba(0,0,0,.28)", borderRadius: 10 }}>
           { }
-          <img src={envelopeSvg(env.paper, env.shade, SEALS[inv.seal].wax, inv.sealMark)} width={EW} height={EH} alt="" style={{ position: "absolute", top: 0, left: 0 }} />
+          <img src={envelopeSvg(env.paper, env.shade, sealWax(inv), inv.sealMark)} width={EW} height={EH} alt="" style={{ position: "absolute", top: 0, left: 0 }} />
           {logo ? (
             <div style={{ position: "absolute", left: 440, top: 348, width: 120, height: 123, display: "flex" }}>
               <img src={logo.light} width={120} height={120} alt="" style={{ position: "absolute", left: 0, top: 3 }} />

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   ACCENT_COLORS, BACKDROPS, CARD_COLORS, DESIGN_IDS, DESIGNS, EFFECTS, ENVELOPE_FONTS, ENVELOPES, LINERS, NAME_FONTS, SEAL_MARKS, SEALS, SHAPES, STAMPS, TEXTURES,
-  envelopePaper, envelopeWords, linerBackground, resolveInvitation,
+  envelopePaper, envelopeWords, sealWax, linerBackground, resolveInvitation,
   type BackdropId, type DesignId, type EffectId, type EnvelopeId, type InvitationSettings, type LinerId, type SealId, type SealMark, type ShapeId, type StampId, type TextureId,
 } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
@@ -289,18 +289,24 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
             <p className="mb-2 mt-5 text-sm font-medium">Wax seal color</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(SEALS) as SealId[]).map((id) => (
-                <button key={id} type="button" title={SEALS[id].label} onClick={() => look("envelope", { seal: id })}
-                  className={`size-10 rounded-full ring-offset-2 transition ${inv.seal === id ? "ring-2 ring-aubergine" : "hover:scale-105"}`}
+                <button key={id} type="button" title={SEALS[id].label} onClick={() => look("envelope", { seal: id, sealColor: "" })}
+                  className={`size-10 rounded-full ring-offset-2 transition ${!inv.sealColor && inv.seal === id ? "ring-2 ring-aubergine" : "hover:scale-105"}`}
                   style={{ background: `radial-gradient(circle at 35% 30%, #ffffff66, ${SEALS[id].wax} 45%)` }} />
               ))}
+              <label title="Any color"
+                className={`relative size-10 cursor-pointer overflow-hidden rounded-full ring-offset-2 transition ${inv.sealColor ? "ring-2 ring-aubergine" : "ring-1 ring-stone-300 hover:scale-105"}`}
+                style={{ background: inv.sealColor ? `radial-gradient(circle at 35% 30%, #ffffff66, ${sealWax(inv)} 45%)` : "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}>
+                <input type="color" value={sealWax(inv)} onChange={(e) => look("envelope", { sealColor: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+              </label>
             </div>
+            {inv.sealColor && <p className="mt-1 text-xs text-stone-500">Your color: <code className="rounded bg-stone-100 px-1">{inv.sealColor}</code>. Tap the swatch again to change it.</p>}
 
             <p className="mb-2 mt-5 text-sm font-medium">Pressed into the seal</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(SEAL_MARKS) as SealMark[]).map((id) => (
                 <button key={id} type="button" onClick={() => look("envelope", { sealMark: id })}
                   className={`flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-xs ${inv.sealMark === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:ring-stone-400"}`}>
-                  <SealPreview mark={id} wax={SEALS[inv.seal].wax} logo={inv.sealImageUrl} initials={inv.initials} />
+                  <SealPreview mark={id} wax={sealWax(inv)} logo={inv.sealImageUrl} initials={inv.initials} />
                   {SEAL_MARKS[id].label}
                 </button>
               ))}

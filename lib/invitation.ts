@@ -203,6 +203,8 @@ export const invitationSchema = z.object({
   envelopeColor: hexColor.or(z.literal("")).optional(),
   liner: enumOf(LINERS).optional(),
   seal: enumOf(SEALS).optional(),
+  /** Any wax color the couple picked; overrides `seal` when set ("" = use the preset). */
+  sealColor: hexColor.or(z.literal("")).optional(),
   initials: z.string().max(4).optional(),
   intro: z.string().max(120).optional(),
   line: z.string().max(160).optional(),
@@ -223,7 +225,7 @@ export type InvitationSettings = z.infer<typeof invitationSchema>;
 
 export interface ResolvedInvitation {
   design: DesignId; cardColor: string; accentColor: string; cardImageUrl: string; envelopeText: string;
-  envelope: EnvelopeId; envelopeColor: string; liner: LinerId; seal: SealId; initials: string;
+  envelope: EnvelopeId; envelopeColor: string; liner: LinerId; seal: SealId; sealColor: string; initials: string;
   intro: string; line: string; showPhoto: boolean; musicUrl: string; musicTitle: string;
   sealMark: SealMark; /** Image pressed into the seal when sealMark is "logo" ("" = none available). */
   sealImageUrl: string; envelopeFont: FontName; stamp: StampId;
@@ -260,6 +262,7 @@ export function resolveInvitation(raw: unknown, ev: { type: EventType; hosts: st
     envelopeColor: s.envelopeColor ?? "",
     liner: s.liner ?? "gold",
     seal: s.seal ?? "burgundy",
+    sealColor: s.sealColor ?? "",
     initials: (s.initials ?? initialsFrom(ev.hosts || ev.title)).slice(0, 4),
     intro: s.intro ?? (ev.type === "wedding" ? "Together with their families" : ""),
     line: s.line ?? LINES[ev.type] ?? LINES.generic,
@@ -362,6 +365,9 @@ export function invHash(inv: ResolvedInvitation) {
 
 const mixHex = (a: string, b: string, t: number) =>
   "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+
+/** The wax seal's color: a preset, or any color the couple picked. */
+export const sealWax = (inv: Pick<ResolvedInvitation, "seal" | "sealColor">) => inv.sealColor ? inv.sealColor.toLowerCase() : SEALS[inv.seal].wax;
 
 /** The envelope's paper, fold shade and handwriting colors: a preset, or any color the couple picked. */
 export function envelopePaper(inv: Pick<ResolvedInvitation, "envelope" | "envelopeColor">) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cardVars, envelopePaper, envelopeWords, linerBackground, SEALS, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
+import { cardVars, envelopePaper, envelopeWords, linerBackground, sealWax, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import "./invite.css";
 
@@ -60,7 +60,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     "--env-paper": env.paper,
     "--env-shade": env.shade,
     "--env-ink": env.ink,
-    "--wax": SEALS[inv.seal].wax,
+    "--wax": sealWax(inv),
     ...(inv.backdrop === "photo" && data.photoUrl ? { "--backdrop-photo": `url("${data.photoUrl.replace(/"/g, "%22")}")` } : {}),
   } as React.CSSProperties;
   const liner = linerBackground(inv.liner, inv.accentColor, env.paper, { photoUrl: data.photoUrl, initials: inv.initials });
