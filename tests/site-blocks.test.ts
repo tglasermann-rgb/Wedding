@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSections, safeHref } from "@/lib/site/schema";
+import { parseSections, safeHref, videoEmbed } from "@/lib/site/schema";
 import { resolveStyle, TEMPLATES } from "@/lib/site/templates";
 
 describe("free layout blocks", () => {
@@ -30,5 +30,37 @@ describe("blank canvas design", () => {
   it("is a real template with its own look", () => {
     expect(TEMPLATES.canvas.palettes).toHaveLength(4);
     expect(resolveStyle("canvas", {}).template.id).toBe("canvas");
+  });
+});
+
+describe("more blocks", () => {
+  it("parses the six new blocks with defaults", () => {
+    const out = parseSections([
+      { id: "1", type: "quote", text: "Two souls" },
+      { id: "2", type: "photos", images: ["https://x/a.jpg"] },
+      { id: "3", type: "cta", title: "RSVP" },
+      { id: "4", type: "cards", items: [{ title: "Usaquén" }] },
+      { id: "5", type: "video", url: "https://youtu.be/dQw4w9WgXcQ" },
+      { id: "6", type: "story", items: [{ date: "2019", title: "We met" }] },
+    ]);
+    expect(out.map((s) => s.type)).toEqual(["quote", "photos", "cta", "cards", "video", "story"]);
+    expect(out[1]).toMatchObject({ shape: "portrait", wide: false });
+    expect(out[2]).toMatchObject({ tone: "accent", buttonLabel: "" });
+    expect(out[3].type === "cards" && out[3].items[0]).toEqual({ imageUrl: "", title: "Usaquén", text: "", buttonLabel: "", buttonUrl: "" });
+  });
+
+  it("caps cards at six", () => {
+    expect(parseSections([{ id: "c", type: "cards", items: Array(7).fill({ title: "x" }) }])).toEqual([]);
+  });
+
+  it("turns YouTube and Vimeo links into embeds and refuses anything else", () => {
+    expect(videoEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(videoEmbed("https://youtu.be/dQw4w9WgXcQ?si=abc")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(videoEmbed("https://youtube.com/shorts/dQw4w9WgXcQ")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(videoEmbed("https://vimeo.com/76979871")).toBe("https://player.vimeo.com/video/76979871");
+    expect(videoEmbed("https://vimeo.com/76979871/abc123def0")).toBe("https://player.vimeo.com/video/76979871?h=abc123def0");
+    expect(videoEmbed("http://youtu.be/dQw4w9WgXcQ")).toBeNull();
+    expect(videoEmbed("https://evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
+    expect(videoEmbed("javascript:alert(1)")).toBeNull();
   });
 });

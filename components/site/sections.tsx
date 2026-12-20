@@ -1,7 +1,7 @@
 import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
-import { safeHref, safeUrl, type SiteSection } from "@/lib/site/schema";
+import { safeHref, safeUrl, videoEmbed, type SiteSection } from "@/lib/site/schema";
 import { fontsHref, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
@@ -28,6 +28,7 @@ export interface RsvpData {
 const navLabel = (s: SiteSection) => {
   switch (s.type) {
     case "text": case "schedule": case "gifts": case "gallery": case "faq": case "travel": return s.title;
+    case "cards": case "story": return s.title || null;
     default: return null;
   }
 };
@@ -226,6 +227,10 @@ function CanvasHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
   );
 }
 
+const PHOTO_COLS: Record<number, string> = { 1: "", 2: "grid-cols-2", 3: "grid-cols-2 @3xl:grid-cols-3", 4: "grid-cols-2 @3xl:grid-cols-4" };
+const PHOTO_SHAPE = { portrait: "aspect-[4/5]", square: "aspect-square", landscape: "aspect-[3/2]" } as const;
+const CARD_COLS: Record<number, string> = { 1: "mx-auto max-w-md", 2: "@3xl:grid-cols-2", 3: "@3xl:grid-cols-3" };
+
 /** Button of a free block; only page anchors and web links become clickable. */
 function BlockButton({ label, url, ghost }: { label: string; url: string; ghost?: boolean }) {
   const href = safeHref(url);
@@ -391,8 +396,94 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             </section>
           );
         }
+        if (s.type === "quote") {
+          if (!s.text.trim()) return null;
+          return (
+            <section key={s.id} id={s.id} className={`sec ${alt ? "sec-alt" : ""}`}>
+              <figure className="rv mx-auto max-w-4xl text-center">
+                <span className="h-font block text-[5rem] leading-[.5]" style={{ color: "var(--site-accent)" }} aria-hidden>&ldquo;</span>
+                <blockquote className="h-font blk-quote mt-4 whitespace-pre-line">{s.text}</blockquote>
+                {s.author && <figcaption className="eyebrow mt-8">{s.author}</figcaption>}
+              </figure>
+            </section>
+          );
+        }
+        if (s.type === "photos") {
+          const imgs = s.images.slice(0, 4);
+          if (!imgs.length) return null;
+          return (
+            <section key={s.id} id={s.id} className={s.wide ? "" : `sec ${alt ? "sec-alt" : ""}`}>
+              <div className={`grid ${s.wide ? "gap-1" : "mx-auto max-w-6xl gap-3 @3xl:gap-5"} ${PHOTO_COLS[imgs.length]}`}>
+                {imgs.map((u, k) => <img key={u + k} src={u} alt="" loading="lazy" className={`rv-img w-full object-cover ${PHOTO_SHAPE[s.shape]} ${imgs.length === 3 && k === 2 ? "col-span-2 @3xl:col-span-1" : ""}`} />)}
+              </div>
+            </section>
+          );
+        }
+        if (s.type === "cta") {
+          if (!s.title.trim() && !s.text.trim() && !s.buttonLabel.trim()) return null;
+          const tone = s.tone === "accent" ? { background: "var(--site-accent)", color: "var(--site-on-accent)" }
+            : s.tone === "dark" ? { background: "var(--site-fg)", color: "var(--site-bg)" } : { background: "var(--site-muted)" };
+          return (
+            <section key={s.id} id={s.id} className="blk-cta px-6 py-[clamp(3.5rem,8cqw,6rem)] text-center" style={tone}>
+              <div className="rv mx-auto max-w-3xl">
+                {s.title && <h2 className="h-font text-[clamp(2rem,5.5cqw,3.6rem)] leading-tight">{s.title}</h2>}
+                {s.text && <p className="mx-auto mt-4 max-w-xl whitespace-pre-line text-lg opacity-90">{s.text}</p>}
+                {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} ghost={s.tone !== "soft"} /></div>}
+              </div>
+            </section>
+          );
+        }
         if (s.type !== "countdown") n++;
         switch (s.type) {
+          case "cards": {
+            const items = s.items.filter((c) => c.title.trim() || c.text.trim() || c.imageUrl);
+            if (!items.length) return null;
+            return (
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title || undefined} alt={alt} wide={items.length > 2}>
+                <div className={`grid gap-10 @3xl:gap-8 ${CARD_COLS[Math.min(items.length, 3)]}`}>
+                  {items.map((c, k) => (
+                    <div key={k} className={`flex flex-col ${rows ? "" : "text-center"}`}>
+                      {c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" className="mb-6 aspect-[4/3] w-full object-cover" />}
+                      {c.title && <h3 className="h-font text-2xl @3xl:text-3xl">{c.title}</h3>}
+                      {c.text && <p className="mt-3 whitespace-pre-line leading-relaxed opacity-85">{c.text}</p>}
+                      {c.buttonLabel && <div className="mt-6"><BlockButton label={c.buttonLabel} url={c.buttonUrl} ghost /></div>}
+                    </div>
+                  ))}
+                </div>
+              </Section>
+            );
+          }
+          case "video": {
+            const src = videoEmbed(s.url);
+            if (!src) return null;
+            return (
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title || undefined} alt={alt} wide>
+                <div className="relative aspect-video w-full overflow-hidden bg-black">
+                  <iframe src={src} title={s.title || "Video"} loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
+                </div>
+                {s.caption && <p className={`mt-5 text-lg opacity-80 ${rows ? "" : "text-center"}`}>{s.caption}</p>}
+              </Section>
+            );
+          }
+          case "story": {
+            const items = s.items.filter((m) => m.title.trim() || m.text.trim() || m.date.trim());
+            if (!items.length) return null;
+            return (
+              <Section key={s.id} t={t} id={s.id} n={n} title={s.title || undefined} alt={alt}>
+                <ol className="relative ml-2 border-l" style={{ borderColor: "color-mix(in oklab, var(--site-accent) 45%, transparent)" }}>
+                  {items.map((m, k) => (
+                    <li key={k} className="relative pb-14 pl-8 last:pb-0 @3xl:pl-12">
+                      <span className="absolute -left-[7px] top-1.5 h-3 w-3 rounded-full" style={{ background: "var(--site-accent)" }} />
+                      {m.date && <p className="eyebrow">{m.date}</p>}
+                      {m.title && <h3 className="h-font mt-2 text-3xl @3xl:text-4xl">{m.title}</h3>}
+                      {m.text && <p className="mt-3 whitespace-pre-line text-lg leading-relaxed opacity-90">{m.text}</p>}
+                      {m.imageUrl && <img src={m.imageUrl} alt="" loading="lazy" className="mt-6 aspect-[3/2] w-full max-w-lg object-cover" />}
+                    </li>
+                  ))}
+                </ol>
+              </Section>
+            );
+          }
           case "countdown":
             return firstStart ? (
               <section key={s.id} id={s.id} className={`sec ${alt ? "sec-alt" : ""} ${t === "midnight" ? "relative overflow-hidden" : ""}`}>
