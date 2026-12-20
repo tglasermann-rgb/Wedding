@@ -1,6 +1,6 @@
 import { stampSvg } from "@/lib/invitation-art";
 import { describe, expect, it } from "vitest";
-import { envelopeWords, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
+import { envelopePaper, envelopeWords, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
 
 describe("invitation", () => {
   it("derives initials", () => {
@@ -16,6 +16,16 @@ describe("invitation", () => {
     expect(envelopeWords("To dear {guest}", "The Ruiz family")).toBe("To dear The Ruiz family");
     expect(envelopeWords("{guest}", null)).toBe("Our dear guest");
     expect(resolveInvitation({ envelope: "nope" }, { type: "generic", hosts: null, title: "Party" }).envelope).toBe("ivory");
+  });
+  it("uses any envelope color the couple picks", () => {
+    const ev = { type: "wedding" as const, hosts: "A & B", title: "W" };
+    expect(envelopePaper(resolveInvitation({ envelope: "sage" }, ev))).toMatchObject({ paper: "#d9e0d0", ink: "#33402f", dark: false });
+    const light = envelopePaper(resolveInvitation({ envelope: "sage", envelopeColor: "#F7C8D0" }, ev));
+    expect(light).toMatchObject({ paper: "#f7c8d0", dark: false });
+    expect(light.ink).not.toBe(light.paper);
+    expect(envelopePaper(resolveInvitation({ envelopeColor: "#0a2a5c" }, ev)).dark).toBe(true);
+    expect(envelopePaper(resolveInvitation({ envelope: "kraft", envelopeColor: "" }, ev)).paper).toBe("#cfae84");
+    expect(invitationSchema.safeParse({ envelopeColor: "red" }).success).toBe(false);
   });
   it("builds calendar windows and ics", () => {
     const w = eventWindow("2027-06-15", [{ starts_at: "2027-06-15T23:30:00Z" }])!;

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ENVELOPES, envelopeWords, resolveInvitation, SEALS, type ResolvedInvitation } from "@/lib/invitation";
+import { envelopePaper, envelopeWords, resolveInvitation, SEALS, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg } from "@/lib/invitation-art";
 import { siteLogo } from "@/lib/invitation-data";
 import type { EventRow } from "@/lib/types";
@@ -89,12 +89,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     token ? sb.from("households").select("name").eq("event_id", event.id).eq("token", token).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
-  const env = ENVELOPES[inv.envelope];
+  const env = envelopePaper(inv);
   const name = envelopeWords(inv.envelopeText, (hh.data as { name: string } | null)?.name ?? null);
   const script = await font(inv.envelopeFont.replace(/ /g, "+"), name + inv.initials);
   const logo = inv.sealMark === "logo" && inv.sealImageUrl ? await logoImpression(inv.sealImageUrl) : null;
   const stamp = stampSvg(inv.stamp, inv.accentColor);
-  const dark = inv.envelope === "midnight" || inv.envelope === "black";
+  const dark = env.dark;
 
   return new ImageResponse(
     (

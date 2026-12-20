@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cardVars, ENVELOPES, envelopeWords, linerBackground, SEALS, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
+import { cardVars, envelopePaper, envelopeWords, linerBackground, SEALS, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import "./invite.css";
 
@@ -54,7 +54,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     ], { duration: 1500, easing: "cubic-bezier(.45, .05, .2, 1)" });
   }, [phase]);
 
-  const env = ENVELOPES[inv.envelope];
+  const env = envelopePaper(inv);
   const vars = {
     ...cardVars(inv),
     "--env-paper": env.paper,

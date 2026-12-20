@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   ACCENT_COLORS, BACKDROPS, CARD_COLORS, DESIGN_IDS, DESIGNS, EFFECTS, ENVELOPE_FONTS, ENVELOPES, LINERS, NAME_FONTS, SEAL_MARKS, SEALS, SHAPES, STAMPS, TEXTURES,
-  envelopeWords, linerBackground, resolveInvitation,
+  envelopePaper, envelopeWords, linerBackground, resolveInvitation,
   type BackdropId, type DesignId, type EffectId, type EnvelopeId, type InvitationSettings, type LinerId, type SealId, type SealMark, type ShapeId, type StampId, type TextureId,
 } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
@@ -265,18 +265,24 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
             <p className="mb-2 mt-5 text-sm font-medium">Paper</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(ENVELOPES) as EnvelopeId[]).map((id) => (
-                <button key={id} type="button" title={ENVELOPES[id].label} onClick={() => look("envelope", { envelope: id })}
-                  className={`h-10 w-14 rounded-md shadow-sm ring-offset-2 transition ${inv.envelope === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:scale-105"}`}
+                <button key={id} type="button" title={ENVELOPES[id].label} onClick={() => look("envelope", { envelope: id, envelopeColor: "" })}
+                  className={`h-10 w-14 rounded-md shadow-sm ring-offset-2 transition ${!inv.envelopeColor && inv.envelope === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:scale-105"}`}
                   style={{ background: `linear-gradient(180deg, ${ENVELOPES[id].paper}, ${ENVELOPES[id].shade})` }} />
               ))}
+              <label title="Any color"
+                className={`relative h-10 w-14 cursor-pointer overflow-hidden rounded-md shadow-sm ring-offset-2 transition ${inv.envelopeColor ? "ring-2 ring-aubergine" : "ring-1 ring-stone-300 hover:scale-105"}`}
+                style={{ background: inv.envelopeColor ? `linear-gradient(180deg, ${envelopePaper(inv).paper}, ${envelopePaper(inv).shade})` : "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}>
+                <input type="color" value={envelopePaper(inv).paper} onChange={(e) => look("envelope", { envelopeColor: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+              </label>
             </div>
+            {inv.envelopeColor && <p className="mt-1 text-xs text-stone-500">Your color: <code className="rounded bg-stone-100 px-1">{inv.envelopeColor}</code>. Tap the swatch again to change it.</p>}
 
             <p className="mb-2 mt-5 text-sm font-medium">Liner (inside the envelope)</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(LINERS) as LinerId[]).map((id) => (
                 <button key={id} type="button" title={LINERS[id].label} onClick={() => { set({ liner: id }); setOpen(false); setReplay((r) => r + 1); }}
                   className={`h-10 w-14 rounded-md ring-offset-2 transition ${inv.liner === id ? "ring-2 ring-aubergine" : "ring-1 ring-stone-200 hover:scale-105"}`}
-                  style={{ background: linerBackground(id, inv.accentColor, ENVELOPES[inv.envelope].paper, { photoUrl: data.photoUrl, initials: inv.initials }) }} />
+                  style={{ background: linerBackground(id, inv.accentColor, envelopePaper(inv).paper, { photoUrl: data.photoUrl, initials: inv.initials }) }} />
               ))}
             </div>
 

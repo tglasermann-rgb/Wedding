@@ -199,6 +199,8 @@ export const invitationSchema = z.object({
   cardImageUrl: z.string().url().max(500).or(z.literal("")).optional(),
   envelopeText: z.string().max(80).optional(),
   envelope: enumOf(ENVELOPES).optional(),
+  /** Any paper color the couple picked; overrides `envelope` when set ("" = use the preset). */
+  envelopeColor: hexColor.or(z.literal("")).optional(),
   liner: enumOf(LINERS).optional(),
   seal: enumOf(SEALS).optional(),
   initials: z.string().max(4).optional(),
@@ -221,7 +223,7 @@ export type InvitationSettings = z.infer<typeof invitationSchema>;
 
 export interface ResolvedInvitation {
   design: DesignId; cardColor: string; accentColor: string; cardImageUrl: string; envelopeText: string;
-  envelope: EnvelopeId; liner: LinerId; seal: SealId; initials: string;
+  envelope: EnvelopeId; envelopeColor: string; liner: LinerId; seal: SealId; initials: string;
   intro: string; line: string; showPhoto: boolean; musicUrl: string; musicTitle: string;
   sealMark: SealMark; /** Image pressed into the seal when sealMark is "logo" ("" = none available). */
   sealImageUrl: string; envelopeFont: FontName; stamp: StampId;
@@ -255,6 +257,7 @@ export function resolveInvitation(raw: unknown, ev: { type: EventType; hosts: st
     cardImageUrl: s.cardImageUrl ?? "",
     envelopeText: s.envelopeText ?? "{guest}",
     envelope: s.envelope ?? "ivory",
+    envelopeColor: s.envelopeColor ?? "",
     liner: s.liner ?? "gold",
     seal: s.seal ?? "burgundy",
     initials: (s.initials ?? initialsFrom(ev.hosts || ev.title)).slice(0, 4),
@@ -359,6 +362,22 @@ export function invHash(inv: ResolvedInvitation) {
 
 const mixHex = (a: string, b: string, t: number) =>
   "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+
+/** The envelope's paper, fold shade and handwriting colors: a preset, or any color the couple picked. */
+export function envelopePaper(inv: Pick<ResolvedInvitation, "envelope" | "envelopeColor">) {
+  if (!inv.envelopeColor) {
+    const e = ENVELOPES[inv.envelope];
+    return { paper: e.paper, shade: e.shade, ink: e.ink, dark: inv.envelope === "midnight" || inv.envelope === "black" };
+  }
+  const paper = inv.envelopeColor.toLowerCase();
+  const dark = isDark(paper);
+  return {
+    paper,
+    shade: mixHex(paper, "#000000", dark ? 0.25 : 0.07),
+    ink: dark ? mixHex(paper, "#f4ead6", 0.9) : mixHex(paper, "#000000", 0.75),
+    dark,
+  };
+}
 
 /** Plain hex colors for the invitation email (email apps don't support CSS color-mix). */
 export function emailColors(inv: ResolvedInvitation) {
