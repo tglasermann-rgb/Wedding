@@ -1,6 +1,6 @@
 import { stampSvg } from "@/lib/invitation-art";
 import { describe, expect, it } from "vitest";
-import { envelopePaper, envelopeWords, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
+import { envelopePaper, envelopeWords, sealWax, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
 
 describe("invitation", () => {
   it("derives initials", () => {
@@ -26,6 +26,13 @@ describe("invitation", () => {
     expect(envelopePaper(resolveInvitation({ envelopeColor: "#0a2a5c" }, ev)).dark).toBe(true);
     expect(envelopePaper(resolveInvitation({ envelope: "kraft", envelopeColor: "" }, ev)).paper).toBe("#cfae84");
     expect(invitationSchema.safeParse({ envelopeColor: "red" }).success).toBe(false);
+  });
+  it("uses any wax seal color the couple picks", () => {
+    const ev = { type: "wedding" as const, hosts: "A & B", title: "W" };
+    expect(sealWax(resolveInvitation({ seal: "gold" }, ev))).toBe("#b8903c");
+    expect(sealWax(resolveInvitation({ seal: "gold", sealColor: "#3366CC" }, ev))).toBe("#3366cc");
+    expect(sealWax(resolveInvitation({ seal: "navy", sealColor: "" }, ev))).toBe("#23314f");
+    expect(invitationSchema.safeParse({ sealColor: "blue" }).success).toBe(false);
   });
   it("builds calendar windows and ics", () => {
     const w = eventWindow("2027-06-15", [{ starts_at: "2027-06-15T23:30:00Z" }])!;
