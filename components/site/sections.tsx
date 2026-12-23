@@ -363,6 +363,17 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
           // Full-bleed photo: it doesn't take part in the alternating section backgrounds.
           const img = !!s.imageUrl;
           if (!img && !s.title.trim() && !s.subtitle.trim()) return null;
+          if (img && !s.title.trim() && !s.subtitle.trim() && !s.buttonLabel?.trim()) {
+            // Photo with no text of its own: often a designed cover with names and date baked in,
+            // so show the whole picture instead of cropping it to the window's shape.
+            return (
+              <section key={s.id} id={s.id} className="blk-banner blk-banner-img" data-h={s.height}>
+                <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill" />
+                <img src={s.imageUrl} alt="" className="blk-banner-whole" />
+                {s.shade > 0 && <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgb(0 0 0 / ${s.shade * .006}) 0%, rgb(0 0 0 / ${s.shade / 100}) 100%)` }} />}
+              </section>
+            );
+          }
           return (
             <section key={s.id} id={s.id} className={`blk-banner ${img ? "text-white" : ""}`} data-h={s.height} data-a={s.align}
               style={img ? undefined : { background: "var(--site-muted)" }}>
