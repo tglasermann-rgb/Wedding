@@ -382,7 +382,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             );
           }
           return (
-            <section key={s.id} id={s.id} className={`blk-banner ${img ? "text-white" : ""}`} data-h={s.height} data-a={s.align}
+            <section key={s.id} id={s.id} className={`blk-banner ${img ? "on-photo text-white" : ""}`} data-h={s.height} data-a={s.align}
               style={img ? undefined : { background: "var(--site-muted)" }}>
               {img && <>
                 <img src={s.imageUrl} alt="" className={`parallax absolute inset-0 h-full w-full object-cover ${phone ? "blk-desk" : ""}`} />
