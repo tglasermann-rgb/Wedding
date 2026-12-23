@@ -22,6 +22,8 @@ export const sectionSchema = z.discriminatedUnion("type", [
     ...base,
     type: z.literal("banner"),
     imageUrl: z.string().default(""),
+    /** Optional photo shown instead on narrow screens (phones), e.g. a portrait version of a designed cover. */
+    mobileImageUrl: z.string().default(""),
     title: z.string().default(""),
     subtitle: z.string().default(""),
     height: z.enum(["short", "tall", "full"]).default("tall"),
