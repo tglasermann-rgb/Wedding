@@ -2,7 +2,7 @@ import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
 import { safeHref, safeUrl, videoEmbed, type SiteSection } from "@/lib/site/schema";
-import { fontsHref, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
+import { fontsHref, onColor, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
 import { Gallery } from "./gallery";
@@ -232,11 +232,14 @@ const PHOTO_SHAPE = { portrait: "aspect-[4/5]", square: "aspect-square", landsca
 const CARD_COLS: Record<number, string> = { 1: "mx-auto max-w-md", 2: "@3xl:grid-cols-2", 3: "@3xl:grid-cols-3" };
 
 /** Button of a free block; only page anchors and web links become clickable. */
-function BlockButton({ label, url, ghost }: { label: string; url: string; ghost?: boolean }) {
+function BlockButton({ label, url, ghost, color }: { label: string; url: string; ghost?: boolean; color?: string }) {
   const href = safeHref(url);
   if (!label.trim() || !href) return null;
   const external = !href.startsWith("#");
-  return <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})} className={`btn ${ghost ? "btn-ghost" : ""}`}>{label}</a>;
+  const custom = !!color && /^#[0-9a-fA-F]{6}$/.test(color);
+  return <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+    className={`btn ${ghost ? "btn-ghost" : ""} ${custom ? "btn-custom" : ""}`}
+    style={custom ? ({ "--btn-c": color, "--btn-on": onColor(color) } as CSSProperties) : undefined}>{label}</a>;
 }
 
 const HEROES: Record<TemplateId, (p: HeroProps) => ReactNode> = {
@@ -392,7 +395,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <div className="rv relative mx-auto max-w-4xl">
                 {s.subtitle && <p className="eyebrow mb-5">{s.subtitle}</p>}
                 {s.title && <h2 className="h-font blk-title whitespace-pre-line">{s.title}</h2>}
-                {s.buttonLabel && <div className="mt-10"><BlockButton label={s.buttonLabel} url={s.buttonUrl} ghost={img} /></div>}
+                {s.buttonLabel && <div className="mt-10"><BlockButton label={s.buttonLabel} url={s.buttonUrl} color={s.buttonColor} ghost={img} /></div>}
               </div>
             </section>
           );
@@ -409,7 +412,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                   {s.eyebrow && <p className="eyebrow mb-4">{s.eyebrow}</p>}
                   {s.title && <h2 className="h-font sec-title">{s.title}</h2>}
                   {s.body && <p className="mt-6 whitespace-pre-line text-lg leading-[1.8]">{s.body}</p>}
-                  {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} /></div>}
+                  {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} color={s.buttonColor} /></div>}
                 </div>
               </div>
             </section>
@@ -447,7 +450,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <div className="rv mx-auto max-w-3xl">
                 {s.title && <h2 className="h-font text-[clamp(2rem,5.5cqw,3.6rem)] leading-tight">{s.title}</h2>}
                 {s.text && <p className="mx-auto mt-4 max-w-xl whitespace-pre-line text-lg opacity-90">{s.text}</p>}
-                {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} ghost={s.tone !== "soft"} /></div>}
+                {s.buttonLabel && <div className="mt-8"><BlockButton label={s.buttonLabel} url={s.buttonUrl} color={s.buttonColor} ghost={s.tone !== "soft"} /></div>}
               </div>
             </section>
           );
@@ -465,7 +468,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                       {c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" className="mb-6 aspect-[4/3] w-full object-cover" />}
                       {c.title && <h3 className="h-font text-2xl @3xl:text-3xl">{c.title}</h3>}
                       {c.text && <p className="mt-3 whitespace-pre-line leading-relaxed opacity-85">{c.text}</p>}
-                      {c.buttonLabel && <div className="mt-6"><BlockButton label={c.buttonLabel} url={c.buttonUrl} ghost /></div>}
+                      {c.buttonLabel && <div className="mt-6"><BlockButton label={c.buttonLabel} url={c.buttonUrl} color={c.buttonColor} ghost /></div>}
                     </div>
                   ))}
                 </div>
