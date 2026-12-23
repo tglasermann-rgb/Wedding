@@ -15,6 +15,8 @@ const buttonFields = {
   buttonUrl: z.string().max(2000).default(""),
   /** The couple's own button color (#rrggbb); "" = the template's look (white on a photo). A bad value falls back to "" so it never sinks the page. */
   buttonColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).catch("").default(""),
+  /** The button's fill: "" = the template's look, "transparent" = outline only, or #rrggbb. Bad values fall back to "". */
+  buttonFill: z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/).catch("").default(""),
 };
 
 export const sectionSchema = z.discriminatedUnion("type", [
