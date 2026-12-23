@@ -46,7 +46,16 @@ describe("more blocks", () => {
     expect(out.map((s) => s.type)).toEqual(["quote", "photos", "cta", "cards", "video", "story"]);
     expect(out[1]).toMatchObject({ shape: "portrait", wide: false });
     expect(out[2]).toMatchObject({ tone: "accent", buttonLabel: "" });
-    expect(out[3].type === "cards" && out[3].items[0]).toEqual({ imageUrl: "", title: "Usaquén", text: "", buttonLabel: "", buttonUrl: "" });
+    expect(out[3].type === "cards" && out[3].items[0]).toEqual({ imageUrl: "", title: "Usaquén", text: "", buttonLabel: "", buttonUrl: "", buttonColor: "" });
+  });
+
+  it("keeps a button color per block and ignores a bad one", () => {
+    const [ok, bad] = parseSections([
+      { id: "a", type: "banner", imageUrl: "https://x/a.jpg", buttonLabel: "Gifts", buttonUrl: "#gifts", buttonColor: "#1F4D3A" },
+      { id: "b", type: "banner", buttonColor: "red" },
+    ]);
+    expect(ok).toMatchObject({ buttonColor: "#1F4D3A" });
+    expect(bad).toMatchObject({ buttonColor: "" });
   });
 
   it("caps cards at six", () => {

@@ -16,14 +16,14 @@ type State = { templateId: TemplateId; published: boolean; sections: SiteSection
 
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
-  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", mobileImageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "" }),
+  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", mobileImageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "", buttonColor: "" }),
   quote: () => ({ id: crypto.randomUUID(), type: "quote", text: "", author: "" }),
   photos: () => ({ id: crypto.randomUUID(), type: "photos", images: [], shape: "portrait", wide: false }),
-  cta: () => ({ id: crypto.randomUUID(), type: "cta", title: "", text: "", tone: "accent", buttonLabel: "RSVP", buttonUrl: "#rsvp" }),
+  cta: () => ({ id: crypto.randomUUID(), type: "cta", title: "", text: "", tone: "accent", buttonLabel: "RSVP", buttonUrl: "#rsvp", buttonColor: "" }),
   cards: () => ({ id: crypto.randomUUID(), type: "cards", title: "Things to do", items: [{ ...BLANK_CARD }, { ...BLANK_CARD }, { ...BLANK_CARD }] }),
   video: () => ({ id: crypto.randomUUID(), type: "video", title: "", url: "", caption: "" }),
   story: () => ({ id: crypto.randomUUID(), type: "story", title: "Our story", items: [{ ...BLANK_MOMENT }, { ...BLANK_MOMENT }] }),
-  split: () => ({ id: crypto.randomUUID(), type: "split", imageUrl: "", side: "left", eyebrow: "", title: "Welcome!", body: "", buttonLabel: "", buttonUrl: "" }),
+  split: () => ({ id: crypto.randomUUID(), type: "split", imageUrl: "", side: "left", eyebrow: "", title: "Welcome!", body: "", buttonLabel: "", buttonUrl: "", buttonColor: "" }),
   countdown: () => ({ id: crypto.randomUUID(), type: "countdown" }),
   text: () => ({ id: crypto.randomUUID(), type: "text", title: "Our story", body: "" }),
   schedule: () => ({ id: crypto.randomUUID(), type: "schedule", title: "Schedule" }),
@@ -33,7 +33,7 @@ const NEW: Record<SectionType, () => SiteSection> = {
   rsvp: () => ({ id: crypto.randomUUID(), type: "rsvp", title: "RSVP", text: "" }),
   travel: () => ({ id: crypto.randomUUID(), type: "travel", title: "Travel & stay", text: "", hotels: [{ ...BLANK_HOTEL }], gettingThere: "" }),
 };
-const BLANK_CARD = { imageUrl: "", title: "", text: "", buttonLabel: "", buttonUrl: "" };
+const BLANK_CARD = { imageUrl: "", title: "", text: "", buttonLabel: "", buttonUrl: "", buttonColor: "" };
 const BLANK_MOMENT = { date: "", title: "", text: "", imageUrl: "" };
 const BLANK_HOTEL = { name: "", address: "", url: "", code: "", deadline: "", note: "" };
 const SECTION_ICON: Record<SectionType, string> = { hero: "✦", banner: "▬", split: "◧", quote: "❝", photos: "▥", cta: "➜", cards: "▤", video: "▶", story: "⋮", countdown: "◷", text: "¶", schedule: "⌖", gifts: "♡", gallery: "▦", faq: "?", rsvp: "✉", travel: "✈" };
@@ -240,7 +240,7 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                 onToggle={(id) => { const x = s.sections.find((y) => y.id === id)!; patch(id, { hidden: !x.hidden }); }}
                 onDelete={(id) => update((st) => ({ ...st, sections: st.sections.filter((x) => x.id !== id) }))}
                 onPatch={patch}
-                render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} anchors={anchors.filter((a) => a.href !== `#${sec.id}`)} />}
+                render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} palette={s.style.palette} anchors={anchors.filter((a) => a.href !== `#${sec.id}`)} />}
               />
               </div>
               <div>
@@ -609,8 +609,33 @@ function Choice<V extends string>({ value, options, onPick }: { value: V; option
   );
 }
 
+/** A banner with a photo puts its button on the picture (white unless the couple picks a color). */
+const buttonOnPhoto = (sec: SiteSection) => sec.type === "banner" && !!sec.imageUrl;
+
+/** Button color for one block: the template's look, or a color of the couple's own. */
+function ButtonColor({ value, onPhoto, palette, onPick }: { value: string; onPhoto?: boolean; palette: Palette; onPick: (c: string) => void }) {
+  const swatches = [...new Set(["#ffffff", palette.accent, palette.fg, palette.bg, "#111111"].map((c) => c.toLowerCase()))];
+  const ring = (on: boolean) => (on ? "ring-2 ring-aubergine ring-offset-1" : "");
+  return (
+    <L label="Button color">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={() => onPick("")}
+          className={`rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium ${ring(!value)}`}>{onPhoto ? "Automatic (white)" : "Automatic"}</button>
+        {swatches.map((c) => (
+          <button key={c} type="button" title={c} onClick={() => onPick(c)}
+            className={`h-6 w-6 rounded-full border border-stone-300 shadow-sm ${ring(value.toLowerCase() === c)}`} style={{ background: c }} />
+        ))}
+        <label title="Any color" className={`relative h-6 w-6 cursor-pointer overflow-hidden rounded-full border border-stone-300 shadow-sm ${ring(!!value && !swatches.includes(value.toLowerCase()))}`}
+          style={{ background: value && !swatches.includes(value.toLowerCase()) ? value : "conic-gradient(#f87171, #facc15, #4ade80, #60a5fa, #c084fc, #f87171)" }}>
+          <input type="color" value={value || palette.accent} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        </label>
+      </div>
+    </L>
+  );
+}
+
 /** Button text plus where it goes: a block on this page or any web link. */
-function ButtonFields({ label, url, anchors, onChange }: { label: string; url: string; anchors: { href: string; label: string }[]; onChange: (p: { buttonLabel?: string; buttonUrl?: string }) => void }) {
+function ButtonFields({ label, url, color, onPhoto, palette, anchors, onChange }: { label: string; url: string; color: string; onPhoto?: boolean; palette: Palette; anchors: { href: string; label: string }[]; onChange: (p: { buttonLabel?: string; buttonUrl?: string; buttonColor?: string }) => void }) {
   const onPage = anchors.some((a) => a.href === url);
   const [custom, setCustom] = useState(!!url && !onPage);
   const bad = custom && !!url.trim() && !safeHref(url);
@@ -628,19 +653,20 @@ function ButtonFields({ label, url, anchors, onChange }: { label: string; url: s
         </L>
         {custom && <Input value={url} placeholder="https://…" onChange={(e) => onChange({ buttonUrl: e.target.value })} />}
         {bad && <p className="text-[11px] text-red-600">Paste the full link, starting with https://</p>}
+        <ButtonColor value={color} onPhoto={onPhoto} palette={palette} onPick={(c) => onChange({ buttonColor: c })} />
       </>}
     </div>
   );
 }
 
-function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void; upload: (f: File) => Promise<string | null>; anchors: { href: string; label: string }[] }) {
+function SectionFields({ sec, patch, upload, anchors, palette }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void; upload: (f: File) => Promise<string | null>; anchors: { href: string; label: string }[]; palette: Palette }) {
   if (sec.type === "split") return <>
     <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
     <L label="Photo side"><Choice value={sec.side} options={[["left", "◧ Left"], ["right", "Right ◨"]]} onPick={(side) => patch({ side })} /></L>
     <L label="Small line above (optional)"><Input value={sec.eyebrow} placeholder="Welcome" onChange={(e) => patch({ eyebrow: e.target.value })} /></L>
     <L label="Title"><Input value={sec.title} placeholder="Bienvenidos a Bogotá!" onChange={(e) => patch({ title: e.target.value })} /></L>
     <L label="Text"><Textarea rows={5} value={sec.body} onChange={(e) => patch({ body: e.target.value })} /></L>
-    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} color={sec.buttonColor} onPhoto={buttonOnPhoto(sec)} palette={palette} anchors={anchors} onChange={patch} />
   </>;
   if (sec.type === "quote") return <>
     <L label="The sentence"><Textarea rows={4} value={sec.text} placeholder="Two souls, one adventure." onChange={(e) => patch({ text: e.target.value })} /></L>
@@ -655,7 +681,7 @@ function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patc
     <L label="Title"><Input value={sec.title} placeholder="Please RSVP by May 1" onChange={(e) => patch({ title: e.target.value })} /></L>
     <L label="Text (optional)"><Textarea rows={2} value={sec.text} onChange={(e) => patch({ text: e.target.value })} /></L>
     <L label="Color"><Choice value={sec.tone} options={[["accent", "Accent"], ["soft", "Soft"], ["dark", "Dark"]]} onPick={(tone) => patch({ tone })} /></L>
-    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} color={sec.buttonColor} onPhoto={buttonOnPhoto(sec)} palette={palette} anchors={anchors} onChange={patch} />
   </>;
   if (sec.type === "video") return <>
     <L label="Title (optional)"><Input value={sec.title} placeholder="Our engagement" onChange={(e) => patch({ title: e.target.value })} /></L>
@@ -674,7 +700,7 @@ function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patc
           <ImageDrop url={c.imageUrl} upload={upload} onChange={(u) => set(k, { imageUrl: u })} />
           <Input placeholder="Title" value={c.title} onChange={(e) => set(k, { title: e.target.value })} />
           <Textarea rows={2} placeholder="Text" value={c.text} onChange={(e) => set(k, { text: e.target.value })} />
-          <ButtonFields label={c.buttonLabel} url={c.buttonUrl} anchors={anchors} onChange={(p) => set(k, p)} />
+          <ButtonFields label={c.buttonLabel} url={c.buttonUrl} color={c.buttonColor} palette={palette} anchors={anchors} onChange={(p) => set(k, p)} />
         </div>
       ))}
       {sec.items.length < 6 && <button type="button" className="text-sm font-medium text-marigold-dark hover:underline" onClick={() => patch({ items: [...sec.items, { ...BLANK_CARD }] })}>+ Add a card</button>}
@@ -718,7 +744,7 @@ function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patc
         <input type="range" min={0} max={80} value={sec.shade} onChange={(e) => patch({ shade: Number(e.target.value) })} className="mt-1 w-full accent-[#f29e38]" />
       </label>
     )}
-    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} anchors={anchors} onChange={patch} />
+    <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} color={sec.buttonColor} onPhoto={buttonOnPhoto(sec)} palette={palette} anchors={anchors} onChange={patch} />
   </>;
   return <>
     {"title" in sec && <L label={sec.type === "hero" ? "Names" : "Title"}><Input value={sec.title} placeholder={sec.type === "hero" ? "Ana & Leo" : ""} onChange={(e) => patch({ title: e.target.value })} /></L>}

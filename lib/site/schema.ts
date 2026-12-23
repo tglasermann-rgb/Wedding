@@ -10,7 +10,12 @@ const base = {
 };
 
 /** Where a block's button points: a section on the page (#id) or a web link. */
-const buttonFields = { buttonLabel: z.string().max(80).default(""), buttonUrl: z.string().max(2000).default("") };
+const buttonFields = {
+  buttonLabel: z.string().max(80).default(""),
+  buttonUrl: z.string().max(2000).default(""),
+  /** The couple's own button color (#rrggbb); "" = the template's look (white on a photo). A bad value falls back to "" so it never sinks the page. */
+  buttonColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).catch("").default(""),
+};
 
 export const sectionSchema = z.discriminatedUnion("type", [
   /** Photo on one side, title + text + button on the other. */
