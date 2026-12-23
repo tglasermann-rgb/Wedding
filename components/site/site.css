@@ -269,3 +269,7 @@
 .site .blk-banner .blk-title { font-size: clamp(2.6rem, 9cqw, 7rem); line-height: .95; font-weight: 400; }
 .site .blk-quote { font-size: clamp(1.9rem, 5.2cqw, 3.6rem); line-height: 1.2; font-style: italic; }
 .site .blk-cta .btn-ghost { border-color: currentColor; }
+/* Phone menu reuses <details>, without the FAQ look. */
+.site details.site-menu { border: 0; }
+.site details.site-menu > summary { display: grid; padding: 0; font-size: inherit; font-style: normal; }
+.site details.site-menu > summary::after { content: none; }

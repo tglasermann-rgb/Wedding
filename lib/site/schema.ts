@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-const base = { id: z.string().min(1), hidden: z.boolean().optional() };
+const base = {
+  id: z.string().min(1),
+  hidden: z.boolean().optional(),
+  /** Top menu: undefined = the block's default, true/false = the couple's choice. */
+  inMenu: z.boolean().optional(),
+  /** Short name in the top menu; "" = use the block's title. */
+  menuLabel: z.string().max(40).optional(),
+};
 
 /** Where a block's button points: a section on the page (#id) or a web link. */
 const buttonFields = { buttonLabel: z.string().max(80).default(""), buttonUrl: z.string().max(2000).default("") };
@@ -158,4 +165,29 @@ export const SECTION_LABELS: Record<SectionType, string> = {
 export function parseSections(raw: unknown): SiteSection[] {
   const r = sectionsSchema.safeParse(raw);
   return r.success ? r.data : [];
+}
+
+/** Blocks that can never be menu items: the cover is the top, RSVP has its own link, a countdown has no place to jump to. */
+export const NO_MENU: SectionType[] = ["hero", "rsvp", "countdown"];
+/** Blocks whose title shows in the menu unless turned off. */
+const MENU_BY_DEFAULT: SectionType[] = ["text", "schedule", "gifts", "gallery", "faq", "travel", "cards", "story", "split", "banner", "video"];
+export const MAX_MENU_LINKS = 7;
+
+/** The menu name a block would get, before the couple renames it. */
+export function defaultMenuLabel(s: SiteSection): string {
+  const t = "title" in s ? s.title.trim().split("\n")[0].trim() : "";
+  return t || SECTION_LABELS[s.type];
+}
+
+export function inMenu(s: SiteSection): boolean {
+  if (NO_MENU.includes(s.type)) return false;
+  if (s.inMenu !== undefined) return s.inMenu;
+  return MENU_BY_DEFAULT.includes(s.type) && ("title" in s ? !!s.title.trim() : false);
+}
+
+/** Top menu of the public site, in page order. */
+export function menuLinks(sections: SiteSection[]): { id: string; label: string }[] {
+  return sections.filter((s) => !s.hidden && inMenu(s))
+    .map((s) => ({ id: s.id, label: s.menuLabel?.trim() || defaultMenuLabel(s) }))
+    .slice(0, MAX_MENU_LINKS);
 }
