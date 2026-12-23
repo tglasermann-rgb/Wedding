@@ -370,7 +370,6 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <section key={s.id} id={s.id} className="blk-banner blk-banner-img" data-h={s.height}>
                 <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill" />
                 <img src={s.imageUrl} alt="" className="blk-banner-whole" />
-                {s.shade > 0 && <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgb(0 0 0 / ${s.shade * .006}) 0%, rgb(0 0 0 / ${s.shade / 100}) 100%)` }} />}
               </section>
             );
           }
