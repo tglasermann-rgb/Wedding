@@ -729,7 +729,7 @@ function SectionFields({ sec, patch, upload, anchors, palette }: { sec: SiteSect
   if (sec.type === "banner") return <>
     <div><span className="mb-1 block text-xs font-medium text-stone-500">Photo</span>
       <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
-      <p className="mt-1.5 text-xs text-stone-500">Best: 2400 × 1200 px, wide. Keep any words in the picture away from the edges.</p>
+      <p className="mt-1.5 text-xs text-stone-500">Best: 2400 × 1100 px, wide. It fills the full width; keep any words in the picture away from the edges.</p>
     </div>
     {sec.imageUrl && <div><span className="mb-1 block text-xs font-medium text-stone-500">Photo for phones (optional)</span>
       <ImageDrop url={sec.mobileImageUrl} upload={upload} tall onChange={(u) => patch({ mobileImageUrl: u })} />
