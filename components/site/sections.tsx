@@ -362,14 +362,22 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         if (s.type === "banner") {
           // Full-bleed photo: it doesn't take part in the alternating section backgrounds.
           const img = !!s.imageUrl;
+          const phone = img ? s.mobileImageUrl : "";
           if (!img && !s.title.trim() && !s.subtitle.trim()) return null;
           if (img && !s.title.trim() && !s.subtitle.trim() && !s.buttonLabel?.trim()) {
             // Photo with no text of its own: often a designed cover with names and date baked in,
             // so show the whole picture instead of cropping it to the window's shape.
             return (
               <section key={s.id} id={s.id} className="blk-banner blk-banner-img" data-h={s.height}>
-                <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill" />
-                <img src={s.imageUrl} alt="" className="blk-banner-whole" />
+                {phone ? <>
+                  <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill blk-desk" />
+                  <img src={phone} alt="" aria-hidden className="blk-banner-fill blk-phone" />
+                  <img src={s.imageUrl} alt="" className="blk-banner-whole blk-desk" />
+                  <img src={phone} alt="" className="blk-banner-whole blk-phone" />
+                </> : <>
+                  <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill" />
+                  <img src={s.imageUrl} alt="" className="blk-banner-whole" />
+                </>}
               </section>
             );
           }
@@ -377,7 +385,8 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             <section key={s.id} id={s.id} className={`blk-banner ${img ? "text-white" : ""}`} data-h={s.height} data-a={s.align}
               style={img ? undefined : { background: "var(--site-muted)" }}>
               {img && <>
-                <img src={s.imageUrl} alt="" className="parallax absolute inset-0 h-full w-full object-cover" />
+                <img src={s.imageUrl} alt="" className={`parallax absolute inset-0 h-full w-full object-cover ${phone ? "blk-desk" : ""}`} />
+                {phone && <img src={phone} alt="" className="blk-phone parallax absolute inset-0 h-full w-full object-cover" />}
                 <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgb(0 0 0 / ${s.shade * .006}) 0%, rgb(0 0 0 / ${s.shade / 100}) 100%)` }} />
               </>}
               <div className="rv relative mx-auto max-w-4xl">
