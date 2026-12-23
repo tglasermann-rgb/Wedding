@@ -16,7 +16,7 @@ type State = { templateId: TemplateId; published: boolean; sections: SiteSection
 
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
-  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "" }),
+  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", mobileImageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "" }),
   quote: () => ({ id: crypto.randomUUID(), type: "quote", text: "", author: "" }),
   photos: () => ({ id: crypto.randomUUID(), type: "photos", images: [], shape: "portrait", wide: false }),
   cta: () => ({ id: crypto.randomUUID(), type: "cta", title: "", text: "", tone: "accent", buttonLabel: "RSVP", buttonUrl: "#rsvp" }),
@@ -473,14 +473,14 @@ function FontGrid({ value, fonts, sample, small, onPick }: { value: FontName; fo
   );
 }
 
-function ImageDrop({ url, upload, onChange, contain }: { url: string; upload: (f: File) => Promise<string | null>; onChange: (u: string) => void; contain?: boolean }) {
+function ImageDrop({ url, upload, onChange, contain, tall }: { url: string; upload: (f: File) => Promise<string | null>; onChange: (u: string) => void; contain?: boolean; tall?: boolean }) {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const take = async (f?: File) => { if (!f) return; setBusy(true); const u = await upload(f); setBusy(false); if (u) onChange(u); };
   return (
     <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}
-      className={`relative flex aspect-[16/9] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed text-sm transition ${over ? "border-marigold bg-marigold/10" : "border-stone-300 hover:border-stone-400"}`}>
+      className={`relative flex ${tall ? "mx-auto aspect-[4/5] w-1/2" : "aspect-[16/9]"} cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed text-sm transition ${over ? "border-marigold bg-marigold/10" : "border-stone-300 hover:border-stone-400"}`}>
       {url && <img src={url} alt="" className={`absolute inset-0 h-full w-full ${contain ? "bg-stone-100 object-contain p-3" : "object-cover"}`} />}
       <span className={`relative rounded-full px-3 py-1.5 text-xs font-medium ${url ? "bg-white/90 shadow" : "text-stone-500"}`}>{busy ? "Uploading…" : url ? (contain ? "Replace logo" : "Replace photo") : contain ? "Drop your logo or click to upload" : "Drop a photo or click to upload"}</span>
       <input type="file" accept="image/*" className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
@@ -684,7 +684,14 @@ function SectionFields({ sec, patch, upload, anchors }: { sec: SiteSection; patc
     </>;
   }
   if (sec.type === "banner") return <>
-    <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
+    <div><span className="mb-1 block text-xs font-medium text-stone-500">Photo</span>
+      <ImageDrop url={sec.imageUrl} upload={upload} onChange={(u) => patch({ imageUrl: u })} />
+      <p className="mt-1.5 text-xs text-stone-500">Best: 2400 × 1200 px, wide. Keep any words in the picture away from the edges.</p>
+    </div>
+    {sec.imageUrl && <div><span className="mb-1 block text-xs font-medium text-stone-500">Photo for phones (optional)</span>
+      <ImageDrop url={sec.mobileImageUrl} upload={upload} tall onChange={(u) => patch({ mobileImageUrl: u })} />
+      <p className="mt-1.5 text-xs text-stone-500">Best: 1080 × 1350 px, upright. Shown instead on phones; without it, phones get the photo above.</p>
+    </div>}
     <L label="Height"><Choice value={sec.height} options={[["short", "Short"], ["tall", "Tall"], ["full", "Full screen"]]} onPick={(height) => patch({ height })} /></L>
     <L label="Words on the photo"><Choice value={sec.align} options={[["center", "Middle"], ["bottom", "Bottom"]]} onPick={(align) => patch({ align })} /></L>
     <L label="Big text (optional)"><Textarea rows={2} value={sec.title} placeholder="We're getting married" onChange={(e) => patch({ title: e.target.value })} /></L>

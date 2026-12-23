@@ -9,7 +9,7 @@ describe("free layout blocks", () => {
       { id: "b", type: "banner", imageUrl: "https://x/p.jpg" },
     ]);
     expect(split).toMatchObject({ type: "split", side: "left", body: "", buttonLabel: "", buttonUrl: "", imageUrl: "" });
-    expect(banner).toMatchObject({ type: "banner", height: "tall", align: "center", shade: 30, title: "" });
+    expect(banner).toMatchObject({ type: "banner", height: "tall", align: "center", shade: 30, title: "", mobileImageUrl: "" });
   });
 
   it("rejects bad layout options instead of guessing", () => {
