@@ -268,6 +268,11 @@
 /* Banner with its own phone photo: swap pictures on narrow screens (also in the editor's phone preview). */
 .site .blk-banner .blk-phone { display: none; }
 @container (max-width: 47.99rem) { .site .blk-banner .blk-desk { display: none; } .site .blk-banner .blk-phone { display: block; } }
+/* Editor preview: its desktop frame can be narrower than 48rem, so follow the chosen device, not the width. */
+.site[data-device="desktop"] .blk-banner .blk-desk { display: block; }
+.site[data-device="desktop"] .blk-banner .blk-phone { display: none; }
+.site[data-device="phone"] .blk-banner .blk-desk { display: none; }
+.site[data-device="phone"] .blk-banner .blk-phone { display: block; }
 .site .blk-banner .blk-title { font-size: clamp(2.6rem, 9cqw, 7rem); line-height: .95; font-weight: 400; }
 .site .blk-quote { font-size: clamp(1.9rem, 5.2cqw, 3.6rem); line-height: 1.2; font-style: italic; }
 .site .blk-cta .btn-ghost { border-color: currentColor; }

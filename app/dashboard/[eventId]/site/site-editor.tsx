@@ -277,13 +277,13 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                 <div className="mx-auto truncate rounded-md bg-white px-3 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">🔒 {url}</div>
               </div>
               <div className="flex-1 overflow-y-auto overscroll-contain">
-                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="min(78vh, 820px)" />
+                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="min(78vh, 820px)" device="desktop" />
               </div>
             </div>
           ) : (
             <div className="mx-auto h-[760px] max-h-full w-[390px] max-w-full overflow-hidden rounded-[3rem] border-[10px] border-aubergine bg-aubergine shadow-2xl shadow-aubergine/30">
               <div className="h-full overflow-y-auto overscroll-contain rounded-[2.3rem] [scrollbar-width:none]">
-                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="740px" />
+                <SiteSections event={event} sessions={sessions} sections={visible} style={resolved} rsvp={null} invalidToken={false} preview vh="740px" device="phone" />
               </div>
             </div>
           )}

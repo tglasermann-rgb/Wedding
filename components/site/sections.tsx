@@ -329,12 +329,14 @@ function Section({ t, id, n, title, alt, children, wide }: { t: TemplateId; id: 
 }
 
 /* ---------------- Page ---------------- */
-export function SiteSections({ event, sessions, sections, style, rsvp, invalidToken, preview, vh, pass }: {
+export function SiteSections({ event, sessions, sections, style, rsvp, invalidToken, preview, vh, pass, device }: {
   event: SiteEvent; sessions: SessionRow[]; sections: SiteSection[]; style: ResolvedStyle; rsvp: RsvpData | null; invalidToken: boolean;
   /** Entry pass (QR + table) for a household with at least one "yes". */
   pass?: EntryPassData | null;
   /** Dashboard preview: placeholder RSVP card and a fixed "viewport" height for full-screen heroes. */
   preview?: boolean; vh?: string;
+  /** Editor preview frame being shown. It can be narrower than a real desktop window, so it picks the banner photo explicitly. */
+  device?: "desktop" | "phone";
 }) {
   const t = style.template.id;
   const names = (sections.find((s) => s.type === "hero") as HeroSection | undefined)?.title || event.hosts || event.title;
@@ -352,7 +354,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
 
   let alt = false, n = 0;
   return (
-    <div className="site min-h-screen" data-t={t} style={{ ...styleVars(style), ...(darkNav ? { "--nav-fg0": "#fff" } : {}), ...(vh ? { "--site-vh": vh } : {}) } as CSSProperties}>
+    <div className="site min-h-screen" data-t={t} data-device={device} style={{ ...styleVars(style), ...(darkNav ? { "--nav-fg0": "#fff" } : {}), ...(vh ? { "--site-vh": vh } : {}) } as CSSProperties}>
       <link rel="stylesheet" href={fontsHref(style.template.accentFont ? [style.headingFont, style.bodyFont, style.template.accentFont] : [style.headingFont, style.bodyFont])} precedence="site-fonts" />
       <nav className="site-nav" data-solid={coverPicture || undefined}>
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
