@@ -47,6 +47,9 @@
   }
 }
 
+/* Solid bar above a designed cover picture: page background and text colors, never over the picture. */
+.site-nav[data-solid] { margin-bottom: 0; background: var(--site-bg); color: var(--site-fg); box-shadow: 0 1px 0 var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+
 /* ---------- Motion ---------- */
 @keyframes site-up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes site-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -259,10 +262,9 @@
 .site .blk-banner[data-h="full"] { min-height: var(--site-vh); }
 .site .blk-banner[data-a="center"] { align-items: center; justify-content: center; text-align: center; }
 .site .blk-banner[data-a="bottom"] { align-items: flex-end; justify-content: center; text-align: center; }
-/* Image-only banner: the whole picture, as tall as its shape asks, never taller than the window. */
+/* Image-only banner: the whole picture across the full width, as tall as its shape asks (no crop, no borders). */
 .site .blk-banner-img { padding: 0; min-height: 0 !important; }
-.site .blk-banner-img .blk-banner-whole { position: relative; display: block; width: 100%; height: auto; max-height: var(--site-vh); object-fit: contain; }
-.site .blk-banner-img .blk-banner-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; filter: blur(40px) saturate(1.1); transform: scale(1.2); }
+.site .blk-banner-img .blk-banner-whole { position: relative; display: block; width: 100%; height: auto; }
 /* Banner with its own phone photo: swap pictures on narrow screens (also in the editor's phone preview). */
 .site .blk-banner .blk-phone { display: none; }
 @container (max-width: 47.99rem) { .site .blk-banner .blk-desk { display: none; } .site .blk-banner .blk-phone { display: block; } }

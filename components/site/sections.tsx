@@ -342,8 +342,11 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   const firstStart = sessions.find((s) => s.starts_at)?.starts_at ?? (event.date ? event.date + "T18:00:00" : null);
   const hasRsvp = sections.some((s) => s.type === "rsvp");
   const first = sections[0];
-  const darkNav = (!!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical" || t === "canvas"))
-    || (first?.type === "banner" && !!first.imageUrl);
+  // A page that opens with a picture-only banner (a designed cover): the menu gets its own bar above it
+  // instead of sitting on top of the picture.
+  const coverPicture = first?.type === "banner" && !!first.imageUrl && !first.title.trim() && !first.subtitle.trim() && !first.buttonLabel?.trim();
+  const darkNav = !coverPicture && ((!!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical" || t === "canvas"))
+    || (first?.type === "banner" && !!first.imageUrl));
   const links = menuLinks(sections);
   const rows = t === "editorial" || t === "minimal";
 
@@ -351,7 +354,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   return (
     <div className="site min-h-screen" data-t={t} style={{ ...styleVars(style), ...(darkNav ? { "--nav-fg0": "#fff" } : {}), ...(vh ? { "--site-vh": vh } : {}) } as CSSProperties}>
       <link rel="stylesheet" href={fontsHref(style.template.accentFont ? [style.headingFont, style.bodyFont, style.template.accentFont] : [style.headingFont, style.bodyFont])} precedence="site-fonts" />
-      <nav className="site-nav">
+      <nav className="site-nav" data-solid={coverPicture || undefined}>
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
           <a href="#top" className="h-font text-lg tracking-wide" aria-label={names}>{style.logoUrl ? <img src={style.logoUrl} alt="" className="logo h-10 w-auto" /> : monogram(names)}</a>
           <div className="hidden min-w-0 items-center gap-6 text-[.72rem] uppercase tracking-[.2em] @3xl:flex">
@@ -381,12 +384,9 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             return (
               <section key={s.id} id={s.id} className="blk-banner blk-banner-img" data-h={s.height}>
                 {phone ? <>
-                  <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill blk-desk" />
-                  <img src={phone} alt="" aria-hidden className="blk-banner-fill blk-phone" />
                   <img src={s.imageUrl} alt="" className="blk-banner-whole blk-desk" />
                   <img src={phone} alt="" className="blk-banner-whole blk-phone" />
                 </> : <>
-                  <img src={s.imageUrl} alt="" aria-hidden className="blk-banner-fill" />
                   <img src={s.imageUrl} alt="" className="blk-banner-whole" />
                 </>}
               </section>
