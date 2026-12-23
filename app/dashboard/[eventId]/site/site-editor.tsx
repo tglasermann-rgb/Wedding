@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { safeHref, SECTION_LABELS, videoEmbed, type SectionType, type SiteSection } from "@/lib/site/schema";
+import { defaultMenuLabel, inMenu, MAX_MENU_LINKS, NO_MENU, safeHref, SECTION_LABELS, videoEmbed, type SectionType, type SiteSection } from "@/lib/site/schema";
 import {
   BODY_FONTS, FONT_NAMES, FONTS, fontsHref, fontStack, resolveStyle, TEMPLATE_IDS, TEMPLATES,
   type FontName, type Palette, type SiteStyle, type Template, type TemplateId,
@@ -239,6 +239,7 @@ export function SiteEditor({ eventId, canEdit, event, sessions, initial }: {
                 onReorder={(sections) => update((st) => ({ ...st, sections }))}
                 onToggle={(id) => { const x = s.sections.find((y) => y.id === id)!; patch(id, { hidden: !x.hidden }); }}
                 onDelete={(id) => update((st) => ({ ...st, sections: st.sections.filter((x) => x.id !== id) }))}
+                onPatch={patch}
                 render={(sec) => <SectionFields sec={sec} patch={(p) => patch(sec.id, p)} upload={upload} palette={s.style.palette} anchors={anchors.filter((a) => a.href !== `#${sec.id}`)} />}
               />
               </div>
@@ -489,8 +490,23 @@ function ImageDrop({ url, upload, onChange, contain, tall }: { url: string; uplo
   );
 }
 
-function SectionList({ sections, open, setOpen, onReorder, onToggle, onDelete, render }: {
-  sections: SiteSection[]; open: string | null; setOpen: (id: string | null) => void;
+/** Whether a block is a link in the site's top menu, and under which name. */
+function MenuFields({ sec, patch }: { sec: SiteSection; patch: (p: Partial<SiteSection>) => void }) {
+  const on = inMenu(sec);
+  return (
+    <div className="space-y-1.5 rounded-xl bg-stone-50 p-2">
+      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-600">
+        <input type="checkbox" checked={on} onChange={(e) => patch({ inMenu: e.target.checked })} className="accent-[#f29e38]" />
+        Show in the top menu
+      </label>
+      {on && <Input value={sec.menuLabel ?? ""} maxLength={40} placeholder={defaultMenuLabel(sec)} onChange={(e) => patch({ menuLabel: e.target.value })} />}
+      {on && <p className="text-[11px] text-stone-400">Name in the menu. Leave empty to use the title. The menu shows the first {MAX_MENU_LINKS}.</p>}
+    </div>
+  );
+}
+
+function SectionList({ sections, open, setOpen, onReorder, onToggle, onDelete, onPatch, render }: {
+  sections: SiteSection[]; open: string | null; setOpen: (id: string | null) => void; onPatch: (id: string, p: Partial<SiteSection>) => void;
   onReorder: (s: SiteSection[]) => void; onToggle: (id: string) => void; onDelete: (id: string) => void; render: (s: SiteSection) => ReactNode;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
@@ -520,6 +536,7 @@ function SectionList({ sections, open, setOpen, onReorder, onToggle, onDelete, r
             {isOpen && (
               <div className="space-y-3 border-t border-stone-100 px-3 pb-3 pt-3">
                 {render(sec)}
+                {!NO_MENU.includes(sec.type) && !sec.hidden && <MenuFields sec={sec} patch={(p) => onPatch(sec.id, p)} />}
                 {sec.type !== "hero" && <button type="button" onClick={() => onDelete(sec.id)} className="text-xs text-red-600 hover:underline">Delete section</button>}
               </div>
             )}

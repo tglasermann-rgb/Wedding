@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSections, safeHref, videoEmbed } from "@/lib/site/schema";
+import { MAX_MENU_LINKS, menuLinks, parseSections, safeHref, videoEmbed } from "@/lib/site/schema";
 import { resolveStyle, TEMPLATES } from "@/lib/site/templates";
 
 describe("free layout blocks", () => {
@@ -71,5 +71,40 @@ describe("more blocks", () => {
     expect(videoEmbed("http://youtu.be/dQw4w9WgXcQ")).toBeNull();
     expect(videoEmbed("https://evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
     expect(videoEmbed("javascript:alert(1)")).toBeNull();
+  });
+});
+
+describe("top menu", () => {
+  it("lists titled blocks, free blocks included, in page order", () => {
+    const links = menuLinks(parseSections([
+      { id: "h", type: "hero", title: "A & B" },
+      { id: "s", type: "split", title: "Bienvenidos a Bogotá!" },
+      { id: "b", type: "banner", title: "We're getting\nmarried" },
+      { id: "q", type: "quote", text: "Love" },
+      { id: "c", type: "cards", title: "Things to do" },
+      { id: "r", type: "rsvp", title: "RSVP" },
+    ]));
+    expect(links).toEqual([
+      { id: "s", label: "Bienvenidos a Bogotá!" },
+      { id: "b", label: "We're getting" },
+      { id: "c", label: "Things to do" },
+    ]);
+  });
+
+  it("follows the couple's choice and menu name", () => {
+    const links = menuLinks(parseSections([
+      { id: "s", type: "split", title: "Bienvenidos a Bogotá!", menuLabel: "Welcome" },
+      { id: "b", type: "banner", title: "Hi", inMenu: false },
+      { id: "p", type: "photos", inMenu: true },
+      { id: "q", type: "quote", text: "x", inMenu: true, menuLabel: "Us" },
+      { id: "x", type: "text", title: "Hidden", hidden: true },
+      { id: "r", type: "rsvp", title: "RSVP", inMenu: true },
+    ]));
+    expect(links).toEqual([{ id: "s", label: "Welcome" }, { id: "p", label: "Photo row" }, { id: "q", label: "Us" }]);
+  });
+
+  it("keeps the menu short", () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, type: "text", title: `T${i}` }));
+    expect(menuLinks(parseSections(many))).toHaveLength(MAX_MENU_LINKS);
   });
 });

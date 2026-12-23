@@ -1,10 +1,11 @@
 import Link from "next/link";
 import "./site.css";
 import type { CSSProperties, ReactNode } from "react";
-import { safeHref, safeUrl, videoEmbed, type SiteSection } from "@/lib/site/schema";
+import { menuLinks, safeHref, safeUrl, videoEmbed, type SiteSection } from "@/lib/site/schema";
 import { fontsHref, onColor, styleVars, type ResolvedStyle, type TemplateId } from "@/lib/site/templates";
 import type { RsvpStatus, SessionRow } from "@/lib/types";
 import { Countdown } from "./countdown";
+import { MobileMenu } from "./mobile-menu";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
 import { EntryPass, type EntryPassData } from "./entry-pass";
@@ -25,13 +26,6 @@ export interface RsvpData {
   answers: Record<string, string>;
 }
 
-const navLabel = (s: SiteSection) => {
-  switch (s.type) {
-    case "text": case "schedule": case "gifts": case "gallery": case "faq": case "travel": return s.title;
-    case "cards": case "story": return s.title || null;
-    default: return null;
-  }
-};
 
 /* ---------------- Ornaments ---------------- */
 function Sprig({ className = "", flip }: { className?: string; flip?: boolean }) {
@@ -339,7 +333,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   const first = sections[0];
   const darkNav = (!!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical" || t === "canvas"))
     || (first?.type === "banner" && !!first.imageUrl);
-  const links = sections.map((s) => [s.id, navLabel(s)] as const).filter((x): x is [string, string] => !!x[1]).slice(0, 5);
+  const links = menuLinks(sections);
   const rows = t === "editorial" || t === "minimal";
 
   let alt = false, n = 0;
@@ -349,10 +343,13 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
       <nav className="site-nav">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
           <a href="#top" className="h-font text-lg tracking-wide" aria-label={names}>{style.logoUrl ? <img src={style.logoUrl} alt="" className="logo h-10 w-auto" /> : monogram(names)}</a>
-          <div className="hidden items-center gap-7 text-[.72rem] uppercase tracking-[.22em] @3xl:flex">
-            {links.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
+          <div className="hidden min-w-0 items-center gap-6 text-[.72rem] uppercase tracking-[.2em] @3xl:flex">
+            {links.map((l) => <a key={l.id} href={`#${l.id}`} className="whitespace-nowrap">{l.label}</a>)}
           </div>
-          {hasRsvp && <a href="#rsvp" className="text-[.72rem] font-medium uppercase tracking-[.22em] underline decoration-[var(--site-accent)] decoration-2">RSVP</a>}
+          <div className="flex items-center gap-5">
+            {hasRsvp && <a href="#rsvp" className="text-[.72rem] font-medium uppercase tracking-[.22em] underline decoration-[var(--site-accent)] decoration-2">RSVP</a>}
+            {links.length > 0 && <MobileMenu links={links} />}
+          </div>
         </div>
       </nav>
       <div id="top" />
