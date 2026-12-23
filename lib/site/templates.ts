@@ -49,7 +49,11 @@ export const FONT_NAMES = Object.keys(FONTS) as FontName[];
 export const BODY_FONTS = FONT_NAMES.filter((f) => FONTS[f].kind === "sans" || FONTS[f].kind === "serif");
 
 const fallback = (f: FontName) => (FONTS[f].kind === "sans" ? "system-ui, sans-serif" : FONTS[f].kind === "script" ? "cursive" : "Georgia, serif");
-export const fontStack = (f: FontName) => `'${f}', ${fallback(f)}`;
+/** Fonts whose "&" we replace with our own glyph (an @font-face in app/globals.css limited to U+0026). */
+const AMPERSAND_OVERRIDE: Partial<Record<FontName, string>> = { "EB Garamond": "EB Garamond Ampersand" };
+/** The font's CSS family name(s), without generic fallbacks. */
+export const fontFamilies = (f: FontName) => (AMPERSAND_OVERRIDE[f] ? `'${AMPERSAND_OVERRIDE[f]}', '${f}'` : `'${f}'`);
+export const fontStack = (f: FontName) => `${fontFamilies(f)}, ${fallback(f)}`;
 export const fontsHref = (fonts: FontName[]) =>
   `https://fonts.googleapis.com/css2?${[...new Set(fonts)].map((f) => `family=${FONTS[f].spec}`).join("&")}&display=swap`;
 

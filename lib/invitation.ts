@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { EventType } from "./types";
-import type { FontName } from "./site/templates";
+import { fontFamilies, type FontName } from "./site/templates";
 
 /** Envelope paper colors. `ink` is the handwriting color on that paper. */
 export const ENVELOPES = {
@@ -172,12 +172,12 @@ export function cardVars(inv: ResolvedInvitation): Record<string, string> {
     "--card-ink": dark ? "#f4eee2" : "#2a2622",
     "--card-accent": inv.accentColor,
     "--card-on-accent": lum(inv.accentColor) > 0.45 ? "#1a1a1a" : "#ffffff",
-    "--card-heading": `'${d.heading}', ${d.script ? "cursive" : "Georgia, serif"}`,
-    "--card-names": `'${names}', ${namesScript ? "cursive" : "Georgia, serif"}`,
-    "--env-font": `'${inv.envelopeFont}', ${SCRIPT_FONTS.includes(inv.envelopeFont) ? "cursive" : "Georgia, serif"}`,
-    "--card-body": `'${d.body}', Georgia, serif`,
+    "--card-heading": `${fontFamilies(d.heading)}, ${d.script ? "cursive" : "Georgia, serif"}`,
+    "--card-names": `${fontFamilies(names)}, ${namesScript ? "cursive" : "Georgia, serif"}`,
+    "--env-font": `${fontFamilies(inv.envelopeFont)}, ${SCRIPT_FONTS.includes(inv.envelopeFont) ? "cursive" : "Georgia, serif"}`,
+    "--card-body": `${fontFamilies(d.body)}, Georgia, serif`,
     // Script fonts are for names only; dates use the body font.
-    "--card-date": d.script ? `'${d.body}', Georgia, serif` : `'${d.heading}', Georgia, serif`,
+    "--card-date": d.script ? `${fontFamilies(d.body)}, Georgia, serif` : `${fontFamilies(d.heading)}, Georgia, serif`,
     "--page-bg": dark ? `color-mix(in srgb, ${inv.cardColor} 75%, #000)` : `color-mix(in srgb, ${inv.cardColor} 82%, ${inv.accentColor})`,
   };
 }
