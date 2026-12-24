@@ -1,4 +1,5 @@
 import { requireEvent } from "@/lib/auth";
+import { invitationDates } from "@/lib/invitation-dates";
 import { loadSessions } from "@/lib/data";
 import { env } from "@/lib/env";
 import { AVAILABLE_VARS } from "@/lib/messaging/render-template";
@@ -38,7 +39,8 @@ export default async function MessagesPage({ params, searchParams }: { params: P
     household: hh?.name ?? "The Ruiz family",
     event_title: event.title,
     hosts: event.hosts ?? event.title,
-    event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString("en-US", { dateStyle: "long" }) : "",
+    // The preview shows the whole celebration; each invitation gets the dates of its own events.
+    event_date: invitationDates(event, sessions).short,
     rsvp_link: `${app}/${event.slug}?i=${hh?.token ?? "…"}`,
     site_link: `${app}/${event.slug}`,
     invite_link: `${app}/${event.slug}/invite?i=${hh?.token ?? "…"}`,

@@ -28,10 +28,12 @@ export async function buildTestEmail(
     : { data: null };
 
   const app = env.appUrl();
+  const d = await loadInvitation(sb, { eventId: event.id }, hh?.token);
+  if (!d) return { ok: false, message: "Event not found." };
   const vars = {
     first_name: g?.first_name, last_name: g?.last_name, household: hh?.name,
     event_title: event.title, hosts: event.hosts ?? event.title,
-    event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString(event.locale, { dateStyle: "long" }) : "",
+    event_date: d.eventDate,
     rsvp_link: hh ? rsvpLink(app, event.slug, hh.token) : `${app}/${event.slug}`,
     site_link: `${app}/${event.slug}`,
     invite_link: `${app}/${event.slug}/invite${hh ? `?i=${hh.token}` : ""}`,
@@ -43,8 +45,6 @@ export async function buildTestEmail(
 
   let html: string;
   if (p.layout === "envelope") {
-    const d = await loadInvitation(sb, { eventId: event.id }, hh?.token);
-    if (!d) return { ok: false, message: "Event not found." };
     html = buildEnvelopeEmailHtml({
       hosts: d.data.hosts, envelopeUrl: envelopeImageUrl(event.slug, hh?.token ?? null, invHash(d.inv), true), inviteUrl: vars.invite_link,
       dateText: d.data.dateText, venue: d.data.venue, message: body, ...emailColors(d.inv), trackClick: same, pixelUrl,

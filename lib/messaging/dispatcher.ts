@@ -63,7 +63,8 @@ async function varsFor(sb: SupabaseClient, m: MessageRow, event: EventRow): Prom
   return {
     first_name: g?.first_name, last_name: g?.last_name, household: hh?.name,
     event_title: event.title, hosts: event.hosts ?? event.title,
-    event_date: event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString(event.locale, { dateStyle: "long" }) : "",
+    // The dates of this invitation's own events (one day, or first to last), as on its envelope and card.
+    event_date: (await invitationFor(sb, event.id, hh?.token ?? null))?.eventDate ?? "",
     rsvp_link: hh ? rsvpLink(app, event.slug, hh.token) : `${app}/${event.slug}`,
     site_link: `${app}/${event.slug}`,
     invite_link: `${app}/${event.slug}/invite${hh ? `?i=${hh.token}` : ""}`,

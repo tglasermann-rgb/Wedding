@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireEvent } from "@/lib/auth";
-import { loadGuests, rsvpLink } from "@/lib/data";
+import { loadGuests, loadSessions, rsvpLink } from "@/lib/data";
+import { invitationDates } from "@/lib/invitation-dates";
+import { sessionsForGuests } from "@/lib/sessions";
 import { env } from "@/lib/env";
 import { renderTemplate } from "@/lib/messaging/render-template";
 import { presetLayout } from "@/lib/messaging/presets";
@@ -108,12 +110,14 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
     const { supabase, event } = await requireEvent(eventId, { edit: true, area: "messages" });
     const body = String(fd.get("body") ?? "").trim();
     if (!body) return { ok: false, message: "Write a message first." };
-    const guests = await loadGuests(supabase, eventId);
+    const [guests, sessions] = await Promise.all([loadGuests(supabase, eventId), loadSessions(supabase, eventId)]);
     const { recipients } = resolveAudience(guests, audienceFrom(fd), "whatsapp");
+    // {{event_date}} is each invitation's own: its one day, or its first to last event.
+    const dateFor = (householdId: string) =>
+      invitationDates(event, sessionsForGuests(sessions, guests.filter((x) => x.household_id === householdId))).short;
     const { data: prior } = await supabase
       .from("messages").select("guest_id,sent_at,body").eq("event_id", eventId).eq("channel", "whatsapp").eq("provider_message_id", "manual");
     const app = env.appUrl();
-    const date = event.event_date ? new Date(event.event_date + "T12:00:00").toLocaleDateString(event.locale || "en-US", { dateStyle: "long" }) : "";
     const seen = new Set<string>();
     const rows: ManualRow[] = [];
     for (const { guest: g, to } of recipients) {
@@ -123,7 +127,7 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
       seen.add(key);
       const text = renderTemplate(body, {
         first_name: g.first_name, last_name: g.last_name, household: g.household?.name,
-        event_title: event.title, hosts: event.hosts ?? event.title, event_date: date,
+        event_title: event.title, hosts: event.hosts ?? event.title, event_date: dateFor(g.household_id),
         rsvp_link: g.household?.token ? rsvpLink(app, event.slug, g.household.token) : `${app}/${event.slug}`,
         site_link: `${app}/${event.slug}`,
         invite_link: `${app}/${event.slug}/invite${g.household?.token ? `?i=${g.household.token}` : ""}`,
