@@ -14,19 +14,20 @@ import { cancelCampaign, createAutomation, createCampaign, deleteTemplate, retry
 export default async function MessagesPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ status?: string; channel?: string; show?: string }> }) {
   const { eventId } = await params;
   const filter = await searchParams;
-  const { supabase, canEdit, event } = await requireEvent(eventId, { area: "messages" });
+  const { supabase, canEdit, event, user } = await requireEvent(eventId, { area: "messages" });
   const shown = Math.min(Math.max(Number(filter.show) || 25, 25), 500);
   let mq = supabase.from("messages")
     .select("id,channel,to_address,status,error,queued_at,sent_at,delivered_at,opened_at,clicked_at,replied_at,guest:guests(first_name,last_name),campaign:campaigns(name),automation:automations(name)")
     .eq("event_id", eventId).order("queued_at", { ascending: false }).limit(shown + 1);
   if (filter.status) mq = mq.eq("status", filter.status);
   if (filter.channel) mq = mq.eq("channel", filter.channel);
-  const [sessions, { data: templates }, { data: campaigns }, { data: automations }, { data: messages }] = await Promise.all([
+  const [sessions, { data: templates }, { data: campaigns }, { data: automations }, { data: messages }, { data: households }] = await Promise.all([
     loadSessions(supabase, eventId),
     supabase.from("message_templates").select("*").eq("event_id", eventId).order("created_at"),
     supabase.from("campaigns").select("*, template:message_templates(name,channel)").eq("event_id", eventId).order("created_at", { ascending: false }),
     supabase.from("automations").select("*, template:message_templates(name,channel)").eq("event_id", eventId).order("days_before", { ascending: false }),
     mq,
+    supabase.from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(2000),
   ]);
   const { data: sampleGuest } = await supabase.from("guests").select("first_name,last_name,household:households(name,token)").eq("event_id", eventId).eq("is_child", false).order("created_at").limit(1).maybeSingle();
   const hh = sampleGuest?.household as unknown as { name: string; token: string } | null;
@@ -62,7 +63,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         </div>
       </header>
 
-      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} />}
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} myEmail={user.email ?? ""} invitations={(households ?? []).map((h) => ({ token: h.token, name: h.name }))} />}
 
       {canEdit && (
         <details className="group rounded-3xl border border-stone-200 bg-white">

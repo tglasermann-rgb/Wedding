@@ -5,6 +5,8 @@ import { requireEvent } from "@/lib/auth";
 import { loadGuests, rsvpLink } from "@/lib/data";
 import { env } from "@/lib/env";
 import { renderTemplate } from "@/lib/messaging/render-template";
+import { presetLayout } from "@/lib/messaging/presets";
+import { buildTestEmail } from "@/lib/messaging/test-email";
 import { waNumber } from "@/lib/messaging/wa-link";
 import { audienceSchema, resolveAudience } from "@/lib/messaging/audience";
 import type { ActionState } from "@/components/action-form";
@@ -52,7 +54,7 @@ export async function sendComposed(eventId: string, state: ActionState, fd: Form
       wa_template_name: p.channel === "whatsapp" ? p.wa_template_name || "event_invitation" : null,
       wa_language: "en_US",
       // Invitations and save-the-dates arrive as the sealed envelope with the guest's name.
-      layout: p.channel === "email" && ["invite", "save"].includes(String(fd.get("preset_id"))) ? "envelope" : "letter",
+      layout: p.channel === "email" ? presetLayout(String(fd.get("preset_id"))) : "letter",
     }).select("id").single();
     if (error) throw error;
     fd.set("templateId", tpl.id);
@@ -63,6 +65,29 @@ export async function sendComposed(eventId: string, state: ActionState, fd: Form
   } catch (e) {
     const msg = e instanceof z.ZodError ? e.issues[0].message : (e as Error).message;
     return { ok: false, message: msg };
+  }
+}
+
+/**
+ * Emails the message being written (subject and words as they are now, not saved) to the address the
+ * host types, exactly as the chosen invitation would get it, marked “[Test]”. No guest gets anything
+ * and it uses no message credits.
+ */
+export async function sendComposedTest(eventId: string, p: { to: string; token?: string; presetId: string; subject: string; body: string }): Promise<{ ok: boolean; message: string }> {
+  try {
+    const { supabase, event } = await requireEvent(eventId, { edit: true, area: "messages" });
+    const dest = p.to.trim();
+    if (!z.email().safeParse(dest).success) return { ok: false, message: `“${dest}” doesn't look like an email address.` };
+    if (!p.body.trim()) return { ok: false, message: "Write a message first." };
+    if (!env.sender()) return { ok: false, message: "Email isn't connected yet, so the test can't be sent." };
+    const t = await buildTestEmail(supabase, event, { subject: p.subject.slice(0, 200), body: p.body.slice(0, 4000), layout: presetLayout(p.presetId), token: p.token || undefined });
+    if (!t.ok) return t;
+    const { emailProvider } = await import("@/lib/messaging/dispatcher");
+    const r = await emailProvider().send({ to: dest, subject: t.subject, html: t.html, text: t.text });
+    const as = t.household ? ` as “${t.household}” would get it` : "";
+    return r.ok ? { ok: true, message: `Test sent to ${dest}${as}. Check your inbox (and spam).` } : { ok: false, message: `Couldn't send: ${r.error}` };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
   }
 }
 
