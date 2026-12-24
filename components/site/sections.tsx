@@ -346,7 +346,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
   const first = sections[0];
   // A page that opens with a picture-only banner (a designed cover): the menu gets its own bar above it
   // instead of sitting on top of the picture.
-  const coverPicture = first?.type === "banner" && !!first.imageUrl && !first.title.trim() && !first.subtitle.trim() && !first.buttonLabel?.trim();
+  const coverPicture = first?.type === "banner" && !!first.imageUrl && !first.title.trim() && !first.subtitle.trim() && !first.buttonLabel?.trim() && !first.button2Label?.trim();
   const darkNav = !coverPicture && ((!!hero?.imageUrl && (t === "editorial" || t === "golden" || t === "tropical" || t === "canvas"))
     || (first?.type === "banner" && !!first.imageUrl));
   const links = menuLinks(sections);
@@ -380,7 +380,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
           const img = !!s.imageUrl;
           const phone = img ? s.mobileImageUrl : "";
           if (!img && !s.title.trim() && !s.subtitle.trim()) return null;
-          if (img && !s.title.trim() && !s.subtitle.trim() && !s.buttonLabel?.trim()) {
+          if (img && !s.title.trim() && !s.subtitle.trim() && !s.buttonLabel?.trim() && !s.button2Label?.trim()) {
             // Photo with no text of its own: often a designed cover with names and date baked in,
             // so show the whole picture instead of cropping it to the window's shape.
             return (
@@ -405,7 +405,10 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
               <div className="rv relative mx-auto max-w-4xl">
                 {s.subtitle && <p className="eyebrow mb-5">{s.subtitle}</p>}
                 {s.title && <h2 className="h-font blk-title whitespace-pre-line">{s.title}</h2>}
-                {s.buttonLabel && <div className="mt-10"><BlockButton label={s.buttonLabel} url={s.buttonUrl} color={s.buttonColor} fill={s.buttonFill} ghost={img} /></div>}
+                {(s.buttonLabel || s.button2Label) && <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+                  <BlockButton label={s.buttonLabel} url={s.buttonUrl} color={s.buttonColor} fill={s.buttonFill} ghost={img} />
+                  <BlockButton label={s.button2Label} url={s.button2Url} color={s.buttonColor} fill={s.buttonFill} ghost={img} />
+                </div>}
               </div>
             </section>
           );

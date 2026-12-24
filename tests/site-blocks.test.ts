@@ -67,6 +67,15 @@ describe("more blocks", () => {
     expect(out.map((s) => "buttonFill" in s && s.buttonFill)).toEqual(["#1f4d3a", "transparent", ""]);
   });
 
+  it("a wide banner can carry a second button, empty by default", () => {
+    const [plain, two] = parseSections([
+      { id: "a", type: "banner", imageUrl: "https://x/a.jpg" },
+      { id: "b", type: "banner", imageUrl: "https://x/b.jpg", buttonLabel: "Registry", buttonUrl: "https://a.example", button2Label: "Honeymoon", button2Url: "https://b.example" },
+    ]);
+    expect(plain).toMatchObject({ button2Label: "", button2Url: "" });
+    expect(two).toMatchObject({ buttonUrl: "https://a.example", button2Label: "Honeymoon", button2Url: "https://b.example" });
+  });
+
   it("caps cards at six", () => {
     expect(parseSections([{ id: "c", type: "cards", items: Array(7).fill({ title: "x" }) }])).toEqual([]);
   });

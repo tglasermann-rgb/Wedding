@@ -45,6 +45,9 @@ export const sectionSchema = z.discriminatedUnion("type", [
     /** How much the photo is darkened behind the words, 0–80 (%). */
     shade: z.number().int().min(0).max(80).default(30),
     ...buttonFields,
+    /** Optional second button next to the first (e.g. two gift registries); it uses the first button's colors. */
+    button2Label: z.string().max(80).default(""),
+    button2Url: z.string().max(2000).default(""),
   }),
   z.object({ ...base, type: z.literal("hero"), title: z.string(), subtitle: z.string().default(""), imageUrl: z.string().default("") }),
   /** One big sentence in the heading font, e.g. a quote or a line about the couple. */

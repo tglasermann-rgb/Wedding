@@ -16,7 +16,7 @@ type State = { templateId: TemplateId; published: boolean; sections: SiteSection
 
 const NEW: Record<SectionType, () => SiteSection> = {
   hero: () => ({ id: crypto.randomUUID(), type: "hero", title: "", subtitle: "", imageUrl: "" }),
-  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", mobileImageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "", buttonColor: "", buttonFill: "" }),
+  banner: () => ({ id: crypto.randomUUID(), type: "banner", imageUrl: "", mobileImageUrl: "", title: "", subtitle: "", height: "tall", align: "center", shade: 30, buttonLabel: "", buttonUrl: "", buttonColor: "", buttonFill: "", button2Label: "", button2Url: "" }),
   quote: () => ({ id: crypto.randomUUID(), type: "quote", text: "", author: "" }),
   photos: () => ({ id: crypto.randomUUID(), type: "photos", images: [], shape: "portrait", wide: false }),
   cta: () => ({ id: crypto.randomUUID(), type: "cta", title: "", text: "", tone: "accent", buttonLabel: "RSVP", buttonUrl: "#rsvp", buttonColor: "", buttonFill: "" }),
@@ -639,15 +639,15 @@ function ButtonColor({ label, auto, value, palette, clear, onPick }: { label: st
 }
 
 /** Button text plus where it goes: a block on this page or any web link. */
-function ButtonFields({ label, url, color, fill, onPhoto, palette, anchors, onChange }: { label: string; url: string; color: string; fill: string; onPhoto?: boolean; palette: Palette; anchors: { href: string; label: string }[]; onChange: (p: { buttonLabel?: string; buttonUrl?: string; buttonColor?: string; buttonFill?: string }) => void }) {
+function ButtonFields({ label, url, color, fill, onPhoto, palette, anchors, onChange, title = "Button", placeholder = "Events, RSVP, Our story…", noColors }: { label: string; url: string; color: string; fill: string; onPhoto?: boolean; palette: Palette; anchors: { href: string; label: string }[]; onChange: (p: { buttonLabel?: string; buttonUrl?: string; buttonColor?: string; buttonFill?: string }) => void; title?: string; placeholder?: string; noColors?: boolean }) {
   const onPage = anchors.some((a) => a.href === url);
   const [custom, setCustom] = useState(!!url && !onPage);
   const bad = custom && !!url.trim() && !safeHref(url);
   return (
     <div className="space-y-1.5 rounded-xl bg-stone-50 p-2">
-      <L label="Button (leave empty for none)"><Input value={label} placeholder="Events, RSVP, Our story…" onChange={(e) => onChange({ buttonLabel: e.target.value })} /></L>
+      <L label={`${title} (leave empty for none)`}><Input value={label} placeholder={placeholder} onChange={(e) => onChange({ buttonLabel: e.target.value })} /></L>
       {label.trim() && <>
-        <L label="Button goes to">
+        <L label={`${title} goes to`}>
           <select className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm" value={custom ? "__custom" : url}
             onChange={(e) => { if (e.target.value === "__custom") { setCustom(true); onChange({ buttonUrl: "" }); } else { setCustom(false); onChange({ buttonUrl: e.target.value }); } }}>
             <option value="">Choose…</option>
@@ -657,8 +657,10 @@ function ButtonFields({ label, url, color, fill, onPhoto, palette, anchors, onCh
         </L>
         {custom && <Input value={url} placeholder="https://…" onChange={(e) => onChange({ buttonUrl: e.target.value })} />}
         {bad && <p className="text-[11px] text-red-600">Paste the full link, starting with https://</p>}
-        <ButtonColor label="Button letters & border" auto={onPhoto && !fill.startsWith("#") ? "Automatic (white)" : "Automatic"} value={color} palette={palette} onPick={(c) => onChange({ buttonColor: c })} />
-        <ButtonColor label="Button fill" auto="Automatic" clear value={fill} palette={palette} onPick={(c) => onChange({ buttonFill: c })} />
+        {noColors ? <p className="text-[11px] text-stone-500">Uses the same colors as the first button.</p> : <>
+          <ButtonColor label="Button letters & border" auto={onPhoto && !fill.startsWith("#") ? "Automatic (white)" : "Automatic"} value={color} palette={palette} onPick={(c) => onChange({ buttonColor: c })} />
+          <ButtonColor label="Button fill" auto="Automatic" clear value={fill} palette={palette} onPick={(c) => onChange({ buttonFill: c })} />
+        </>}
       </>}
     </div>
   );
@@ -744,12 +746,14 @@ function SectionFields({ sec, patch, upload, anchors, palette }: { sec: SiteSect
     <L label="Words on the photo"><Choice value={sec.align} options={[["center", "Middle"], ["bottom", "Bottom"]]} onPick={(align) => patch({ align })} /></L>
     <L label="Big text (optional)"><Textarea rows={2} value={sec.title} placeholder="We're getting married" onChange={(e) => patch({ title: e.target.value })} /></L>
     <L label="Small line above (optional)"><Input value={sec.subtitle} onChange={(e) => patch({ subtitle: e.target.value })} /></L>
-    {sec.imageUrl && (sec.title || sec.subtitle || sec.buttonLabel) && (
+    {sec.imageUrl && (sec.title || sec.subtitle || sec.buttonLabel || sec.button2Label) && (
       <label className="block text-xs text-stone-500">Photo darkness · {sec.shade}%
         <input type="range" min={0} max={80} value={sec.shade} onChange={(e) => patch({ shade: Number(e.target.value) })} className="mt-1 w-full accent-[#f29e38]" />
       </label>
     )}
     <ButtonFields label={sec.buttonLabel} url={sec.buttonUrl} color={sec.buttonColor} fill={sec.buttonFill} onPhoto={buttonOnPhoto(sec)} palette={palette} anchors={anchors} onChange={patch} />
+    <ButtonFields title="Second button" placeholder="Registry, Honeymoon fund…" noColors label={sec.button2Label} url={sec.button2Url} color={sec.buttonColor} fill={sec.buttonFill} palette={palette} anchors={anchors}
+      onChange={(p) => patch({ ...(p.buttonLabel !== undefined && { button2Label: p.buttonLabel }), ...(p.buttonUrl !== undefined && { button2Url: p.buttonUrl }) })} />
   </>;
   return <>
     {"title" in sec && <L label={sec.type === "hero" ? "Names" : "Title"}><Input value={sec.title} placeholder={sec.type === "hero" ? "Ana & Leo" : ""} onChange={(e) => patch({ title: e.target.value })} /></L>}
