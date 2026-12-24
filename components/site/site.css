@@ -151,6 +151,8 @@
 .site details summary::after { content: "+"; font-size: 1.5rem; line-height: 1; color: var(--site-accent); transition: transform .3s; }
 .site details[open] summary::after { transform: rotate(45deg); }
 .site details p { padding-bottom: 1.25rem; opacity: .8; line-height: 1.7; }
+.site details ul { list-style: disc; padding: 0 0 1.25rem 1.25rem; opacity: .8; line-height: 1.7; }
+.site details li::marker { color: var(--site-accent); }
 
 /* ---------- Lightbox ---------- */
 .site-lightbox { position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / .92); display: grid; place-items: center; animation: site-fade .25s ease both; }

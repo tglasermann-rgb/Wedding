@@ -8,6 +8,7 @@ import { Countdown } from "./countdown";
 import { MobileMenu } from "./mobile-menu";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
+import { textBlocks } from "@/lib/site/rich-text";
 import { EntryPass, type EntryPassData } from "./entry-pass";
 import { fmtDate, HeroLogo, monogram, splitNames, type HeroProps, type HeroSection, type SiteEvent } from "./kit";
 import { BohoHero, GinkgoHero, RivieraHero, RomanticHero, TropicalHero, VintageHero, roman } from "./heroes";
@@ -620,7 +621,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             return s.items.length ? (
               <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt}>
                 <div className="border-t" style={{ borderColor: "var(--line)" }}>
-                  {s.items.map((f, i) => <details key={i}><summary className="h-font">{f.q}</summary><p>{f.a}</p></details>)}
+                  {s.items.map((f, i) => <details key={i}><summary className="h-font">{f.q}</summary><RichText text={f.a} /></details>)}
                 </div>
               </Section>
             ) : null;
@@ -652,6 +653,17 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         <p className="mt-8 text-[.7rem] uppercase tracking-[.25em] opacity-40">Made with Celebrate</p>
         <p className="mt-2 text-[.7rem] opacity-40"><Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link></p>
       </footer>
+    </div>
+  );
+}
+
+/** Plain text with "- " lines shown as a bulleted list. */
+function RichText({ text }: { text: string }) {
+  return (
+    <div className="rich">
+      {textBlocks(text).map((b, i) => (b.kind === "ul"
+        ? <ul key={i}>{b.items.map((it, j) => <li key={j}>{it}</li>)}</ul>
+        : <p key={i} className="whitespace-pre-line">{b.text}</p>))}
     </div>
   );
 }
