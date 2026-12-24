@@ -32,6 +32,23 @@ export function buildEmailHtml(opts: {
 </td></tr></table><img src="${esc(opts.pixelUrl)}" width="1" height="1" alt="" style="display:none"></body></html>`;
 }
 
+/**
+ * The host's words as shown under the envelope. Links are dropped (the envelope and the button are the link),
+ * and so is a line left with only its label, like "Open your invitation:".
+ */
+export function envelopeMessageText(message: string) {
+  return message
+    .split("\n")
+    .flatMap((line) => {
+      if (!/https?:\/\//.test(line)) return [line];
+      const rest = line.replace(/https?:\/\/\S+/g, "").replace(/[ \t]+/g, " ").trim();
+      return rest === "" || /[:：\-–—→👉]\s*$/u.test(rest) ? [] : [rest];
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** Invitation email: the sealed envelope with the guest's name, linking to the animated invitation page. */
 export function buildEnvelopeEmailHtml(opts: {
   hosts: string; envelopeUrl: string; inviteUrl: string; dateText: string; venue: string; message: string;
@@ -39,8 +56,9 @@ export function buildEnvelopeEmailHtml(opts: {
   trackClick: (url: string) => string; pixelUrl: string; unsubscribeUrl?: string;
 }) {
   const link = esc(opts.trackClick(opts.inviteUrl));
-  const msg = opts.message.trim()
-    ? `<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:${opts.fg};opacity:.85">${esc(opts.message.trim()).replace(/https?:\/\/[^\s<]+/g, "").replace(/\n/g, "<br>")}</p>`
+  const text = envelopeMessageText(opts.message);
+  const msg = text
+    ? `<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:${opts.fg};opacity:.85">${esc(text).replace(/\n/g, "<br>")}</p>`
     : "";
   const details = [opts.dateText, opts.venue].filter(Boolean).map(esc).join(" &middot; ");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:${opts.bg};font-family:Georgia,'Times New Roman',serif;color:${opts.fg}">
