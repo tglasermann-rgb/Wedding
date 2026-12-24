@@ -8,6 +8,7 @@ import { Countdown } from "./countdown";
 import { MobileMenu } from "./mobile-menu";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
+import { RsvpSaved } from "./rsvp-saved";
 import { textBlocks } from "@/lib/site/rich-text";
 import { EntryPass, type EntryPassData } from "./entry-pass";
 import { fmtDate, HeroLogo, monogram, splitNames, type HeroProps, type HeroSection, type SiteEvent } from "./kit";
@@ -373,6 +374,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
         </div>
       </nav>
       <div id="top" />
+      {rsvp && !preview && <RsvpSaved deadline={event.rsvpDeadline} />}
       {sections.map((s) => {
         if (s.type === "hero") {
           alt = true;
