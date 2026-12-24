@@ -9,6 +9,8 @@ export const audienceSchema = z.object({
   side: z.string().optional(),
   householdIds: z.array(z.string()).optional(),
   includeChildren: z.boolean().optional(),
+  /** Only invitations where nobody has an email we can send to (so they don't also get the email). */
+  noEmail: z.boolean().optional(),
 });
 export type Audience = z.infer<typeof audienceSchema>;
 
@@ -51,13 +53,16 @@ export function resolveAudience(guests: GuestWithContext[], a: Audience, channel
   const recipients: AudienceResult["recipients"] = [];
   const skippedNoContact: GuestWithContext[] = [];
   const contactOf = new Map<string, { guest: GuestWithContext; to: string }>();
+  const hasEmail = new Set<string>();
   for (const g of guests) {
     const to = contactFor(g, channel);
     if (to && !contactOf.has(g.household_id)) contactOf.set(g.household_id, { guest: g, to });
+    if (contactFor(g, "email")) hasEmail.add(g.household_id);
   }
   const done = new Set<string>();
   for (const g of guests) {
     if (done.has(g.household_id) || !matchesAudience(g, a)) continue;
+    if (a.noEmail && hasEmail.has(g.household_id)) continue;
     done.add(g.household_id);
     const c = contactOf.get(g.household_id);
     if (c) recipients.push(c);

@@ -27,6 +27,7 @@ function audienceFrom(fd: FormData) {
     tags: [],
     side: String(fd.get("side") || "") || undefined,
     includeChildren: fd.get("includeChildren") ? true : false,
+    noEmail: fd.get("noEmail") ? true : undefined,
   });
 }
 

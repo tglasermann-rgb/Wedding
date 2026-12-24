@@ -16,3 +16,16 @@ export function waNumber(phone: string): { digits: string; international: boolea
 export function waLink(digits: string, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Opens the chat straight in WhatsApp Web, skipping the wa.me "Open app / Continue to WhatsApp Web" page
+ * (which also turned emoji such as 💌 into "�").
+ */
+export function waWebLink(digits: string, text: string) {
+  return `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`;
+}
+
+/** Opens the chat straight in the installed WhatsApp app (desktop or phone). */
+export function waAppLink(digits: string, text: string) {
+  return `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`;
+}

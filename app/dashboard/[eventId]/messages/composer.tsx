@@ -36,6 +36,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   const [rsvp, setRsvp] = useState<Status[]>(PRESETS[1].audience);
   const [sessionId, setSessionId] = useState("");
   const [kids, setKids] = useState(false);
+  const [noEmail, setNoEmail] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [consent, setConsent] = useState(false);
   const [waMode, setWaMode] = useState<"mine" | "auto">(waAuto ? "auto" : "mine");
@@ -59,8 +60,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
     rsvp.forEach((s) => fd.append("rsvp", s));
     if (sessionId) fd.set("sessionId", sessionId);
     if (kids) fd.set("includeChildren", "on");
+    if (channel === "whatsapp" && noEmail) fd.set("noEmail", "on");
     startCount(async () => setCount(await countRecipients(eventId, fd)));
-  }, [eventId, channel, rsvp, sessionId, kids]);
+  }, [eventId, channel, rsvp, sessionId, kids, noEmail]);
 
   function pick(p: (typeof PRESETS)[number]) {
     setPreset(p); setSubject(p.subject); setBody(p.body); setRsvp(p.audience);
@@ -115,6 +117,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
         <input type="hidden" name="wa_template_name" value={preset.wa} />
         {rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
+        {channel === "whatsapp" && noEmail && <input type="hidden" name="noEmail" value="on" />}
 
         <div className="space-y-5 p-6">
           <div>
@@ -206,7 +209,11 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 </select>
               )}
               <label className="flex items-center gap-2"><input type="checkbox" checked={kids} onChange={(e) => setKids(e.target.checked)} className="accent-[#2e1f3a]" /> Include children with their own contact</label>
+              {channel === "whatsapp" && (
+                <label className="flex items-center gap-2"><input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} className="accent-[#2e1f3a]" /> Only invitations with no email</label>
+              )}
             </div>
+            {channel === "whatsapp" && noEmail && <p className="mt-2 text-xs text-stone-500">Invitations where someone has an email are left out, so they don&rsquo;t get it twice.</p>}
           </div>
 
           <div className="rounded-2xl bg-linen p-4">

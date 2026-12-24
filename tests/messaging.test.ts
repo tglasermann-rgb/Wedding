@@ -37,6 +37,18 @@ describe("audience", () => {
     expect(r.recipients).toEqual([]);
     expect(r.skippedNoContact.map((g) => g.id)).toEqual(["a"]);
   });
+  it("can keep only invitations nobody in which has an email", () => {
+    const h3 = { id: "h3", name: "D", token: "t3", side: null, tags: [] };
+    const h4 = { id: "h4", name: "E", token: "t4", side: null, tags: [] };
+    const list = [
+      ...gs.map((g) => ({ ...g, phone: "+13055550100" })),
+      guest({ id: "6", phone: "+13055550106", household_id: "h3", household: h3 }),
+      guest({ id: "7", phone: "+13055550107", email: "g@x.com", email_opt_out: true, household_id: "h4", household: h4 }),
+    ];
+    expect(resolveAudience(list, {}, "whatsapp").recipients.map((x) => x.guest.id)).toEqual(["1", "5", "6", "7"]);
+    // h1 and h2 have an email; h4's only email opted out, so it counts as no email.
+    expect(resolveAudience(list, { noEmail: true }, "whatsapp").recipients.map((x) => x.guest.id)).toEqual(["6", "7"]);
+  });
   it("filters by tag and side", () => {
     expect(resolveAudience(gs, { tags: ["trabajo"] }, "email").recipients.map((x) => x.guest.id)).toEqual(["5"]);
     expect(resolveAudience(gs, { side: "novio" }, "email").recipients).toHaveLength(1);
