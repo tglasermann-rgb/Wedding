@@ -6,6 +6,7 @@ import { parseSections } from "./site/schema";
 import type { EventRow, SessionRow } from "./types";
 import type { InviteData } from "@/components/invite/invitation";
 import { safeTimeZone } from "@/lib/timezone";
+import { invitationDates } from "@/lib/invitation-dates";
 import { invitedSessionIds, publicSessions, sessionsForGuests } from "@/lib/sessions";
 
 export interface LoadedInvitation {
@@ -13,14 +14,9 @@ export interface LoadedInvitation {
   inv: ResolvedInvitation;
   data: InviteData;
   sitePublished: boolean;
+  /** {{event_date}} for this invitation: its one day, or the range from its first to its last event. */
+  eventDate: string;
 }
-
-const fmtDate = (event: EventRow, start: Date | null) => {
-  const locale = event.locale || "en-US";
-  if (start) return start.toLocaleDateString(locale, { timeZone: safeTimeZone(event.timezone), weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  if (event.event_date) return new Date(event.event_date + "T12:00:00").toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  return "";
-};
 
 /**
  * Everything the invitation page, the editor preview and the invitation email need.
@@ -44,7 +40,9 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
   const sess = hh.data ? sessionsForGuests(all, members) : "eventId" in where ? all : publicSessions(all);
   const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
   const app = env.appUrl();
-  const main = sess.find((s) => s.starts_at) ?? sess[0] ?? null;
+  const dates = invitationDates(event, sess);
+  // Events on several days show the range of dates; one time and one venue would only be the first event's.
+  const main = dates.range ? null : sess.find((s) => s.starts_at) ?? sess[0] ?? null;
   const start = main?.starts_at ? new Date(main.starts_at) : null;
   const hero = parseSections(site?.sections).find((s) => s.type === "hero");
   const photoUrl = hero && "imageUrl" in hero && hero.imageUrl ? hero.imageUrl : null;
@@ -57,11 +55,12 @@ export async function loadInvitation(sb: SupabaseClient, where: { slug: string }
     event,
     inv,
     sitePublished: !!site?.published,
+    eventDate: dates.short,
     data: {
       guestName: household?.name ?? null,
       hosts,
       title: event.title,
-      dateText: fmtDate(event, start),
+      dateText: dates.long,
       timeText: start ? start.toLocaleTimeString(event.locale || "en-US", { timeZone: safeTimeZone(event.timezone), hour: "numeric", minute: "2-digit" }) : "",
       venue: main?.venue_name ?? "",
       address: main?.address ?? "",
