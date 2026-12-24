@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cardVars, envelopePaper, envelopeWords, linerBackground, sealWax, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { cardVars, envelopeLayout, envelopePaper, envelopeWords, linerBackground, sealWax, type EffectId, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg, svgDataUri } from "@/lib/invitation-art";
 import "./invite.css";
 
@@ -73,7 +73,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
     "--env-ink": env.ink,
     "--wax": sealWax(inv),
     ...(inv.backdrop === "photo" && data.photoUrl ? { "--backdrop-photo": `url("${data.photoUrl.replace(/"/g, "%22")}")` } : {}),
-  } as React.CSSProperties;
+  } as CSSProperties;
   const liner = linerBackground(inv.liner, inv.accentColor, env.paper, { photoUrl: data.photoUrl, initials: inv.initials });
   const stamp = stampSvg(inv.stamp, inv.accentColor);
 
@@ -117,7 +117,7 @@ export function Invitation({ data, inv, embed = false, startOpen = false }: { da
             <span className="inv-peek-card" ref={peekCardRef}><Card data={data} inv={inv} /></span>
           </span>
           <span className="inv-pocket">
-            <span className="inv-name">{envelopeWords(inv.envelopeText, data.guestName)}</span>
+            <EnvelopeName words={envelopeWords(inv.envelopeText, data.guestName)} />
             {stamp && <span className="inv-stamp" style={{ backgroundImage: `url("${svgDataUri(stamp)}")` }} />}
           </span>
           <svg className="inv-flap-shade" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden>
@@ -248,7 +248,7 @@ function Effect({ kind, color }: { kind: Exclude<EffectId, "none">; color: strin
       {bits.map((b, i) => (
         <i
           key={i}
-          style={{ left: b.left, top: kind === "stars" ? b.top : undefined, animationDelay: b.delay, animationDuration: b.dur, scale: String(b.scale), "--dx": b.dx, "--rot": b.rot, "--c": b.c } as React.CSSProperties}
+          style={{ left: b.left, top: kind === "stars" ? b.top : undefined, animationDelay: b.delay, animationDuration: b.dur, scale: String(b.scale), "--dx": b.dx, "--rot": b.rot, "--c": b.c } as CSSProperties}
         >
           {kind === "hearts" ? "♥" : kind === "butterflies" ? <Butterfly /> : null}
         </i>
@@ -310,5 +310,15 @@ function Flourish({ className }: { className?: string }) {
       <path d="M4 12c20 0 30-10 44-6s8 14-4 12-6-14 10-12 24 6 32 6M176 12c-20 0-30-10-44-6s-8 14 4 12 6-14-10-12-24 6-32 6" />
       <path d="M90 6l4 6-4 6-4-6z" fill="var(--card-accent)" />
     </svg>
+  );
+}
+
+/** The name below the seal: one or two centered lines, sized to fit (see envelopeLayout). */
+function EnvelopeName({ words }: { words: string }) {
+  const { lines, scale } = envelopeLayout(words);
+  return (
+    <span className="inv-name" style={{ "--name-scale": scale } as CSSProperties}>
+      {lines.map((l, i) => <span key={i}>{l}</span>)}
+    </span>
   );
 }

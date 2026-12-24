@@ -189,6 +189,29 @@ export const inviteFonts = (inv: ResolvedInvitation): FontName[] =>
 /** The words written on the envelope; {guest} becomes the household's name. */
 export const envelopeWords = (text: string, guest: string | null) => text.replace(/\{guest\}/gi, guest ?? "Our dear guest").trim() || (guest ?? "You're invited");
 
+/**
+ * How the name sits on the envelope, below the seal: one line when it fits, otherwise two balanced lines
+ * (broken after "&", "and" or "y" when there is one), and a size that fits the envelope's width.
+ * `scale` is relative to the full size (80px on the 1000px-wide envelope image, 7cqi on the page).
+ */
+export function envelopeLayout(words: string): { lines: string[]; scale: number } {
+  const text = words.replace(/\s+/g, " ").trim();
+  // Script fonts are about 0.45em wide per character; leave room for the stamp in the corner.
+  const fit = (s: string, max: number) => Math.min(max, 1 / (Math.max(s.length, 1) * 0.45 / 10));
+  const one = fit(text, 1);
+  if (one >= 0.7 || !text.includes(" ")) return { lines: [text], scale: Math.max(one, 0.45) };
+  const parts = text.split(" ");
+  let best: string[] = [text], bestScore = Infinity;
+  for (let i = 1; i < parts.length; i++) {
+    const a = parts.slice(0, i).join(" "), b = parts.slice(i).join(" ");
+    // Prefer breaking right after a joining word ("&", "and", "y"), then the most even split.
+    const joint = /^(&|and|y|e)$/i.test(parts[i - 1]) ? 0 : 8;
+    const score = Math.max(a.length, b.length) + joint;
+    if (score < bestScore) { bestScore = score; best = [a, b]; }
+  }
+  return { lines: best, scale: Math.max(fit(best.reduce((x, y) => (y.length > x.length ? y : x)), 0.76), 0.4) };
+}
+
 const enumOf = <T extends Record<string, unknown>>(o: T) => z.enum(Object.keys(o) as [keyof T & string, ...(keyof T & string)[]]);
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);

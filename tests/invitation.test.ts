@@ -1,6 +1,6 @@
 import { stampSvg } from "@/lib/invitation-art";
 import { describe, expect, it } from "vitest";
-import { envelopePaper, envelopeWords, sealWax, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
+import { envelopeLayout, envelopePaper, envelopeWords, sealWax, eventWindow, icsFile, initialsFrom, invitationSchema, resolveInvitation } from "@/lib/invitation";
 
 describe("invitation", () => {
   it("derives initials", () => {
@@ -68,5 +68,20 @@ describe("invitation extras", () => {
   it("draws stamps", () => {
     expect(stampSvg("none", "#b8903c")).toBe("");
     expect(stampSvg("love", "#b8903c")).toContain("<svg");
+  });
+});
+
+describe("envelopeLayout", () => {
+  it("keeps short names on one line at full size", () => {
+    expect(envelopeLayout("The Smith family")).toEqual({ lines: ["The Smith family"], scale: 1 });
+  });
+  it("puts long names on two centered lines, breaking after the &", () => {
+    const l = envelopeLayout("Mrs. Andrea Benhamron & Mr. Jaime Fascowich");
+    expect(l.lines).toEqual(["Mrs. Andrea Benhamron &", "Mr. Jaime Fascowich"]);
+    expect(l.scale).toBeLessThan(1);
+    expect(l.scale).toBeGreaterThan(0.6);
+  });
+  it("splits a long name without a joining word evenly", () => {
+    expect(envelopeLayout("Mr and Mrs Juan Pablo Blum Guzman Rodriguez").lines).toHaveLength(2);
   });
 });
