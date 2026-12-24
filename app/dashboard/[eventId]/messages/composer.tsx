@@ -4,39 +4,12 @@ import { useActionState, useEffect, useMemo, useRef, useState, useTransition } f
 import { renderTemplate } from "@/lib/messaging/render-template";
 import type { SessionRow } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { countRecipients, sendComposed } from "./compose-actions";
+import { PRESETS, type PresetStatus } from "@/lib/messaging/presets";
+import { countRecipients, sendComposed, sendComposedTest } from "./compose-actions";
 import { ManualWhatsApp } from "./manual-whatsapp";
 
 type Channel = "whatsapp" | "email";
-type Status = "pending" | "maybe" | "yes" | "no";
-
-const PRESETS: { id: string; label: string; emoji: string; audience: Status[]; subject: string; body: string; wa: string }[] = [
-  {
-    id: "save", label: "Save the date", emoji: "📅", audience: [], wa: "save_the_date",
-    subject: "Save the date — {{event_title}}",
-    body: "Dear {{household}}! 💛\n\nSave the date: {{event_title}} is happening on {{event_date}}. A formal invitation will follow — we really hope you can be there.\n\nOpen your envelope: {{invite_link}}",
-  },
-  {
-    id: "invite", label: "Invitation", emoji: "💌", audience: [], wa: "event_invitation",
-    subject: "{{hosts}} — You're invited!",
-    body: "Dear {{household}}, you're invited to {{event_title}} on {{event_date}}. We'd love to celebrate with you! 💌\n\nOpen your invitation: {{invite_link}}",
-  },
-  {
-    id: "reminder", label: "RSVP reminder", emoji: "⏰", audience: ["pending", "maybe"], wa: "rsvp_reminder",
-    subject: "Will you join us? Please RSVP",
-    body: "Dear {{household}}, just a friendly reminder to RSVP for {{event_title}} on {{event_date}}. It only takes a minute: {{rsvp_link}}",
-  },
-  {
-    id: "details", label: "Final details", emoji: "📍", audience: ["yes"], wa: "event_details",
-    subject: "Everything you need for {{event_date}}",
-    body: "Dear {{household}}! We're so excited to see you at {{event_title}} on {{event_date}}. Your entry pass, the schedule and directions are all here: {{rsvp_link}}",
-  },
-  {
-    id: "thanks", label: "Thank you", emoji: "🙏", audience: ["yes"], wa: "thank_you",
-    subject: "Thank you for celebrating with us",
-    body: "Dear {{household}}, thank you for being part of {{event_title}}. It meant the world to us. 💛\n\nWith love, {{hosts}}",
-  },
-];
+type Status = PresetStatus;
 
 const VARS: [string, string][] = [
   ["first_name", "First name"], ["household", "Invitation name"], ["event_title", "Event"], ["hosts", "Hosts"],
@@ -44,8 +17,11 @@ const VARS: [string, string][] = [
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview, myEmail = "", invitations = [] }: {
   eventId: string;
+  myEmail?: string;
+  /** The event's invitations (households); a test email is sent as the chosen one. */
+  invitations?: { token: string; name: string }[];
   envelopePreview?: string;
   waAuto?: boolean;
   sessions: SessionRow[];
@@ -66,6 +42,12 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   const [count, setCount] = useState<{ recipients: number; skipped: number } | null>(null);
   const [, startCount] = useTransition();
   const [state, formAction, sending] = useActionState(sendComposed.bind(null, eventId), null);
+  const [testOpen, setTestOpen] = useState(false);
+  const [testTo, setTestTo] = useState(myEmail);
+  const [testInv, setTestInv] = useState(invitations[0]?.token ?? "");
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testing, startTest] = useTransition();
+  const sortedInvs = useMemo(() => [...invitations].sort((a, b) => a.name.localeCompare(b.name)), [invitations]);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -90,6 +72,17 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
     const next = body.slice(0, a) + token + body.slice(b);
     setBody(next);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + token.length, a + token.length); });
+  }
+  function sendTest() {
+    setTestMsg(null);
+    startTest(async () => {
+      try {
+        const r = await sendComposedTest(eventId, { to: testTo, token: testInv || undefined, presetId: preset.id, subject, body });
+        setTestMsg({ ok: r.ok, text: r.message });
+      } catch {
+        setTestMsg({ ok: false, text: "Couldn't send the test — please reload the page and try again." });
+      }
+    });
   }
   const toggle = (s: Status) => setRsvp((r) => (r.includes(s) ? r.filter((x) => x !== s) : [...r, s]));
 
@@ -146,6 +139,38 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 <button key={v} type="button" onClick={() => insertVar(v)} className="rounded-md bg-aubergine/5 px-2 py-1 text-xs font-medium text-aubergine ring-1 ring-aubergine/10 hover:bg-aubergine/10">{l}</button>
               ))}
             </div>
+            {channel === "email" && (
+              <div className="mt-3 rounded-xl border border-stone-200 bg-white p-3">
+                <button type="button" onClick={() => setTestOpen((o) => !o)} aria-expanded={testOpen} className="text-sm font-semibold text-aubergine underline">
+                  Send me a test of this email
+                </button>
+                {testOpen && (
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor="ctest-to" className="w-40 text-sm font-medium text-stone-700">Send the test to</label>
+                      <input id="ctest-to" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="name@example.com"
+                        className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm" />
+                    </div>
+                    {sortedInvs.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label htmlFor="ctest-inv" className="w-40 text-sm font-medium text-stone-700">As the invitation for</label>
+                        <select id="ctest-inv" value={testInv} onChange={(e) => setTestInv(e.target.value)}
+                          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm">
+                          {sortedInvs.map((h) => <option key={h.token} value={h.token}>{h.name}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" onClick={sendTest} disabled={testing || !testTo.trim() || !body.trim()} className="rounded-full bg-aubergine px-4 py-1.5 text-sm font-semibold text-linen disabled:opacity-40">
+                        {testing ? "Sending…" : "Send test"}
+                      </button>
+                      <p className="text-xs text-stone-500">Your subject and words as they are now, filled in for that invitation and marked “[Test]”. No guest gets it.</p>
+                    </div>
+                    {testMsg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${testMsg.ok ? "bg-olive/15 text-emerald-800" : "bg-red-50 text-red-700"}`}>{testMsg.text}</p>}
+                  </div>
+                )}
+              </div>
+            )}
             {channel === "whatsapp" && (
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
                 {([["mine", "From my WhatsApp"], ["auto", "Automatic (Celebrate number)"]] as const).map(([m, l]) => (

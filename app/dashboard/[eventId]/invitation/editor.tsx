@@ -160,7 +160,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
             </div>
           )}
           <p className="basis-full text-xs text-stone-500">
-            It arrives exactly as {sortedInvs.length ? "that invitation" : "your first guest"} would get it (their name on the envelope, their events), marked “[Test]”. Nothing is sent to the guests.
+            It arrives exactly as {sortedInvs.length ? "that invitation" : "your first guest"} would get it, marked “[Test]”, with the words of the last invitation you sent from Messages. To test new words, use “Send me a test” in Messages. Nothing is sent to the guests.
           </p>
         </form>
       )}
