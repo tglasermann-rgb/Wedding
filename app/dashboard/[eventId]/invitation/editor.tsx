@@ -27,7 +27,7 @@ const ENVELOPE_CHIPS = ["{guest}", "Dear {guest}", "For {guest}", "To our deares
 const MAX_AUDIO = 15 * 1024 * 1024;
 const MAX_IMAGE = 10 * 1024 * 1024;
 
-export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished, myEmail, siteLogoUrl }: {
+export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewUrl, sitePublished, myEmail, siteLogoUrl, invitations = [] }: {
   eventId: string;
   canEdit: boolean;
   ev: { type: EventType; hosts: string | null; title: string; slug: string };
@@ -37,6 +37,8 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   sitePublished: boolean;
   myEmail: string;
   siteLogoUrl: string;
+  /** The event's invitations (households), oldest first; the test email is sent as the chosen one. */
+  invitations?: { token: string; name: string }[];
 }) {
   const [s, setS] = useState<InvitationSettings>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
@@ -45,6 +47,8 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [testOpen, setTestOpen] = useState(false);
   const [testTo, setTestTo] = useState(myEmail);
+  const [testInv, setTestInv] = useState(invitations[0]?.token ?? "");
+  const sortedInvs = useMemo(() => [...invitations].sort((a, b) => a.name.localeCompare(b.name)), [invitations]);
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const inv = useMemo(() => resolveInvitation(s, ev, siteLogoUrl), [s, ev, siteLogoUrl]);
@@ -94,7 +98,7 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
   async function test() {
     setBusy("test");
     try {
-      const r = await sendTestInvitation(eventId, testTo.trim());
+      const r = await sendTestInvitation(eventId, testTo.trim(), testInv || undefined);
       if (r.ok) setTestOpen(false);
       setMsg({ ok: r.ok, text: r.message });
     } catch {
@@ -141,7 +145,23 @@ export function InvitationEditor({ eventId, canEdit, ev, initial, data, previewU
           {myEmail && testTo.trim().toLowerCase() !== myEmail.toLowerCase() && (
             <button type="button" onClick={() => setTestTo(myEmail)} className="text-xs text-stone-500 underline">Use my email</button>
           )}
-          <p className="basis-full text-xs text-stone-500">It arrives exactly as your first guest would get it, marked “[Test]”.</p>
+          {sortedInvs.length > 0 && (
+            <div className="flex basis-full flex-wrap items-center gap-2">
+              <label htmlFor="test-inv" className="text-sm font-medium text-stone-700">Send it as the invitation for</label>
+              <select
+                id="test-inv" value={testInv} onChange={(e) => setTestInv(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm sm:max-w-xs"
+              >
+                {sortedInvs.map((h) => <option key={h.token} value={h.token}>{h.name}</option>)}
+              </select>
+              {testInv && (
+                <a href={`/${ev.slug}/invite?i=${encodeURIComponent(testInv)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-500 underline">Preview this one ↗</a>
+              )}
+            </div>
+          )}
+          <p className="basis-full text-xs text-stone-500">
+            It arrives exactly as {sortedInvs.length ? "that invitation" : "your first guest"} would get it (their name on the envelope, their events), marked “[Test]”. Nothing is sent to the guests.
+          </p>
         </form>
       )}
       {msg && <p role="status" className={`mx-4 mt-3 rounded-lg px-3 py-2 text-sm sm:mx-6 ${msg.ok ? "bg-olive/15 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}

@@ -21,14 +21,20 @@ export async function saveInvitation(eventId: string, input: InvitationSettings)
   return { ok: true, message: "Saved" };
 }
 
-/** Emails the invitation (as the first guest would get it) to any address the host types (default: their own). */
-export async function sendTestInvitation(eventId: string, to?: string): Promise<{ ok: boolean; message: string }> {
+/**
+ * Emails the invitation to any address the host types (default: their own), exactly as the chosen
+ * invitation (household) would get it. Without a choice, the first invitation of the event is used.
+ */
+export async function sendTestInvitation(eventId: string, to?: string, token?: string): Promise<{ ok: boolean; message: string }> {
   const { supabase, user, event } = await requireEvent(eventId, { edit: true, area: "invitation" });
   const dest = (to || user.email || "").trim();
   if (!dest) return { ok: false, message: "Type the email address to send the test to." };
   if (!z.email().safeParse(dest).success) return { ok: false, message: `“${dest}” doesn't look like an email address.` };
   if (!env.sender()) return { ok: false, message: "Email isn't connected yet, so the test can't be sent. Use “Preview as a guest” for now." };
-  const { data: hh } = await supabase.from("households").select("token").eq("event_id", eventId).order("created_at").limit(1).maybeSingle();
+  let hq = supabase.from("households").select("token,name").eq("event_id", eventId);
+  hq = token ? hq.eq("token", token) : hq.order("created_at").limit(1);
+  const { data: hh } = await hq.maybeSingle();
+  if (token && !hh) return { ok: false, message: "That invitation isn't in this event any more. Reload the page and pick another." };
   const d = await loadInvitation(supabase, { eventId }, hh?.token);
   if (!d) return { ok: false, message: "Event not found." };
   const url = inviteUrl(event.slug, hh?.token);
@@ -39,5 +45,6 @@ export async function sendTestInvitation(eventId: string, to?: string): Promise<
   });
   const { emailProvider } = await import("@/lib/messaging/dispatcher");
   const r = await emailProvider().send({ to: dest, subject: `[Test] ${d.data.hosts} — You're invited`, html, text: `Open your invitation: ${url}` });
-  return r.ok ? { ok: true, message: `Sent to ${dest}. Check your inbox (and spam).` } : { ok: false, message: `Couldn't send: ${r.error}` };
+  const as = hh?.name ? ` as “${hh.name}” would get it` : "";
+  return r.ok ? { ok: true, message: `Sent to ${dest}${as}. Check your inbox (and spam).` } : { ok: false, message: `Couldn't send: ${r.error}` };
 }
