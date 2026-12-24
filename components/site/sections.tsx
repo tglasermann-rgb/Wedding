@@ -224,6 +224,9 @@ function CanvasHero({ s, names, event, rsvpCta, household, logo }: HeroProps) {
 
 const PHOTO_COLS: Record<number, string> = { 1: "", 2: "grid-cols-2", 3: "grid-cols-2 @3xl:grid-cols-3", 4: "grid-cols-2 @3xl:grid-cols-4" };
 const PHOTO_SHAPE = { portrait: "aspect-[4/5]", square: "aspect-square", landscape: "aspect-[3/2]" } as const;
+/** In a 2-column card grid, the odd card left alone on the last row sits centred at one column's width. */
+const LONE_LAST = "@3xl:col-span-2 @3xl:mx-auto @3xl:w-[calc(50%-0.75rem)]";
+const loneLast = (k: number, total: number) => (total > 1 && total % 2 === 1 && k === total - 1 ? LONE_LAST : "");
 const CARD_COLS: Record<number, string> = { 1: "mx-auto max-w-md", 2: "@3xl:grid-cols-2", 3: "@3xl:grid-cols-3" };
 
 /** Button of a free block; only page anchors and web links become clickable. */
@@ -540,7 +543,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
             return (
               <Section key={s.id} t={t} id={s.id} n={n} title={s.title} alt={alt} wide={!rows}>
                 <div className={rows ? "" : `grid gap-6 ${sessions.length > 1 ? "@3xl:grid-cols-2" : "mx-auto max-w-xl"}`}>
-                  {sessions.map((x) => {
+                  {sessions.map((x, k) => {
                     const start = x.starts_at ? new Date(x.starts_at) : null;
                     const time = start?.toLocaleTimeString(event.locale, { timeZone: event.timezone, hour: "numeric", minute: "2-digit" });
                     const day = start?.toLocaleDateString(event.locale, { timeZone: event.timezone, weekday: "long", month: "long", day: "numeric" });
@@ -556,7 +559,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                         {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="btn btn-ghost self-start !px-5 !py-2.5">Map ↗</a>}
                       </div>
                     ) : (
-                      <div key={x.id} className="card text-center">
+                      <div key={x.id} className={`card text-center ${loneLast(k, sessions.length)}`}>
                         <p className="eyebrow">{day}</p>
                         <h3 className="h-font mt-4 text-3xl @3xl:text-4xl" style={t === "midnight" ? { color: "var(--site-accent)", letterSpacing: ".08em" } : undefined}>{x.name}</h3>
                         {time && <p className="h-font mt-3 text-2xl italic" style={{ color: t === "midnight" ? undefined : "var(--site-accent)" }}>{time}</p>}
@@ -590,7 +593,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                     {hotels.map((h, k) => {
                       const url = safeUrl(h.url);
                       return (
-                        <div key={k} className="card text-center">
+                        <div key={k} className={`card text-center ${loneLast(k, hotels.length)}`}>
                           {h.name && <h3 className="h-font text-3xl @3xl:text-4xl" style={t === "midnight" ? { color: "var(--site-accent)", letterSpacing: ".08em" } : undefined}>{h.name}</h3>}
                           {h.address && <p className="mt-3"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`} target="_blank" rel="noreferrer" className="text-sm opacity-70 underline decoration-[color-mix(in_oklab,currentColor_35%,transparent)]">{h.address}</a></p>}
                           {(h.code || h.deadline) && <div className="mx-auto my-6 h-px w-12" style={{ background: "var(--site-accent)" }} />}
