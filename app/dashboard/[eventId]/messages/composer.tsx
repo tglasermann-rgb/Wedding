@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { renderTemplate } from "@/lib/messaging/render-template";
+import { envelopeMessageText } from "@/lib/messaging/email-html";
 import type { SessionRow } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { PRESETS, type PresetStatus } from "@/lib/messaging/presets";
@@ -266,7 +267,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                   { }
                   <img src={envelopePreview} alt="Envelope" className="w-full rounded-md shadow" />
                   <span className="mt-5 inline-block rounded-full bg-aubergine px-6 py-2.5 text-sm font-semibold text-linen">Open your invitation</span>
-                  <p className="mt-4 whitespace-pre-wrap text-left text-xs leading-relaxed text-stone-600">{linkified}</p>
+                  <p className="mt-4 whitespace-pre-wrap text-left text-xs leading-relaxed text-stone-600">{envelopeMessageText(preview)}</p>
                   <a href="invitation" className="mt-4 block text-xs font-semibold text-aubergine underline">Design the envelope & card →</a>
                 </div>
               ) : (
