@@ -72,10 +72,15 @@ async function varsFor(sb: SupabaseClient, m: MessageRow, event: EventRow): Prom
 }
 
 const invitations = new Map<string, Promise<LoadedInvitation | null>>();
-/** Invitation design + event details, loaded once per event per dispatch run. */
-function invitationFor(sb: SupabaseClient, eventId: string) {
-  if (!invitations.has(eventId)) invitations.set(eventId, loadInvitation(sb, { eventId }));
-  return invitations.get(eventId)!;
+/**
+ * Invitation design + event details for one invitation, loaded once per invitation per dispatch run.
+ * With the invitation's token the date and venue are those of the events that invitation is invited to,
+ * as on its envelope and invitation page (without it, the first of all the events would be shown to everyone).
+ */
+function invitationFor(sb: SupabaseClient, eventId: string, token: string | null) {
+  const key = `${eventId}:${token ?? ""}`;
+  if (!invitations.has(key)) invitations.set(key, loadInvitation(sb, { eventId }, token));
+  return invitations.get(key)!;
 }
 
 /** Claim and send up to `batch` queued messages. Called by the cron route. */
@@ -114,7 +119,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
     if (m.channel === "email") {
       const subject = renderTemplate(ctx.tpl.subject ?? ctx.event.title, vars);
       const unsubscribeUrl = `${app}/api/t/u/${m.id}`;
-      const invite = ctx.tpl.layout === "envelope" ? await invitationFor(sb, ctx.event.id) : null;
+      const invite = ctx.tpl.layout === "envelope" ? await invitationFor(sb, ctx.event.id, String(vars.token || "") || null) : null;
       const html = invite
         ? buildEnvelopeEmailHtml({
             hosts: invite.data.hosts,
