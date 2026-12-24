@@ -15,6 +15,10 @@ import { nextStatus, STATUS_TIMESTAMP } from "./status";
 import { sendWhatsAppTemplate } from "./whatsapp";
 
 const MAX_ATTEMPTS = 3;
+/** Stop claiming new sends after this long, so the function (maxDuration 60s) never dies mid-batch. */
+const TIME_BUDGET_MS = 40_000;
+/** A message left in "sending" this long was cut off (the function was killed); it goes back to the queue. */
+const STALE_SENDING_MS = 15 * 60_000;
 
 export function emailProvider(): EmailProvider {
   const cfg = env.sender();
@@ -75,18 +79,23 @@ function invitationFor(sb: SupabaseClient, eventId: string) {
 }
 
 /** Claim and send up to `batch` queued messages. Called by the cron route. */
-export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
+export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = TIME_BUDGET_MS) {
+  const started = Date.now();
+  await requeueStale(sb);
   const { data: claimed, error } = await sb.rpc("claim_messages", { batch });
   if (error) throw error;
   const msgs = (claimed ?? []) as MessageRow[];
+  // claim_messages does not touch updated_at; stamp it so a cut-off batch can be found later.
+  if (msgs.length) await sb.from("messages").update({ updated_at: new Date().toISOString() }).in("id", msgs.map((m) => m.id));
   invitations.clear();
   const email = emailProvider();
   const wa = env.whatsapp();
   const app = env.appUrl();
   const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook }>();
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, released = 0;
 
-  for (const m of msgs) {
+  for (const [i, m] of msgs.entries()) {
+    if (Date.now() - started > budgetMs) { released = await release(sb, msgs.slice(i)); break; }
     const key = `${m.event_id}:${m.template_id}`;
     if (!cache.has(key)) {
       const [{ data: event }, { data: tpl }, { data: site }] = await Promise.all([
@@ -145,13 +154,34 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50) {
     if (result.ok) {
       sent++;
       await sb.from("messages").update({ status: "sent", sent_at: new Date().toISOString(), provider_message_id: result.providerId ?? null, error: null }).eq("id", m.id);
+    } else if (/HTTP 429/.test(result.error ?? "")) {
+      // Rate limited: everything after this would be refused too. Put this one and the rest back for the next run.
+      released = await release(sb, msgs.slice(i), result.error);
+      break;
     } else {
       const retry = result.retryable && m.attempts < MAX_ATTEMPTS;
       if (!retry) failed++;
       await sb.from("messages").update({ status: retry ? "queued" : "failed", error: result.error ?? "Error" }).eq("id", m.id);
     }
   }
-  return { claimed: msgs.length, sent, failed };
+  return { claimed: msgs.length, sent, failed, released };
+}
+
+/** Put claimed-but-unsent messages back in the queue without spending an attempt. */
+async function release(sb: SupabaseClient, rest: MessageRow[], error?: string) {
+  for (const r of rest) {
+    await sb.from("messages").update({ status: "queued", attempts: Math.max(r.attempts - 1, 0), ...(error ? { error } : {}) }).eq("id", r.id);
+  }
+  return rest.length;
+}
+
+/** Messages stuck in "sending" (a run was killed before it finished) go back to the queue, or fail after MAX_ATTEMPTS. */
+async function requeueStale(sb: SupabaseClient) {
+  const cutoff = new Date(Date.now() - STALE_SENDING_MS).toISOString();
+  await sb.from("messages").update({ status: "queued", error: "Sending was interrupted; retried automatically" })
+    .eq("status", "sending").lt("updated_at", cutoff).lt("attempts", MAX_ATTEMPTS);
+  await sb.from("messages").update({ status: "failed", error: "Sending was interrupted" })
+    .eq("status", "sending").lt("updated_at", cutoff).gte("attempts", MAX_ATTEMPTS);
 }
 
 /** Apply a tracking/webhook status to a message, never regressing it. */
