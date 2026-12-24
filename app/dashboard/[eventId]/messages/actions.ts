@@ -43,6 +43,7 @@ function audienceFrom(fd: FormData) {
     tags: String(fd.get("tags") || "").split(",").map((t) => t.trim()).filter(Boolean),
     side: String(fd.get("side") || "") || undefined,
     includeChildren: fd.get("includeChildren") ? true : false,
+    noEmail: fd.get("noEmail") ? true : undefined,
   });
 }
 
