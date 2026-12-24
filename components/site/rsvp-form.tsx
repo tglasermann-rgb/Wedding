@@ -106,6 +106,8 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
         {!complete && <p className="mt-2 text-xs opacity-60">Please answer for each person and each event.</p>}
         {deadline && <p className="mt-2 text-xs opacity-60">You can change your RSVP until {new Date(deadline + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}.</p>}
         {result && <p className={`mt-4 ${result.ok ? "" : "text-red-700"}`}>{result.message}</p>}
+        {/* In case a phone's built-in browser (Gmail, WhatsApp) didn't scroll up on its own. */}
+        {result?.ok && <a href="#top" className="btn btn-ghost mt-5">Back to the top ↑</a>}
       </div>
     </div>
   );

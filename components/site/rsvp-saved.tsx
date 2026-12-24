@@ -39,9 +39,19 @@ export function RsvpSaved({ deadline }: { deadline: string | null }) {
     let i = 0;
     while (i < blocks.length && (blocks[i].tagName === "HEADER" || blocks[i].classList.contains("blk-banner"))) i++;
     setDetailsId(blocks.slice(i).find((b) => b.id && b.id !== "rsvp")?.id ?? null);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    // Move focus off the Send button first: some phone browsers (Safari on iPhone) scroll back to the
+    // focused element, or stop a smooth scroll, when focus moves or the page re-renders.
     ref.current?.focus({ preventScroll: true });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const toTop = () => { window.scrollTo(0, 0); document.scrollingElement?.scrollTo?.(0, 0); };
+    const frame = requestAnimationFrame(() => {
+      if (reduce) toTop();
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    // Whatever interrupted the smooth scroll (the page refreshing with the saved answers, a browser
+    // that ignores smooth scrolling), make sure the guest ends up at the top.
+    const checks = [700, 1500].map((ms) => window.setTimeout(() => { if (window.scrollY > 4) toTop(); }, ms));
+    return () => { cancelAnimationFrame(frame); checks.forEach(clearTimeout); };
   }, [outcome]);
 
   if (!outcome) return <div ref={ref} hidden />;
