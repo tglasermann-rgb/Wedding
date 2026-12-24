@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { envelopePaper, envelopeWords, resolveInvitation, sealWax, type ResolvedInvitation } from "@/lib/invitation";
+import { envelopeLayout, envelopePaper, envelopeWords, resolveInvitation, sealWax, type ResolvedInvitation } from "@/lib/invitation";
 import { SEAL_PATHS, stampSvg } from "@/lib/invitation-art";
 import { siteLogo } from "@/lib/invitation-data";
 import type { EventRow } from "@/lib/types";
@@ -91,6 +91,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const inv = resolveInvitation(site?.invitation, event, siteLogo(site?.style));
   const env = envelopePaper(inv);
   const name = envelopeWords(inv.envelopeText, (hh.data as { name: string } | null)?.name ?? null);
+  const layout = envelopeLayout(name);
   const script = await font(inv.envelopeFont.replace(/ /g, "+"), name + inv.initials);
   const logo = inv.sealMark === "logo" && inv.sealImageUrl ? await logoImpression(inv.sealImageUrl) : null;
   const stamp = stampSvg(inv.stamp, inv.accentColor);
@@ -115,8 +116,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
           {stamp && (
             <img src={`data:image/svg+xml;base64,${Buffer.from(stamp.replace(/'/g, '"')).toString("base64")}`} width={96} height={115} alt="" style={{ position: "absolute", right: 46, bottom: 40, transform: "rotate(4deg)" }} />
           )}
-          <div style={{ position: "absolute", left: 60, right: 60, bottom: 70, display: "flex", justifyContent: "center", color: env.ink, fontSize: name.length > 26 ? 60 : 80, fontFamily: "Script" }}>
-            {name}
+          {/* Between the seal (its edge is at y≈500) and the bottom edge, centered; long names go on two lines. */}
+          <div style={{ position: "absolute", left: 60, right: 60, top: 512, bottom: 28, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: env.ink, fontSize: Math.round(80 * layout.scale), lineHeight: 1.12, fontFamily: "Script", textAlign: "center" }}>
+            {layout.lines.map((l, i) => <div key={i} style={{ display: "flex" }}>{l}</div>)}
           </div>
         </div>
       </div>

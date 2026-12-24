@@ -49,11 +49,13 @@
     radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--env-paper) 96%, #fff), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--env-paper) 94%, #000), var(--env-paper) 45%, color-mix(in srgb, var(--env-paper) 92%, #000));
 }
+/* Between the seal (its edge is at 72%) and the bottom edge, centered; long names come as two lines, smaller. */
 .inv-name {
-  position: absolute; left: 8%; right: 8%; bottom: 13%; text-align: center; color: var(--env-ink);
-  font-family: var(--env-font, 'Pinyon Script'), cursive; font-size: clamp(24px, 7cqi, 42px); line-height: 1.15;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  position: absolute; left: 6%; right: 6%; top: 74%; bottom: 4%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; color: var(--env-ink); font-family: var(--env-font, 'Pinyon Script'), cursive;
+  font-size: calc(clamp(24px, 7cqi, 42px) * var(--name-scale, 1)); line-height: 1.12;
 }
+.inv-name > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A soft shadow under the closed flap, so it reads as a fold of paper and not a drawing. */
 .inv-flap-shade { position: absolute; left: 0; top: 0; width: 100%; height: 62%; z-index: 3; fill: rgba(0, 0, 0, .16); pointer-events: none; transition: opacity .35s ease .3s; }
