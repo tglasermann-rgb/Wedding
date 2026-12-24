@@ -6,7 +6,8 @@ import { markManualSent, prepareManual, type ManualRow } from "./compose-actions
 
 type Device = "desktop" | "ios" | "android";
 type DesktopOpen = "web" | "app";
-const OPEN_KEY = "celebrate.whatsappOpen";
+// v2: the app became the default on computers (WhatsApp Web can't be reused in one window).
+const OPEN_KEY = "celebrate.whatsappOpen.v2";
 const WINDOW_NAME = "celebrate-whatsapp";
 
 function detectDevice(): Device {
@@ -19,9 +20,9 @@ function detectDevice(): Device {
 
 /**
  * Where a guest's chat opens, with as few taps as possible:
- * - computer, WhatsApp Web: straight into web.whatsapp.com in one side window that is reused for every guest,
- *   so the Celebrate page (and its "Next" button) stays visible beside it;
- * - computer, WhatsApp app: whatsapp:// opens the installed app directly;
+ * - computer, WhatsApp app (default): whatsapp:// opens the installed app directly, with no new windows;
+ * - computer, WhatsApp Web: straight into web.whatsapp.com in a side window. WhatsApp Web cuts its link to the
+ *   page that opened it (Cross-Origin-Opener-Policy), so each guest gets a new window; we can't reuse or close it;
  * - iPhone: wa.me, which iOS hands straight to the app; Android: whatsapp:// opens the app directly.
  */
 function chatUrl(device: Device, open: DesktopOpen, digits: string, text: string) {
@@ -41,7 +42,7 @@ export function ManualWhatsApp({ eventId, buildForm, count, consent }: {
   const [error, setError] = useState<string | null>(null);
   const [loading, start] = useTransition();
   const [device, setDevice] = useState<Device>("desktop");
-  const [openIn, setOpenIn] = useState<DesktopOpen>("web");
+  const [openIn, setOpenIn] = useState<DesktopOpen>("app");
   const nextRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function ManualWhatsApp({ eventId, buildForm, count, consent }: {
   const picker = device === "desktop" && (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="text-stone-500">Open in</span>
-      {([["web", "WhatsApp Web"], ["app", "WhatsApp app"]] as const).map(([o, l]) => (
+      {([["app", "WhatsApp app"], ["web", "WhatsApp Web"]] as const).map(([o, l]) => (
         <button key={o} type="button" onClick={() => chooseOpen(o)} aria-pressed={openIn === o}
           className={`rounded-full px-3 py-1 font-medium transition ${openIn === o ? "bg-[#128c7e] text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
       ))}
@@ -100,8 +101,8 @@ export function ManualWhatsApp({ eventId, buildForm, count, consent }: {
   const tip = device !== "desktop"
     ? "Tap Next, tap send in WhatsApp, then come back here for the next one."
     : openIn === "web"
-      ? "WhatsApp Web opens in one window beside this page. Press Enter to send, then click Next here. Close other WhatsApp Web tabs first."
-      : "Your WhatsApp app opens with the message ready. Press Enter to send, then click Next here. Tick “Always allow” the first time your browser asks.";
+      ? "WhatsApp Web opens a new window beside this page for each guest. Press Enter to send, close it (⌘W / Ctrl+W), then click Next here."
+      : "Your WhatsApp app opens with the message ready. Press Enter to send, then click Next here. Tick “Always allow” the first time your browser asks. Nothing opens? Install the WhatsApp app or switch to WhatsApp Web.";
 
   if (!rows) {
     return (
