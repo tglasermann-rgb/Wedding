@@ -50,6 +50,12 @@
 /* Solid bar above a designed cover picture: page background and text colors, never over the picture. */
 .site-nav[data-solid] { margin-bottom: 0; background: var(--site-bg); color: var(--site-fg); box-shadow: 0 1px 0 var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
 
+/* RSVP saved banner, at the top of the page right after a guest answers. The menu turns into a solid
+   bar so it sits above the banner instead of over it, the same as above a designed cover picture. */
+.site:has(> .rsvp-saved) .site-nav { margin-bottom: 0; background: var(--site-bg); color: var(--site-fg); box-shadow: 0 1px 0 var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+.site .rsvp-saved { background: color-mix(in oklab, var(--site-accent) 9%, var(--site-bg)); border-bottom: 1px solid var(--line); animation: site-fade .5s ease both; }
+.site .rsvp-saved-check { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--site-accent); color: var(--site-on-accent); }
+
 /* ---------- Motion ---------- */
 @keyframes site-up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes site-fade { from { opacity: 0; } to { opacity: 1; } }

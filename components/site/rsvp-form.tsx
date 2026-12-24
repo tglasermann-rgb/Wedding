@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { submitRsvpAction } from "@/app/[slug]/actions";
 import type { RsvpStatus } from "@/lib/types";
 import type { RsvpData } from "./sections";
+import { RSVP_SAVED_EVENT, rsvpOutcome } from "./rsvp-saved";
 
 const OPTIONS: { v: Exclude<RsvpStatus, "pending">; l: string }[] = [{ v: "yes", l: "Yes, I'll be there" }, { v: "maybe", l: "Maybe" }, { v: "no", l: "Can't make it" }];
 const inp = "w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2 text-sm text-inherit placeholder:opacity-50 [&>option]:text-black";
@@ -35,7 +36,11 @@ export function RsvpForm({ slug, data, sessions, deadline, open }: { slug: strin
         meals: Object.entries(meals).filter(([, v]) => v).map(([guestId, value]) => ({ guestId, value })),
       });
       setResult(r);
-      if (r.ok) setPlusOnes([]);
+      if (r.ok) {
+        setPlusOnes([]);
+        // Only once the answer is really saved: bring the guest back to the top of the website.
+        window.dispatchEvent(new CustomEvent(RSVP_SAVED_EVENT, { detail: rsvpOutcome(Object.values(statuses)) }));
+      }
     });
   }
 
