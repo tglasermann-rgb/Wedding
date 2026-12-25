@@ -52,7 +52,7 @@ async function loadRsvp(eventId: string, token: string, mealOptions: string[], s
   };
 }
 
-/** QR pass and table for a household once anyone in it has said yes. */
+/** QR pass (when the event uses QR check-in) and table for a household once anyone in it has said yes. */
 async function loadPass(event: EventRow, rsvp: RsvpData): Promise<EntryPassData | null> {
   const coming = rsvp.guests.filter((g) => Object.values(g.statuses).includes("yes"));
   if (!coming.length) return null;
@@ -63,12 +63,11 @@ async function loadPass(event: EventRow, rsvp: RsvpData): Promise<EntryPassData 
   ]);
   const perGuest = tableLabels(asPlanSeats(seats), new Map((sessions ?? []).map((x) => [x.id, x.name])));
   const labels = [...new Set(coming.flatMap((g) => perGuest.get(g.id)?.split(" · ") ?? []))];
-  return {
-    qr: await qrSvg(passUrl(env.appUrl(), event.slug, rsvp.token)),
-    names: coming.map((g) => g.name.split(" ")[0]),
-    table: labels.length ? labels.join(" & ") : null,
-    photosUrl: event.photos_enabled && event.photo_token ? `/p/${event.photo_token}` : null,
-  };
+  const qr = event.checkin_qr === false ? null : await qrSvg(passUrl(env.appUrl(), event.slug, rsvp.token));
+  const table = labels.length ? labels.join(" & ") : null;
+  const photosUrl = event.photos_enabled && event.photo_token ? `/p/${event.photo_token}` : null;
+  if (!qr && !table && !photosUrl) return null;
+  return { qr, names: coming.map((g) => g.name.split(" ")[0]), table, photosUrl };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
