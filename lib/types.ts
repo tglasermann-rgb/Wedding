@@ -28,6 +28,8 @@ export interface EventRow {
   final_count_at: string | null;
   photo_token: string;
   photos_enabled: boolean;
+  /** Guests get a QR entry pass on their RSVP page (check-in by scan). Missing before its migration: treat as on. */
+  checkin_qr?: boolean;
   created_at: string;
 }
 

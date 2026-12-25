@@ -30,3 +30,11 @@ export async function setCheckedIn(eventId: string, guestIds: string[], on: bool
     return { ok: false, at: null, message: e instanceof Error ? e.message : "Couldn’t save the check-in." };
   }
 }
+
+/** Turns the guests' QR entry pass (and the door scanner) on or off for this event. */
+export async function setCheckinQr(eventId: string, enabled: boolean) {
+  const { supabase } = await requireEvent(eventId, { edit: true, area: "checkin" });
+  const { error } = await supabase.from("events").update({ checkin_qr: z.boolean().parse(enabled) }).eq("id", eventId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/dashboard/${eventId}/checkin`);
+}

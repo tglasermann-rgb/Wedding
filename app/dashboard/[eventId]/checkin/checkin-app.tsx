@@ -8,6 +8,7 @@ import { tokenFromScan } from "@/lib/pass";
 import { Icon } from "@/components/icons";
 import { Scanner } from "./scanner";
 import { setCheckedIn } from "./actions";
+import { QrToggle } from "./qr-toggle";
 
 export interface CheckinMember {
   id: string;
@@ -41,8 +42,10 @@ function Ring({ value, total }: { value: number; total: number }) {
   );
 }
 
-export function CheckinApp({ eventId, eventName, households: initial, canEdit, sessionId = null, sessions = [] }: {
+export function CheckinApp({ eventId, eventName, households: initial, canEdit, qr = true, sessionId = null, sessions = [] }: {
   eventId: string; eventName: string; households: CheckinHousehold[]; canEdit: boolean;
+  /** The event gives guests QR entry passes; off hides the scanner (check-in by name only). */
+  qr?: boolean;
   /** The event of the celebration being checked in; null is the general check-in. */
   sessionId?: string | null;
   /** The celebration's events, when it has more than one. */
@@ -116,6 +119,7 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit, s
             </select>
           </label>
         )}
+        {canEdit && <QrToggle eventId={eventId} enabled={qr} />}
         {!canEdit && <p className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600">View only: ask the host for edit access to check guests in.</p>}
       </header>
 
@@ -132,14 +136,14 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit, s
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
         <div className="space-y-4">
-          <div className="relative">
+          {qr && <div className="relative">
             <Scanner onCode={onCode} paused={!!current} />
             {flash && (
               <div key={flash.key} className={`checkin-flash pointer-events-none absolute inset-x-4 top-4 rounded-2xl px-4 py-3 text-center text-sm font-semibold shadow-lg ${flash.tone === "ok" ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}>
                 {flash.tone === "ok" ? "✓ " : "✕ "}{flash.text}
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="relative">
             <Icon name="search" width={18} height={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
@@ -178,7 +182,7 @@ export function CheckinApp({ eventId, eventName, households: initial, canEdit, s
             <HouseholdCard household={current} canEdit={canEdit} pending={pending} onToggle={save} onClose={() => setSelected(null)} />
           ) : (
             <div className="grid min-h-48 place-items-center rounded-3xl border-2 border-dashed border-stone-200 p-6 text-center text-stone-500">
-              <p>Scan a code or search a name<br />to see the party and their table.</p>
+              <p>{qr ? "Scan a code or search a name" : "Search a name"}<br />to see the party and their table.</p>
             </div>
           )}
           {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

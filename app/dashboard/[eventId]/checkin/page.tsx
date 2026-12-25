@@ -50,6 +50,7 @@ export default async function CheckinPage({ params, searchParams }: { params: Pr
       eventName={event.hosts ?? event.title}
       households={[...byHousehold.values()].sort((a, b) => a.name.localeCompare(b.name))}
       canEdit={canEdit}
+      qr={event.checkin_qr !== false}
       sessionId={sid}
       sessions={sessions.length > 1 ? sessions.map((x) => ({ id: x.id, name: x.name })) : []}
     />
