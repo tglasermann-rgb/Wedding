@@ -28,7 +28,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
     supabase.from("campaigns").select("*, template:message_templates(name,channel)").eq("event_id", eventId).order("created_at", { ascending: false }),
     supabase.from("automations").select("*, template:message_templates(name,channel)").eq("event_id", eventId).order("days_before", { ascending: false }),
     mq,
-    supabase.from("households").select("name,token").eq("event_id", eventId).order("created_at").limit(2000),
+    supabase.from("households").select("id,name,token").eq("event_id", eventId).order("created_at").limit(2000),
   ]);
   const { data: sampleGuest } = await supabase.from("guests").select("first_name,last_name,household:households(name,token)").eq("event_id", eventId).eq("is_child", false).order("created_at").limit(1).maybeSingle();
   const hh = sampleGuest?.household as unknown as { name: string; token: string } | null;
@@ -65,7 +65,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         </div>
       </header>
 
-      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} myEmail={user.email ?? ""} invitations={(households ?? []).map((h) => ({ token: h.token, name: h.name }))} />}
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} myEmail={user.email ?? ""} invitations={(households ?? []).map((h) => ({ id: h.id, token: h.token, name: h.name }))} />}
 
       {canEdit && (
         <details className="group rounded-3xl border border-stone-200 bg-white">
