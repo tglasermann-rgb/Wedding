@@ -22,7 +22,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   eventId: string;
   myEmail?: string;
   /** The event's invitations (households); a test email is sent as the chosen one. */
-  invitations?: { token: string; name: string }[];
+  invitations?: { id?: string; token: string; name: string }[];
   envelopePreview?: string;
   waAuto?: boolean;
   sessions: SessionRow[];
@@ -37,6 +37,10 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   const [sessionId, setSessionId] = useState("");
   const [kids, setKids] = useState(false);
   const [noEmail, setNoEmail] = useState(false);
+  // "Choose people": send only to the invitations picked by name (ignores the other filters).
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
   const [schedule, setSchedule] = useState(false);
   const [consent, setConsent] = useState(false);
   const [waMode, setWaMode] = useState<"mine" | "auto">(waAuto ? "auto" : "mine");
@@ -50,6 +54,13 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, startTest] = useTransition();
   const sortedInvs = useMemo(() => [...invitations].sort((a, b) => a.name.localeCompare(b.name)), [invitations]);
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const matches = useMemo(() => {
+    const q = norm(search.trim());
+    if (!q) return [];
+    return sortedInvs.filter((h) => h.id && !picked.includes(h.id) && norm(h.name).includes(q)).slice(0, 8);
+  }, [search, sortedInvs, picked]);
+  const nameOf = (id: string) => invitations.find((h) => h.id === id)?.name ?? "";
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -57,12 +68,17 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   useEffect(() => {
     const fd = new FormData();
     fd.set("channel", channel);
-    rsvp.forEach((s) => fd.append("rsvp", s));
-    if (sessionId) fd.set("sessionId", sessionId);
+    if (picking) {
+      if (!picked.length) return setCount({ recipients: 0, skipped: 0 });
+      picked.forEach((id) => fd.append("householdId", id));
+    } else {
+      rsvp.forEach((s) => fd.append("rsvp", s));
+      if (sessionId) fd.set("sessionId", sessionId);
+      if (channel === "whatsapp" && noEmail) fd.set("noEmail", "on");
+    }
     if (kids) fd.set("includeChildren", "on");
-    if (channel === "whatsapp" && noEmail) fd.set("noEmail", "on");
     startCount(async () => setCount(await countRecipients(eventId, fd)));
-  }, [eventId, channel, rsvp, sessionId, kids, noEmail]);
+  }, [eventId, channel, rsvp, sessionId, kids, noEmail, picking, picked]);
 
   function pick(p: (typeof PRESETS)[number]) {
     setPreset(p); setSubject(p.subject); setBody(p.body); setRsvp(p.audience);
@@ -115,9 +131,11 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
         <input type="hidden" name="preset" value={preset.label} />
         <input type="hidden" name="preset_id" value={preset.id} />
         <input type="hidden" name="wa_template_name" value={preset.wa} />
-        {rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
+        {picking
+          ? picked.map((id) => <input key={id} type="hidden" name="householdId" value={id} />)
+          : rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
-        {channel === "whatsapp" && noEmail && <input type="hidden" name="noEmail" value="on" />}
+        {!picking && channel === "whatsapp" && noEmail && <input type="hidden" name="noEmail" value="on" />}
 
         <div className="space-y-5 p-6">
           <div>
@@ -196,12 +214,42 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">3 · Who gets it?</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setRsvp([])} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${rsvp.length === 0 ? "bg-aubergine text-linen" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>Everyone</button>
+              <button type="button" onClick={() => { setPicking(false); setRsvp([]); }} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${!picking && rsvp.length === 0 ? "bg-aubergine text-linen" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>Everyone</button>
               {AUDIENCE.map(([s, l]) => (
-                <button key={s} type="button" onClick={() => toggle(s)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${rsvp.includes(s) ? "bg-aubergine text-linen" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
+                <button key={s} type="button" onClick={() => { if (picking) { setPicking(false); setRsvp([s]); } else toggle(s); }} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${!picking && rsvp.includes(s) ? "bg-aubergine text-linen" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
               ))}
+              {sortedInvs.some((h) => h.id) && (
+                <button type="button" onClick={() => setPicking(true)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${picking ? "bg-aubergine text-linen" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>Choose people</button>
+              )}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+            {picking && (
+              <div className="mt-3 space-y-2">
+                {picked.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {picked.map((id) => (
+                      <span key={id} className="inline-flex items-center gap-1.5 rounded-full bg-aubergine/10 py-1 pl-3 pr-1.5 text-sm font-medium text-aubergine">
+                        {nameOf(id)}
+                        <button type="button" onClick={() => setPicked((p) => p.filter((x) => x !== id))} aria-label={`Remove ${nameOf(id)}`} className="grid size-5 place-items-center rounded-full hover:bg-aubergine/15">×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type a name to find an invitation…" aria-label="Find an invitation by name"
+                  className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm focus:border-aubergine focus:outline-none" />
+                {matches.length > 0 && (
+                  <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 bg-white">
+                    {matches.map((h) => (
+                      <li key={h.id}>
+                        <button type="button" onClick={() => { setPicked((p) => [...p, h.id!]); setSearch(""); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-stone-50">{h.name}</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {search.trim() && matches.length === 0 && <p className="text-xs text-stone-500">No invitation matches &ldquo;{search.trim()}&rdquo;.</p>}
+                {!picked.length && !search.trim() && <p className="text-xs text-stone-500">Only the invitations you pick get it. Handy for a test or a single guest.</p>}
+              </div>
+            )}
+            {!picking && <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
               {sessions.length > 1 && (
                 <select name="sessionId" value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="rounded-lg border border-stone-200 bg-white px-2 py-1.5">
                   <option value="">All events</option>
@@ -212,8 +260,8 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
               {channel === "whatsapp" && (
                 <label className="flex items-center gap-2"><input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} className="accent-[#2e1f3a]" /> Only invitations with no email</label>
               )}
-            </div>
-            {channel === "whatsapp" && noEmail && <p className="mt-2 text-xs text-stone-500">Invitations where someone has an email are left out, so they don&rsquo;t get it twice.</p>}
+            </div>}
+            {!picking && channel === "whatsapp" && noEmail && <p className="mt-2 text-xs text-stone-500">Invitations where someone has an email are left out, so they don&rsquo;t get it twice.</p>}
           </div>
 
           <div className="rounded-2xl bg-linen p-4">

@@ -49,6 +49,10 @@ describe("audience", () => {
     // h1 and h2 have an email; h4's only email opted out, so it counts as no email.
     expect(resolveAudience(list, { noEmail: true }, "whatsapp").recipients.map((x) => x.guest.id)).toEqual(["6", "7"]);
   });
+  it("can send to only the invitations picked by name", () => {
+    const r = resolveAudience(gs, { householdIds: ["h2"], includeChildren: false }, "email");
+    expect(r.recipients.map((x) => x.guest.id)).toEqual(["5"]);
+  });
   it("filters by tag and side", () => {
     expect(resolveAudience(gs, { tags: ["trabajo"] }, "email").recipients.map((x) => x.guest.id)).toEqual(["5"]);
     expect(resolveAudience(gs, { side: "novio" }, "email").recipients).toHaveLength(1);

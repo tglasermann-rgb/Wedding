@@ -30,6 +30,7 @@ function audienceFrom(fd: FormData) {
     side: String(fd.get("side") || "") || undefined,
     includeChildren: fd.get("includeChildren") ? true : false,
     noEmail: fd.get("noEmail") ? true : undefined,
+    householdIds: fd.getAll("householdId").map(String).filter(Boolean),
   });
 }
 
