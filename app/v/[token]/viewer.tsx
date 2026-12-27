@@ -17,7 +17,6 @@ const T = {
     maybe: "Maybe", child: "child", updated: "Updates by itself every minute.",
     reply: (s: RsvpStatus) => (s === "yes" ? "is coming" : s === "no" ? "can't make it" : s === "maybe" ? "said maybe" : "replied"),
     ago: (m: number) => (m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`),
-    locale: "en-US",
   },
   es: {
     kicker: "Confirmaciones · solo lectura", coming: "Vienen", declined: "No vienen", waiting: "Sin respuesta", people: "personas",
@@ -27,7 +26,6 @@ const T = {
     maybe: "Quizás", child: "niño", updated: "Se actualiza solo cada minuto.",
     reply: (s: RsvpStatus) => (s === "yes" ? "viene" : s === "no" ? "no puede venir" : s === "maybe" ? "dijo quizás" : "respondió"),
     ago: (m: number) => (m < 1 ? "recién" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`),
-    locale: "es",
   },
 } as const;
 
@@ -39,7 +37,7 @@ const MARK: Record<RsvpStatus, string> = { yes: "✓", no: "✗", maybe: "?", pe
 const uniform = (p: { status: RsvpStatus; bySession: { status: RsvpStatus }[] }) => p.bySession.every((s) => s.status === p.status);
 const inFilter = (s: RsvpStatus, f: Filter) => f === "all" || (f === "waiting" ? s === "pending" || s === "maybe" : s === f);
 
-export function RsvpViewer({ title, date, data, recent }: { title: string; date: string | null; data: ViewerData; recent: { name: string; status: RsvpStatus; at: string }[] }) {
+export function RsvpViewer({ title, date, data, recent }: { title: string; date: string; data: ViewerData; recent: { name: string; status: RsvpStatus; at: string }[] }) {
   const router = useRouter();
   const [lang, setLang] = useState<Lang>("en");
   const [q, setQ] = useState("");
@@ -75,7 +73,7 @@ export function RsvpViewer({ title, date, data, recent }: { title: string; date:
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">{t.kicker}</p>
           <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-          {date && <p className="text-sm text-stone-500">{new Date(date + "T12:00:00").toLocaleDateString(t.locale, { month: "long", day: "numeric", year: "numeric" })}</p>}
+          {date && <p className="text-sm text-stone-500">{date}</p>}
         </div>
         <div className="flex shrink-0 rounded-full border border-stone-200 bg-white p-0.5 text-xs font-semibold">
           {(["en", "es"] as const).map((l) => (
