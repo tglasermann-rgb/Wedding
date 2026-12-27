@@ -344,4 +344,81 @@ insert into guests (event_id, household_id, first_name) values ('e0000000-0000-0
 delete from events where id = 'e0000000-0000-0000-0000-0000000000cc';
 select assert(not exists (select 1 from trash where event_id = 'e0000000-0000-0000-0000-0000000000cc'), 'deleting an event skips the trash');
 
+-- RSVP history: every answer is kept, add-only, and survives deleting the guest, the invitation or the event.
+insert into events (id, slug, title) values ('e0000000-0000-0000-0000-0000000000d1', 'historial', 'Historial');
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000000d1', 'e0000000-0000-0000-0000-0000000000d1', 'Fam Historial');
+insert into guests (id, event_id, household_id, first_name, last_name) values
+  ('9d000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'a0000000-0000-0000-0000-0000000000d1', 'Ana', 'Gómez'),
+  ('9d000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-0000000000d1', 'a0000000-0000-0000-0000-0000000000d1', 'Beto', 'Gómez');
+insert into event_sessions (id, event_id, name) values ('5d000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'Ceremony');
+insert into rsvp_questions (id, event_id, label) values ('9e000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'Song request');
+-- A guest answers from the RSVP page (anonymous).
+reset request.jwt.claim.sub;
+set request.jwt.claims = '{"role":"anon"}';
+insert into rsvp_responses (guest_id, session_id, event_id, status, channel, responded_at) values
+  ('9d000000-0000-0000-0000-000000000001', '5d000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'yes', 'web', now()),
+  ('9d000000-0000-0000-0000-000000000002', '5d000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'no', 'web', now());
+insert into rsvp_answers (question_id, guest_id, event_id, value) values ('9e000000-0000-0000-0000-000000000001', '9d000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-0000000000d1', 'Bésame mucho');
+update guests set dietary = 'Vegan', meal = 'Fish' where id = '9d000000-0000-0000-0000-000000000001';
+update rsvp_responses set status = 'maybe', responded_at = now() + interval '1 minute' where guest_id = '9d000000-0000-0000-0000-000000000001';
+reset request.jwt.claims;
+select assert((select count(*) from rsvp_history where event_id = 'e0000000-0000-0000-0000-0000000000d1' and kind = 'response') = 3
+  and exists (select 1 from rsvp_history where guest_name = 'Ana Gómez' and household_name = 'Fam Historial' and session_name = 'Ceremony'
+                and event_slug = 'historial' and op = 'update' and previous_status = 'yes' and status = 'maybe' and actor_kind = 'guest'),
+  'history keeps each RSVP, with names and the change');
+select assert(exists (select 1 from rsvp_history where kind = 'answer' and question_label = 'Song request' and value = 'Bésame mucho')
+  and exists (select 1 from rsvp_history where kind = 'dietary' and value = 'Vegan') and exists (select 1 from rsvp_history where kind = 'meal' and value = 'Fish'),
+  'history keeps answers, dietary notes and meals');
+-- Renaming a guest is not an RSVP change.
+update guests set first_name = 'Anita' where id = '9d000000-0000-0000-0000-000000000001';
+select assert((select count(*) from rsvp_history where guest_id = '9d000000-0000-0000-0000-000000000001' and kind in ('dietary', 'meal')) = 2, 'a rename adds nothing');
+-- Deleting a guest, then the whole event: the answers are still there, with readable names.
+delete from guests where id = '9d000000-0000-0000-0000-000000000002';
+select assert(exists (select 1 from rsvp_history where guest_id = '9d000000-0000-0000-0000-000000000002' and kind = 'response' and op = 'delete'
+  and previous_status = 'no' and guest_name = 'Beto Gómez' and session_name = 'Ceremony'), 'a deleted guest''s RSVP is kept');
+delete from events where id = 'e0000000-0000-0000-0000-0000000000d1';
+select assert((select count(*) from rsvp_history where event_id = 'e0000000-0000-0000-0000-0000000000d1') >= 8
+  and exists (select 1 from rsvp_history where event_id = 'e0000000-0000-0000-0000-0000000000d1' and op = 'delete' and previous_status = 'maybe'
+                and guest_name = 'Anita Gómez' and session_name = 'Ceremony' and event_slug = 'historial'),
+  'the history outlives a deleted event');
+-- Add-only, even for the owner of the database.
+do $$ begin
+  delete from rsvp_history;
+  raise exception 'ASSERT FAILED: history row deleted';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+do $$ begin
+  update rsvp_history set status = 'yes';
+  raise exception 'ASSERT FAILED: history row changed';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+do $$ begin
+  truncate rsvp_history;
+  raise exception 'ASSERT FAILED: history truncated';
+exception when others then if sqlerrm like 'ASSERT FAILED%' then raise; end if; end $$;
+-- Private: guests and hosts see nothing; only the platform admin reads it.
+set role anon;
+do $$ begin
+  perform 1 from rsvp_history;
+  raise exception 'ASSERT FAILED: anon read the history';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into rsvp_history (event_id, kind, op, actor_kind) values ('e0000000-0000-0000-0000-00000000000a', 'response', 'insert', 'guest');
+  raise exception 'ASSERT FAILED: anon wrote the history';
+exception when insufficient_privilege then null; end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select assert(not exists (select 1 from rsvp_history), 'hosts cannot read the RSVP history');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select assert(exists (select 1 from rsvp_history), 'the platform admin reads the RSVP history');
+reset role;
+-- If the history ever fails, the guest's RSVP still saves.
+alter table rsvp_history add constraint rsvp_history_test_break check (kind <> 'response') not valid;
+insert into events (id, slug, title) values ('e0000000-0000-0000-0000-0000000000d2', 'historial-2', 'H2');
+insert into households (id, event_id, name) values ('a0000000-0000-0000-0000-0000000000d2', 'e0000000-0000-0000-0000-0000000000d2', 'Fam H2');
+insert into guests (id, event_id, household_id, first_name) values ('9d000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-0000000000d2', 'a0000000-0000-0000-0000-0000000000d2', 'Ce');
+insert into event_sessions (id, event_id, name) values ('5d000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-0000000000d2', 'Party');
+insert into rsvp_responses (guest_id, session_id, event_id, status) values ('9d000000-0000-0000-0000-000000000003', '5d000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-0000000000d2', 'yes');
+select assert((select status from rsvp_responses where guest_id = '9d000000-0000-0000-0000-000000000003') = 'yes', 'a broken history never blocks an RSVP');
+alter table rsvp_history drop constraint rsvp_history_test_break;
+
 select 'ALL RLS TESTS PASSED' as result;
