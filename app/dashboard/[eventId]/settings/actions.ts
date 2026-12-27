@@ -14,6 +14,7 @@ import { generatePassword } from "@/lib/password";
 import type { MemberRole } from "@/lib/types";
 import type { ActionState } from "@/components/action-form";
 import { matchTimeZone, safeTimeZone } from "@/lib/timezone";
+import { newViewerToken } from "@/lib/viewer";
 
 const path = (id: string) => `/dashboard/${id}/settings`;
 const opt = z.string().optional().transform((v) => v || null);
@@ -155,4 +156,17 @@ export async function removeMember(eventId: string, userId: string) {
   if (userId === user.id) throw new Error("You can’t remove yourself.");
   await createAdminClient().from("event_members").delete().eq("event_id", eventId).eq("user_id", userId);
   revalidatePath(path(eventId));
+}
+
+// ---------- View-only RSVP link for family (/v/<token>) ----------
+
+/** Turns the link on with a new address (so an old, turned-off link never comes back), or off. Hosts only. */
+export async function setViewerLink(eventId: string, on: boolean): Promise<string | null> {
+  const { supabase, isOwner } = await requireEvent(eventId);
+  if (!isOwner) throw new Error("Only the hosts can share the RSVP list.");
+  const token = on ? newViewerToken() : null;
+  const { error } = await supabase.from("events").update({ viewer_token: token }).eq("id", eventId);
+  if (error) throw new Error(error.message);
+  revalidatePath(path(eventId));
+  return token ? `${env.appUrl()}/v/${token}` : null;
 }
