@@ -47,7 +47,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   const [schedule, setSchedule] = useState(false);
   const [consent, setConsent] = useState(false);
   const [waMode, setWaMode] = useState<"mine" | "auto">(waAuto ? "auto" : "mine");
-  const manual = channel === "whatsapp" && waMode === "mine";
+  // Texts: "From my iPhone" opens the Messages app per guest, from the host's own number (no Twilio, no credits).
+  const [smsMode, setSmsMode] = useState<"mine" | "auto">("mine");
+  const manual = (channel === "whatsapp" && waMode === "mine") || (channel === "sms" && smsMode === "mine");
   const [count, setCount] = useState<{ recipients: number; skipped: number } | null>(null);
   const [, startCount] = useTransition();
   const [state, formAction, sending] = useActionState(sendComposed.bind(null, eventId), null);
@@ -224,10 +226,20 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 ))}
               </div>
             )}
-            {channel === "sms" && !smsReady && (
+            {channel === "sms" && (
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                {([["mine", "From my iPhone"], ["auto", "Automatic (Celebrate number)"]] as const).map(([m, l]) => (
+                  <button key={m} type="button" onClick={() => setSmsMode(m)} aria-pressed={smsMode === m} className={`rounded-full px-3.5 py-1.5 font-medium transition ${smsMode === m ? "bg-[#0a84ff] text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{l}</button>
+                ))}
+              </div>
+            )}
+            {channel === "sms" && manual && (
+              <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, with their personal link. We open Messages with each guest&rsquo;s text ready; you tap send. Uses no message credits.</p>
+            )}
+            {channel === "sms" && !manual && !smsReady && (
               <p className="mt-2 text-xs text-amber-700">Text messages aren&rsquo;t connected yet, so nothing can go out by text.</p>
             )}
-            {manual && (
+            {manual && channel === "whatsapp" && (
               <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, so it feels personal and replies come straight to you. We open WhatsApp with each guest&rsquo;s message ready; you tap send.</p>
             )}
             {channel === "whatsapp" && !manual && !waAuto && (
@@ -305,7 +317,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
               <span>I confirm these guests know me and expect to hear from me about this event.</span>
             </label>
 {manual ? (
-              <ManualWhatsApp eventId={eventId} count={count?.recipients ?? 0} consent={consent} buildForm={() => new FormData(formRef.current!)} />
+              <ManualWhatsApp key={channel} channel={channel === "sms" ? "sms" : "whatsapp"} eventId={eventId} count={count?.recipients ?? 0} consent={consent} buildForm={() => new FormData(formRef.current!)} />
             ) : (
                         <button disabled={sending || !count?.recipients || !consent || (channel === "sms" && !smsReady)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
               <Icon name="send" width={18} height={18} />
@@ -338,10 +350,10 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
             </div>
           ) : channel === "sms" ? (
             <div className="mx-auto max-w-sm overflow-hidden rounded-[28px] bg-white shadow-lg ring-1 ring-stone-200">
-              <div className="border-b border-stone-100 bg-stone-50 px-4 py-3 text-center text-xs text-stone-500">Text message · from the Celebrate number</div>
+              <div className="border-b border-stone-100 bg-stone-50 px-4 py-3 text-center text-xs text-stone-500">Text message · {manual ? "from your iPhone" : "from the Celebrate number"}</div>
               <div className="min-h-64 p-3">
                 <div key={preset.id + channel} className="slide-up max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-stone-200 px-3 py-2 text-sm text-stone-900">
-                  {smsBody(renderTemplate(body, { ...smsVars, household: sample.household })).split(/(https?:\/\/\S+)/g).map((part, i) =>
+                  {(manual ? smsSafe(renderTemplate(body, { ...smsVars, household: sample.household })).trim() : smsBody(renderTemplate(body, { ...smsVars, household: sample.household }))).split(/(https?:\/\/\S+)/g).map((part, i) =>
                     /^https?:\/\//.test(part) ? <span key={i} className="break-all text-[#027eb5] underline">{part}</span> : <span key={i}>{part}</span>)}
                 </div>
               </div>

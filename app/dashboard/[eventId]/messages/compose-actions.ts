@@ -10,6 +10,7 @@ import { renderTemplate } from "@/lib/messaging/render-template";
 import { presetLayout } from "@/lib/messaging/presets";
 import { buildTestEmail } from "@/lib/messaging/test-email";
 import { waNumber } from "@/lib/messaging/wa-link";
+import { smsLinks, smsSafe } from "@/lib/messaging/sms-text";
 import { audienceSchema, resolveAudience } from "@/lib/messaging/audience";
 import type { ActionState } from "@/components/action-form";
 import { createCampaign } from "./actions";
@@ -98,6 +99,7 @@ export async function sendComposedTest(eventId: string, p: { to: string; token?:
 
 export interface ManualRow {
   guestId: string;
+  householdId: string;
   name: string;
   phone: string;
   digits: string | null;
@@ -106,19 +108,23 @@ export interface ManualRow {
   sentAt: string | null;
 }
 
-/** Builds the personalised message for each guest so the host can send it from their own WhatsApp. */
+/**
+ * Builds the personalised message for each guest so the host can send it from their own phone:
+ * WhatsApp, or (channel "sms") the Messages app with the short links, from their own number.
+ */
 export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok: boolean; message?: string; rows?: ManualRow[] }> {
   try {
     const { supabase, event } = await requireEvent(eventId, { edit: true, area: "messages" });
+    const channel = fd.get("channel") === "sms" ? "sms" : "whatsapp";
     const body = String(fd.get("body") ?? "").trim();
     if (!body) return { ok: false, message: "Write a message first." };
     const [guests, sessions] = await Promise.all([loadGuests(supabase, eventId), loadSessions(supabase, eventId)]);
-    const { recipients } = resolveAudience(guests, audienceFrom(fd), "whatsapp");
+    const { recipients } = resolveAudience(guests, audienceFrom(fd), channel);
     // {{event_date}} is each invitation's own: its one day, or its first to last event.
     const dateFor = (householdId: string) =>
       invitationDates(event, sessionsForGuests(sessions, guests.filter((x) => x.household_id === householdId))).short;
     const { data: prior } = await supabase
-      .from("messages").select("guest_id,sent_at,body").eq("event_id", eventId).eq("channel", "whatsapp").eq("provider_message_id", "manual");
+      .from("messages").select("guest_id,sent_at,body").eq("event_id", eventId).eq("channel", channel).eq("provider_message_id", "manual");
     const app = env.appUrl();
     const seen = new Set<string>();
     const rows: ManualRow[] = [];
@@ -127,28 +133,37 @@ export async function prepareManual(eventId: string, fd: FormData): Promise<{ ok
       const key = n?.digits ?? to;
       if (seen.has(key)) continue; // one message per phone number
       seen.add(key);
-      const text = renderTemplate(body, {
+      const token = g.household?.token ?? null;
+      const filled = renderTemplate(body, {
         first_name: g.first_name, last_name: g.last_name, household: g.household?.name,
         event_title: event.title, hosts: event.hosts ?? event.title, event_date: dateFor(g.household_id),
         rsvp_link: g.household?.token ? rsvpLink(app, event.slug, g.household.token) : `${app}/${event.slug}`,
         site_link: `${app}/${event.slug}`,
         invite_link: `${app}/${event.slug}/invite${g.household?.token ? `?i=${g.household.token}` : ""}`,
+        // Texts use the short links (/i/…, /r/…), like the automatic ones; no opt-out line, it's the host's own number.
+        ...(channel === "sms" ? smsLinks(app, token) : {}),
       });
+      const text = channel === "sms" ? smsSafe(filled).trim() : filled;
       const last = (prior ?? []).filter((p) => p.guest_id === g.id && p.body === text).map((p) => p.sent_at as string).sort().pop() ?? null;
-      rows.push({ guestId: g.id, name: g.household?.name || [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
+      rows.push({ guestId: g.id, householdId: g.household_id, name: g.household?.name || [g.first_name, g.last_name].filter(Boolean).join(" "), phone: to, digits: n?.digits ?? null, international: n?.international ?? false, text, sentAt: last });
     }
+    // Same order for everyone sharing the list.
+    rows.sort((a, b) => a.name.localeCompare(b.name));
     return { ok: true, rows };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
 }
 
-/** Records that the host opened WhatsApp for this guest, so it shows up in the message log. Costs no credits. */
-export async function markManualSent(eventId: string, guestId: string, to: string, text: string) {
+/**
+ * Records that the host opened WhatsApp or Messages for this guest, so it shows up in the message log and
+ * others sharing the list see it. It can't tell whether they then tapped send. Costs no credits.
+ */
+export async function markManualSent(eventId: string, guestId: string, to: string, text: string, channel: "whatsapp" | "sms" = "whatsapp") {
   const { supabase } = await requireEvent(eventId, { edit: true, area: "messages" });
   const now = new Date().toISOString();
   await supabase.from("messages").insert({
-    event_id: eventId, guest_id: guestId, channel: "whatsapp", to_address: to, body: text.slice(0, 4000),
+    event_id: eventId, guest_id: guestId, channel: channel === "sms" ? "sms" : "whatsapp", to_address: to, body: text.slice(0, 4000),
     status: "sent", sent_at: now, provider_message_id: "manual",
   });
   return now;
