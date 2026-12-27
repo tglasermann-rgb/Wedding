@@ -5,6 +5,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { BillingCard } from "./billing-card";
 import { TeamCard } from "./team-card";
+import { ViewerCard } from "./viewer-card";
+import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadTeam } from "@/lib/team";
 import { addQuestion, deleteQuestion, deleteSession, saveSession, updateEvent } from "./actions";
@@ -109,6 +111,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
         <p className="text-sm text-stone-600">{members?.length ?? 0} people have access to this event. Only the hosts can add people or change what they can see.</p>
       </Card>
     )}
+    {isOwner && <ViewerCard eventId={eventId} initialUrl={event.viewer_token ? `${env.appUrl()}/v/${event.viewer_token}` : null} />}
     </div>
   );
 }
