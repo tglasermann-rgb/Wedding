@@ -79,6 +79,17 @@ Set `SENDER_API_KEY` and a verified sender in `EMAIL_FROM`. Opens and clicks are
 
 Sender rewrites links through its own click tracker (`campaign-statistics.com`), which can show guests a captcha. To avoid it, create a transactional campaign in Sender (Transactional → Create, HTML editor, any content), turn **Enable click tracking** off, and put its id in `SENDER_TRANSACTIONAL_ID`. Emails are then sent through that campaign with our own HTML, using the campaign's sender name and address.
 
+### Text messages (Twilio SMS)
+
+Texts go from one Celebrate number to US/Canada (+1) mobiles only; other numbers are skipped.
+
+1. In Twilio, buy a **toll-free** number with SMS and complete **Toll-Free Verification** (business profile with the EIN; website, privacy policy `/privacy#sms` and terms). Until it's approved, carriers block the texts (error 30032).
+2. Put the number in a Messaging Service (recommended) and set its "A message comes in" webhook to `https://YOUR_DOMAIN/api/webhooks/twilio` (HTTP POST). Delivery status uses the same URL automatically.
+3. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and either `TWILIO_MESSAGING_SERVICE_SID` or `TWILIO_FROM_NUMBER` (E.164).
+4. Apply `supabase/migrations/20261227100000_sms_channel.sql`.
+
+Every text gets "Reply STOP to opt out." at the end; STOP marks the guest `sms_opt_out` (Twilio also blocks and confirms), and yes / no / maybe replies save the RSVP. The webhook checks `X-Twilio-Signature` against `NEXT_PUBLIC_APP_URL`, so that must be the exact public domain.
+
 ### Production (Vercel)
 
 Deploy the repo, set the environment variables, and the cron in `vercel.json` will call `/api/cron/dispatch` every 5 minutes with `CRON_SECRET`.

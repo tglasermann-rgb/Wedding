@@ -62,10 +62,11 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         <div className="flex flex-wrap gap-2 text-xs font-medium">
           <span className={`rounded-full px-3 py-1 ${env.sender() ? "bg-olive/15 text-emerald-800" : "bg-stone-200 text-stone-600"}`}>Email · {env.sender() ? "connected" : "not connected yet"}</span>
           <span className={`rounded-full px-3 py-1 ${env.whatsapp() ? "bg-olive/15 text-emerald-800" : "bg-stone-200 text-stone-600"}`}>WhatsApp · {providers.whatsapp === "Cloud API" ? "connected" : "not connected yet"}</span>
+          <span className={`rounded-full px-3 py-1 ${env.twilio() ? "bg-olive/15 text-emerald-800" : "bg-stone-200 text-stone-600"}`}>Text (SMS) · {env.twilio() ? "connected" : "not connected yet"}</span>
         </div>
       </header>
 
-      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} myEmail={user.email ?? ""} invitations={(households ?? []).map((h) => ({ id: h.id, token: h.token, name: h.name }))} />}
+      {canEdit && <Composer eventId={eventId} sessions={sessions} sample={sample} sendingEnabled={event.status === "active"} waAuto={!!env.whatsapp()} smsReady={!!env.twilio()} envelopePreview={`/api/envelope/${event.slug}${hh?.token ? `?i=${hh.token}` : ""}`} myEmail={user.email ?? ""} invitations={(households ?? []).map((h) => ({ id: h.id, token: h.token, name: h.name }))} />}
 
       {canEdit && (
         <details className="group rounded-3xl border border-stone-200 bg-white">
@@ -160,7 +161,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         actions={
           <div className="flex items-center gap-2 text-sm">
             <form className="flex gap-2">
-              <Select name="channel" defaultValue={filter.channel ?? ""} className="w-32"><option value="">Channel</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option></Select>
+              <Select name="channel" defaultValue={filter.channel ?? ""} className="w-32"><option value="">Channel</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms">Text (SMS)</option></Select>
               <Select name="status" defaultValue={filter.status ?? ""} className="w-36">
                 <option value="">Status</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
@@ -207,7 +208,7 @@ function TemplateForm({ eventId, t, canEdit }: { eventId: string; t?: TemplateRo
     <ActionForm action={saveTemplate.bind(null, eventId)} className="mt-3 space-y-2">
       <input type="hidden" name="id" value={t?.id ?? ""} />
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Channel"><Select name="channel" defaultValue={t?.channel ?? "email"}><option value="email">Email</option><option value="whatsapp">WhatsApp</option></Select></Field>
+        <Field label="Channel"><Select name="channel" defaultValue={t?.channel ?? "email"}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms">Text (SMS)</option></Select></Field>
         <Field label="Name"><Input name="name" required defaultValue={t?.name} /></Field>
       </div>
       <Field label="Subject (email)"><Input name="subject" defaultValue={t?.subject ?? ""} /></Field>

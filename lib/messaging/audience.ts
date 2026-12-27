@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isInvitedTo } from "../sessions";
+import { smsNumber } from "./sms-text";
 import type { GuestWithContext, MessageChannel, RsvpStatus } from "../types";
 
 export const audienceSchema = z.object({
@@ -26,6 +27,8 @@ export function guestStatus(g: Pick<GuestWithContext, "rsvps" | "invited">, sess
 
 export function contactFor(g: GuestWithContext, channel: MessageChannel): string | null {
   if (channel === "email") return g.email_opt_out ? null : g.email || null;
+  // Texts go from a US number, so only US/Canada (+1) phones can get them.
+  if (channel === "sms") return g.sms_opt_out ? null : smsNumber(g.phone);
   return g.whatsapp_opt_out ? null : g.phone || null;
 }
 

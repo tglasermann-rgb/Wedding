@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from "vitest";
+import { sendSms, smsBody, smsNumber, smsSegments, twilioErrorText, twilioSignature, twilioStatus, verifyTwilioSignature } from "@/lib/messaging/sms";
+import { contactFor, resolveAudience } from "@/lib/messaging/audience";
+
+describe("sms helpers", () => {
+  it("keeps only US/Canada numbers", () => {
+    expect(smsNumber("+1 (305) 555-0123")).toBe("+13055550123");
+    expect(smsNumber("3055550123")).toBe("+13055550123");
+    expect(smsNumber("13055550123")).toBe("+13055550123");
+    expect(smsNumber("+972 54 123 4567")).toBeNull();
+    expect(smsNumber("+58 412 1234567")).toBeNull();
+    expect(smsNumber("")).toBeNull();
+  });
+  it("adds the opt-out line once", () => {
+    expect(smsBody("Hi")).toBe("Hi\n\nReply STOP to opt out.");
+    expect(smsBody("Hi. Reply STOP to stop")).toBe("Hi. Reply STOP to stop");
+  });
+  it("counts billed segments", () => {
+    expect(smsSegments("a".repeat(160))).toMatchObject({ segments: 1, unicode: false });
+    expect(smsSegments("a".repeat(161))).toMatchObject({ segments: 2 });
+    expect(smsSegments("Nicole & Tom 💌")).toMatchObject({ segments: 1, unicode: true });
+    expect(smsSegments("💌" + "a".repeat(70))).toMatchObject({ segments: 2, unicode: true });
+  });
+  it("maps statuses and errors", () => {
+    expect(twilioStatus("delivered")).toBe("delivered");
+    expect(twilioStatus("undelivered")).toBe("failed");
+    expect(twilioStatus("queued")).toBeNull();
+    expect(twilioErrorText("30032")).toMatch(/not verified/);
+    expect(twilioErrorText("99999")).toBe("Twilio error 99999");
+  });
+});
+
+describe("twilio signature", () => {
+  // Example from Twilio's webhook security docs.
+  const token = "12345";
+  const url = "https://mycompany.com/myapp.php?foo=1&bar=2";
+  const params = { CallSid: "CA1234567890ABCDE", Caller: "+12349013030", Digits: "1234", From: "+12349013030", To: "+18005551212" };
+  it("matches Twilio's documented example", () => {
+    expect(twilioSignature(token, url, params)).toBe("0/KCTR6DLpKmkAf8muzZqo1nDgQ=");
+    expect(verifyTwilioSignature(token, url, params, "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")).toBe(true);
+    expect(verifyTwilioSignature(token, url, { ...params, Digits: "9" }, "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")).toBe(false);
+    expect(verifyTwilioSignature(token, url, params, null)).toBe(false);
+  });
+});
+
+describe("sendSms", () => {
+  it("posts form data with basic auth and the messaging service", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ sid: "SM1" }), { status: 201 }));
+    const r = await sendSms({ accountSid: "AC1", authToken: "tok", messagingServiceSid: "MG1", fetchImpl }, { to: "+13055550123", body: "Hi", statusCallback: "https://x/cb" });
+    expect(r).toEqual({ ok: true, providerId: "SM1" });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from("AC1:tok").toString("base64")}`);
+    const form = new URLSearchParams(String(init.body));
+    expect(Object.fromEntries(form)).toEqual({ To: "+13055550123", Body: "Hi", MessagingServiceSid: "MG1", StatusCallback: "https://x/cb" });
+  });
+  it("reports errors, retrying only rate limits and outages", async () => {
+    const bad = vi.fn(async () => new Response(JSON.stringify({ code: 21211, message: "Invalid 'To' Phone Number" }), { status: 400 }));
+    expect(await sendSms({ accountSid: "AC1", authToken: "t", from: "+18005551212", fetchImpl: bad }, { to: "+1", body: "x" }))
+      .toEqual({ ok: false, error: "Invalid 'To' Phone Number (Twilio 21211)", retryable: false });
+    const slow = vi.fn(async () => new Response("{}", { status: 429 }));
+    const r = await sendSms({ accountSid: "AC1", authToken: "t", from: "+18005551212", fetchImpl: slow }, { to: "+1", body: "x" });
+    expect(r.retryable).toBe(true);
+    expect(r.error).toMatch(/HTTP 429/);
+  });
+});
+
+describe("sms audience", () => {
+  const g = (o: Record<string, unknown>) => ({ id: "g", household_id: "h", email: null, phone: "+13055550123", email_opt_out: false, whatsapp_opt_out: false, sms_opt_out: false, is_child: false, rsvps: [], invited: [], household: { side: null, tags: [] }, ...o }) as never;
+  it("uses +1 phones and respects SMS opt-out", () => {
+    expect(contactFor(g({}), "sms")).toBe("+13055550123");
+    expect(contactFor(g({ sms_opt_out: true }), "sms")).toBeNull();
+    expect(contactFor(g({ phone: "+972541234567" }), "sms")).toBeNull();
+    const r = resolveAudience([g({}), g({ id: "g2", household_id: "h2", phone: "+972541234567" })], {}, "sms");
+    expect(r.recipients.map((x) => x.to)).toEqual(["+13055550123"]);
+    expect(r.skippedNoContact).toHaveLength(1);
+  });
+});

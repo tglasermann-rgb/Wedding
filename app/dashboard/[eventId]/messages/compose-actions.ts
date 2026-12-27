@@ -15,7 +15,7 @@ import type { ActionState } from "@/components/action-form";
 import { createCampaign } from "./actions";
 
 const composeSchema = z.object({
-  channel: z.enum(["email", "whatsapp"]),
+  channel: z.enum(["email", "whatsapp", "sms"]),
   preset: z.string().min(1).max(60),
   subject: z.string().max(200).optional(),
   body: z.string().min(1, "Write a message first.").max(4000),
@@ -37,7 +37,8 @@ function audienceFrom(fd: FormData) {
 /** Live recipient count for the composer's audience picker. */
 export async function countRecipients(eventId: string, fd: FormData) {
   const { supabase } = await requireEvent(eventId, { area: "messages" });
-  const channel = fd.get("channel") === "whatsapp" ? "whatsapp" : "email";
+  const ch = fd.get("channel");
+  const channel = ch === "whatsapp" || ch === "sms" ? ch : "email";
   const r = resolveAudience(await loadGuests(supabase, eventId), audienceFrom(fd), channel);
   return { recipients: r.recipients.length, skipped: r.skippedNoContact.length };
 }
