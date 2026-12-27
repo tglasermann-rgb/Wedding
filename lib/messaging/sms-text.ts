@@ -78,3 +78,21 @@ export const SMS_PRESETS: Record<string, string> = {
 export function smsConsentText(hosts: string) {
   return `I agree to receive text messages from Celebrate on behalf of ${hosts} about their event: the invitation, reminders and updates (about 2 to 5 messages). Message frequency varies. Message and data rates may apply. Reply HELP for help, STOP to opt out at any time. Agreeing is not required to attend.`;
 }
+
+/**
+ * Opens the phone's own Messages app (iPhone, Mac, Android) with the number and text filled in, so the host
+ * sends it from their own number. iPhone and Mac read `&body=`; Android reads `?body=`.
+ */
+export function smsAppLink(e164: string, text: string, android = false) {
+  return `sms:${e164}${android ? "?" : "&"}body=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Which part of a shared list an invitation belongs to, when several people split the sending:
+ * the same invitation always lands in the same part, even if the list changes as guests reply.
+ */
+export function listPart(id: string, parts: number) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return (h % Math.max(1, parts)) + 1;
+}

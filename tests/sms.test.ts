@@ -104,3 +104,22 @@ describe("one-SMS texts", () => {
       "Nicole & Tom invite you to celebrate with them, April 1 - 3, 2027! Your invitation: https://celebrate.host/i/7b33047a10d4b05ffbfc4401\nReply STOP to opt out.");
   });
 });
+
+describe("From my iPhone (Messages app links)", () => {
+  it("fills in the number and the text, iPhone/Mac style and Android style", async () => {
+    const { smsAppLink } = await import("@/lib/messaging/sms-text");
+    expect(smsAppLink("+13055551234", "Hi & welcome: https://celebrate.host/i/abc")).toBe(
+      "sms:+13055551234&body=Hi%20%26%20welcome%3A%20https%3A%2F%2Fcelebrate.host%2Fi%2Fabc");
+    expect(smsAppLink("+13055551234", "Hi", true)).toBe("sms:+13055551234?body=Hi");
+  });
+  it("splits a shared list into stable parts that cover everyone once", async () => {
+    const { listPart } = await import("@/lib/messaging/sms-text");
+    const ids = Array.from({ length: 120 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    for (const of of [1, 2, 3, 5]) {
+      const parts = ids.map((id) => listPart(id, of));
+      expect(parts.every((p) => p >= 1 && p <= of)).toBe(true);
+      expect(new Set(parts).size).toBe(of);
+      expect(ids.map((id) => listPart(id, of))).toEqual(parts);
+    }
+  });
+});
