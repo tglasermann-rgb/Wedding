@@ -39,7 +39,7 @@ export async function updateEvent(eventId: string, _: ActionState, fd: FormData)
 export async function saveSession(eventId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const { supabase, event } = await requireEvent(eventId, { edit: true, area: "settings" });
   const p = z.object({
-    id: opt, name: z.string().min(1), starts_at: opt, venue_name: opt, address: opt, map_url: opt, sort: z.coerce.number().default(0),
+    id: opt, name: z.string().min(1), starts_at: opt, venue_name: opt, address: opt, map_url: opt, dress_code: opt, sort: z.coerce.number().default(0),
     invite_all: z.enum(["all", "chosen"]).default("all").transform((v) => v === "all"),
   }).safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
