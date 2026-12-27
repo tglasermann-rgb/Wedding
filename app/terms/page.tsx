@@ -23,7 +23,7 @@ export default function TermsPage() {
           title: "The service",
           body: (
             <p>
-              {LEGAL.product} gives hosts a dashboard to run a celebration: an event website, guest list and RSVPs, invitations and reminders by email and WhatsApp,
+              {LEGAL.product} gives hosts a dashboard to run a celebration: an event website, guest list and RSVPs, invitations and reminders by email, WhatsApp and text message (SMS),
               seating, a timeline, tasks, check-in and a guest photo album. We may improve or change features over time. If we remove something important you are
               relying on for an upcoming event, we will tell you in advance.
             </p>
@@ -50,7 +50,7 @@ export default function TermsPage() {
                 <li>only add people you actually know and are inviting, and only contact details you have a right to use;</li>
                 <li>only send messages about your event: no advertising, promotions or unrelated content;</li>
                 <li>respect a guest who asks not to be contacted again;</li>
-                <li>follow the rules of the messaging channels you use, including WhatsApp’s Business and Commerce policies;</li>
+                <li>follow the rules of the messaging channels you use, including WhatsApp’s Business and Commerce policies and, for text messages, US carrier rules: only text guests who gave you their mobile number for the event, and start each text with your names so guests know who it&rsquo;s from;</li>
                 <li>tell your guests, where the law requires it, how their information is used. Our <Link href="/privacy">Privacy Policy</Link> describes it and you can point them there.</li>
               </ul>
               <p>We may pause sending for an event if messages are being reported as spam or are putting our sending reputation at risk.</p>

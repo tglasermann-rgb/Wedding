@@ -3,8 +3,8 @@ export type EventType = "wedding" | "bar_mitzvah" | "bat_mitzvah" | "brit_milah"
 export type EventStatus = "draft" | "active" | "archived";
 export type MemberRole = "owner" | "editor" | "viewer";
 export type RsvpStatus = "pending" | "yes" | "no" | "maybe";
-export type RsvpChannel = "web" | "whatsapp" | "email" | "admin";
-export type MessageChannel = "email" | "whatsapp";
+export type RsvpChannel = "web" | "whatsapp" | "email" | "admin" | "sms";
+export type MessageChannel = "email" | "whatsapp" | "sms";
 export type MessageStatus =
   | "queued" | "sending" | "sent" | "delivered" | "opened" | "read"
   | "clicked" | "replied" | "failed" | "bounced" | "skipped";
@@ -76,6 +76,8 @@ export interface GuestRow {
   notes: string | null;
   email_opt_out: boolean;
   whatsapp_opt_out: boolean;
+  /** Replied STOP to a text, or unsubscribed from one. Missing until the SMS migration is applied. */
+  sms_opt_out?: boolean;
   meal: string | null;
   tags: string[];
   needs: string[];

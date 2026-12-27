@@ -25,6 +25,14 @@ export const env = {
     process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
       ? { token: process.env.WHATSAPP_TOKEN, phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID }
       : null,
+  /** Text messages via Twilio; null until the account SID, auth token and a sender (service or number) are set. */
+  twilio: () => {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+    const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+    const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim() || undefined;
+    const from = process.env.TWILIO_FROM_NUMBER?.trim() || undefined;
+    return accountSid && authToken && (messagingServiceSid || from) ? { accountSid, authToken, messagingServiceSid, from } : null;
+  },
   whatsappAppSecret: () => process.env.WHATSAPP_APP_SECRET ?? "",
   whatsappVerifyToken: () => process.env.WHATSAPP_VERIFY_TOKEN ?? "",
   /** Stripe billing; null until STRIPE_SECRET_KEY is set (the pricing page then takes requests instead). */

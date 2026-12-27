@@ -25,10 +25,10 @@ export default async function GuestsPage({ params }: { params: Promise<{ eventId
     supabase.from("trash").select("id,kind,label,deleted_at,deleted_by_email,data->guests").eq("event_id", eventId)
       .gte("deleted_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("deleted_at", { ascending: false }).limit(100),
   ]);
-  const last: Record<string, { email?: string; whatsapp?: string }> = {};
+  const last: Record<string, { email?: string; whatsapp?: string; sms?: string }> = {};
   for (const m of lastMsgs ?? []) {
     last[m.guest_id] ??= {};
-    last[m.guest_id][m.channel as "email" | "whatsapp"] ??= m.status;
+    last[m.guest_id][m.channel as "email" | "whatsapp" | "sms"] ??= m.status;
   }
   const tableOf = Object.fromEntries(tableLabels(asPlanSeats(seats), new Map(sessions.map((x) => [x.id, x.name]))));
 

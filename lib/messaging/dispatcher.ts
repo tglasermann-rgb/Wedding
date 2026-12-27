@@ -13,6 +13,7 @@ import { renderTemplate, templateVariables, type TemplateVars } from "./render-t
 import { senderProvider } from "./sender";
 import { nextStatus, STATUS_TIMESTAMP } from "./status";
 import { sendWhatsAppTemplate } from "./whatsapp";
+import { sendSms, smsBody } from "./sms";
 
 const MAX_ATTEMPTS = 3;
 /** Stop claiming new sends after this long, so the function (maxDuration 60s) never dies mid-batch. */
@@ -111,6 +112,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
   invitations.clear();
   const email = emailProvider();
   const wa = env.whatsapp();
+  const sms = env.twilio();
   const app = env.appUrl();
   const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook; replyTo?: string }>();
   let sent = 0, failed = 0, released = 0;
@@ -175,6 +177,12 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
         campaignId: ctx.event.sender_campaign_id ?? undefined,
       });
       await sb.from("messages").update({ subject, body }).eq("id", m.id);
+    } else if (m.channel === "sms") {
+      const text = smsBody(body);
+      result = sms
+        ? await sendSms(sms, { to: m.to_address, body: text, statusCallback: `${app}/api/webhooks/twilio` })
+        : { ok: false, error: "Text messages (Twilio) are not connected", retryable: false };
+      await sb.from("messages").update({ body: text }).eq("id", m.id);
     } else if (!wa) {
       result = { ok: false, error: "WhatsApp is not configured", retryable: false };
     } else if (!ctx.tpl.wa_template_name) {
