@@ -5,6 +5,7 @@ import { loadGuests, loadSessions } from "@/lib/data";
 import { loadActivity } from "@/lib/activity";
 import { buildViewerData, isViewerToken } from "@/lib/viewer";
 import type { RsvpStatus } from "@/lib/types";
+import { invitationDates } from "@/lib/invitation-dates";
 import { RsvpViewer } from "./viewer";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +16,10 @@ export default async function ViewerPage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   if (!isViewerToken(token)) notFound();
   const sb = createAdminClient();
-  const { data: event } = await sb.from("events").select("id, title, hosts, event_date, status").eq("viewer_token", token).maybeSingle();
+  const { data: event } = await sb.from("events").select("id, title, hosts, event_date, timezone, locale, status").eq("viewer_token", token).maybeSingle();
   if (!event || event.status === "archived") notFound();
   const [guests, sessions, activity] = await Promise.all([loadGuests(sb, event.id), loadSessions(sb, event.id), loadActivity(sb, event.id, 15)]);
   const data = buildViewerData(guests, sessions);
   const recent = activity.filter((a) => a.kind === "rsvp").map((a) => ({ name: a.name, status: a.status as RsvpStatus, at: a.at }));
-  return <RsvpViewer title={event.hosts ?? event.title} date={event.event_date} data={data} recent={recent} />;
+  return <RsvpViewer title={event.hosts ?? event.title} date={invitationDates(event, sessions).short} data={data} recent={recent} />;
 }
