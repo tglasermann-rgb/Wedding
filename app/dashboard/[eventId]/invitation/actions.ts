@@ -38,7 +38,7 @@ export async function sendTestInvitation(eventId: string, to?: string, token?: s
   const t = await buildTestEmail(supabase, event, { subject: last?.subject || preset.subject, body: last?.body || preset.body, layout: "envelope", token });
   if (!t.ok) return t;
   const { emailProvider } = await import("@/lib/messaging/dispatcher");
-  const r = await emailProvider().send({ to: dest, subject: t.subject, html: t.html, text: t.text });
+  const r = await emailProvider().send({ to: dest, subject: t.subject, html: t.html, text: t.text, campaignId: event.sender_campaign_id ?? undefined });
   const as = t.household ? ` as “${t.household}” would get it` : "";
   return r.ok ? { ok: true, message: `Sent to ${dest}${as}. Check your inbox (and spam).` } : { ok: false, message: `Couldn't send: ${r.error}` };
 }
