@@ -10,6 +10,7 @@ import type { EventRow, RsvpStatus, SessionRow } from "@/lib/types";
 import { SiteSections, type RsvpData } from "@/components/site/sections";
 import type { EntryPassData } from "@/components/site/entry-pass";
 import { env } from "@/lib/env";
+import { smsNumber } from "@/lib/messaging/sms-text";
 import { passUrl } from "@/lib/pass";
 import { qrSvg } from "@/lib/qr";
 import { safeTimeZone } from "@/lib/timezone";
@@ -26,13 +27,13 @@ const loadEvent = cache(async (slug: string) => {
   return { event, site, sessions: (sessions ?? []) as SessionRow[] };
 });
 
-async function loadRsvp(eventId: string, token: string, mealOptions: string[], sessions: SessionRow[]): Promise<RsvpData | null> {
+async function loadRsvp(eventId: string, token: string, mealOptions: string[], sessions: SessionRow[], hosts: string): Promise<RsvpData | null> {
   const sb = createAdminClient();
   const { data: hh } = await sb.from("households")
-    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, meal, is_plus_one, created_at, rsvp_responses(session_id,status), session_invites(session_id))")
+    .select("id, name, token, max_plus_ones, guests(id, first_name, last_name, dietary, meal, is_plus_one, created_at, phone, sms_opt_out, sms_consent_at, rsvp_responses(session_id,status), session_invites(session_id))")
     .eq("token", token).eq("event_id", eventId).maybeSingle();
   if (!hh) return null;
-  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; meal: string | null; is_plus_one: boolean; created_at: string; rsvp_responses: { session_id: string; status: RsvpStatus }[]; session_invites: { session_id: string }[] }[])
+  const guests = (hh.guests as { id: string; first_name: string; last_name: string | null; dietary: string | null; meal: string | null; is_plus_one: boolean; created_at: string; phone: string | null; sms_opt_out: boolean; sms_consent_at: string | null; rsvp_responses: { session_id: string; status: RsvpStatus }[]; session_invites: { session_id: string }[] }[])
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const [{ data: questions }, { data: answers }] = await Promise.all([
     sb.from("rsvp_questions").select("id,label,kind,options").eq("event_id", eventId).order("sort"),
@@ -49,7 +50,16 @@ async function loadRsvp(eventId: string, token: string, mealOptions: string[], s
     questions: (questions ?? []) as RsvpData["questions"],
     mealOptions: mealOptions ?? [],
     answers: Object.fromEntries((answers ?? []).map((a) => [`${a.question_id}:${a.guest_id}`, a.value ?? ""])),
+    texts: env.twilio() ? textsFor(guests, hosts) : null,
   };
+}
+
+/** Whether someone in the household signed up for texts, and the last digits of the number we'd text. */
+function textsFor(guests: { phone: string | null; sms_opt_out: boolean; sms_consent_at: string | null }[], hosts: string) {
+  const signed = guests.find((g) => g.sms_consent_at && !g.sms_opt_out);
+  const phone = (signed ?? guests.find((g) => smsNumber(g.phone) && !g.sms_opt_out))?.phone;
+  const n = smsNumber(phone);
+  return { hosts, signedUp: !!signed, phoneEnding: n ? n.slice(-4) : null };
 }
 
 /** QR pass (when the event uses QR check-in) and table for a household once anyone in it has said yes. */
@@ -108,7 +118,7 @@ export default async function EventSite({ params, searchParams }: { params: Prom
     );
   }
 
-  const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options, d.sessions) : null;
+  const rsvp = token ? await loadRsvp(d.event.id, token, d.event.meal_options, d.sessions, d.event.hosts ?? d.event.title) : null;
   // A personal link shows that invitation's events; everyone else sees only the events open to all guests.
   const sessions = rsvp ? sessionsForGuests(d.sessions, rsvp.guests.map((g) => ({ invited: g.sessions })))
     : canPreview ? d.sessions : publicSessions(d.sessions);

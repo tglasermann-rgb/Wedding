@@ -8,6 +8,7 @@ import { Countdown } from "./countdown";
 import { MobileMenu } from "./mobile-menu";
 import { Gallery } from "./gallery";
 import { RsvpForm } from "./rsvp-form";
+import { TextUpdates } from "./text-updates";
 import { RsvpSaved } from "./rsvp-saved";
 import { textBlocks } from "@/lib/site/rich-text";
 import { EntryPass, type EntryPassData } from "./entry-pass";
@@ -26,6 +27,8 @@ export interface RsvpData {
   mealOptions: string[];
   questions: { id: string; label: string; kind: "text" | "select"; options: string[] }[];
   answers: Record<string, string>;
+  /** Present when the event can send texts: lets the household sign up for text updates. */
+  texts?: { hosts: string; signedUp: boolean; phoneEnding: string | null } | null;
 }
 
 
@@ -639,6 +642,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                 {rsvp ? (
                   <>
                     <RsvpForm slug={event.slug} data={rsvp} sessions={sessions.map((x) => ({ id: x.id, name: x.name }))} deadline={event.rsvpDeadline} open={event.active} />
+                    {rsvp.texts && event.active && <TextUpdates slug={event.slug} token={rsvp.token} texts={rsvp.texts} />}
                     {pass && <EntryPass pass={pass} />}
                   </>
                 ) : (

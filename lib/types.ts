@@ -76,6 +76,8 @@ export interface GuestRow {
   whatsapp_opt_out: boolean;
   /** Replied STOP to a text, or unsubscribed from one. Missing until the SMS migration is applied. */
   sms_opt_out?: boolean;
+  /** When the guest ticked "text me" on their RSVP page (web-form SMS consent). */
+  sms_consent_at?: string | null;
   meal: string | null;
   tags: string[];
   needs: string[];
