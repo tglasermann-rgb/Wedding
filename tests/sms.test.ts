@@ -76,3 +76,11 @@ describe("sms audience", () => {
     expect(r.skippedNoContact).toHaveLength(1);
   });
 });
+
+describe("sms consent wording", () => {
+  it("names sender, frequency, rates, HELP and STOP", async () => {
+    const { smsConsentText } = await import("@/lib/messaging/sms-text");
+    const t = smsConsentText("Nicole & Tom");
+    for (const w of ["Celebrate", "Nicole & Tom", "2 to 5", "Message and data rates may apply", "HELP", "STOP", "not required"]) expect(t).toContain(w);
+  });
+});

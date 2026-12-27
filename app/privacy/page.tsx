@@ -101,7 +101,7 @@ export default function PrivacyPage() {
             <>
               <p>
                 Hosts can send their guests invitations, reminders and updates about their event by text message from the {LEGAL.product} number.
-                A host only adds a guest&rsquo;s mobile number when the guest gave it to them to be contacted about the event.
+                A host only adds a guest&rsquo;s mobile number when the guest gave it to them to be contacted about the event, and guests can also sign up themselves on their RSVP page by entering their number and ticking a box that is never pre-ticked.
                 Texts are only about that event: never advertising or promotions. How many you get depends on the host, usually a few per event.
               </p>
               <ul>

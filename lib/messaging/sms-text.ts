@@ -33,3 +33,11 @@ export function smsSegments(text: string): { segments: number; chars: number; un
   const len = chars.reduce((n, c) => n + (GSM_EXT.includes(c) ? 2 : 1), 0);
   return { segments: len <= 160 ? 1 : Math.ceil(len / 153), chars: len, unicode };
 }
+
+/**
+ * Words shown next to the guest's "text me" checkbox on the RSVP page (carrier/Twilio web-form opt-in:
+ * who sends, what and how often, rates, HELP, STOP, links to Terms and Privacy).
+ */
+export function smsConsentText(hosts: string) {
+  return `I agree to receive text messages from Celebrate on behalf of ${hosts} about their event: the invitation, reminders and updates (about 2 to 5 messages). Message frequency varies. Message and data rates may apply. Reply HELP for help, STOP to opt out at any time. Agreeing is not required to attend.`;
+}
