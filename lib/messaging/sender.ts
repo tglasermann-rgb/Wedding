@@ -9,7 +9,8 @@ import type { EmailProvider, EmailSend, SendResult } from "./email-provider";
  * which can show guests an hCaptcha before the invitation opens. When `transactionalId` is set we send
  * through that transactional campaign instead (POST /v2/message/{id}/send with our HTML as an override),
  * so the campaign's own "Enable click tracking" switch, turned off in Sender, applies. The campaign's
- * sender name and address are used in that case.
+ * sender name and address are used in that case (Sender's API can't override "from" on a campaign send),
+ * so an event can have a campaign of its own (`msg.campaignId`) whose sender name is the couple's.
  */
 export function senderProvider(opts: {
   apiKey: string;
@@ -23,9 +24,10 @@ export function senderProvider(opts: {
     name: "sender",
     async send(msg: EmailSend): Promise<SendResult> {
       try {
-        const viaCampaign = Boolean(opts.transactionalId);
+        const campaignId = msg.campaignId?.trim() || opts.transactionalId;
+        const viaCampaign = Boolean(campaignId);
         const url = viaCampaign
-          ? `https://api.sender.net/v2/message/${encodeURIComponent(opts.transactionalId!)}/send`
+          ? `https://api.sender.net/v2/message/${encodeURIComponent(campaignId!)}/send`
           : "https://api.sender.net/v2/message/send";
         const res = await f(url, {
           method: "POST",

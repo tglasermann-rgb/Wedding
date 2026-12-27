@@ -5,7 +5,7 @@ import { loadGuests, rsvpLink } from "../data";
 import type { EventRow, MessageRow, MessageStatus, TemplateRow } from "../types";
 import { resolveAudience, type Audience } from "./audience";
 import { consoleEmailProvider, type EmailProvider } from "./email-provider";
-import { buildEmailHtml, buildEnvelopeEmailHtml } from "./email-html";
+import { buildEmailHtml, buildEnvelopeEmailHtml, emailPlainText } from "./email-html";
 import { emailColors, invHash } from "../invitation";
 import { envelopeImageUrl, loadInvitation, type LoadedInvitation } from "../invitation-data";
 import { emailLook, type EmailLook } from "./email-look";
@@ -72,6 +72,21 @@ async function varsFor(sb: SupabaseClient, m: MessageRow, event: EventRow): Prom
   };
 }
 
+/**
+ * The hosts' (owners') emails, for Reply-To, so a guest who answers the invitation email writes to the couple
+ * and not to the platform. Needs the service-role client (both dispatch callers use it); none on any error.
+ */
+async function hostEmails(sb: SupabaseClient, eventId: string): Promise<string | undefined> {
+  try {
+    const { data: rows } = await sb.from("event_members").select("user_id").eq("event_id", eventId).eq("role", "owner").order("created_at");
+    const emails = await Promise.all((rows ?? []).map(async (r) => (await sb.auth.admin.getUserById(r.user_id)).data.user?.email));
+    const list = [...new Set(emails.filter((e): e is string => Boolean(e)))];
+    return list.length ? list.join(", ") : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const invitations = new Map<string, Promise<LoadedInvitation | null>>();
 /**
  * Invitation design + event details for one invitation, loaded once per invitation per dispatch run.
@@ -97,7 +112,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
   const email = emailProvider();
   const wa = env.whatsapp();
   const app = env.appUrl();
-  const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook }>();
+  const cache = new Map<string, { event: EventRow; tpl: TemplateRow; look: EmailLook; replyTo?: string }>();
   let sent = 0, failed = 0, released = 0;
 
   for (const [i, m] of msgs.entries()) {
@@ -109,7 +124,7 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
         sb.from("message_templates").select("*").eq("id", m.template_id).single<TemplateRow>(),
         sb.from("event_sites").select("theme_id, style").eq("event_id", m.event_id).maybeSingle<{ theme_id: string | null; style: unknown }>(),
       ]);
-      if (event && tpl) cache.set(key, { event, tpl, look: emailLook(site, app) });
+      if (event && tpl) cache.set(key, { event, tpl, look: emailLook(site, app), replyTo: tpl.channel === "email" ? await hostEmails(sb, event.id) : undefined });
     }
     const ctx = cache.get(key);
     if (!ctx) { await sb.from("messages").update({ status: "failed", error: "Template was deleted" }).eq("id", m.id); failed++; continue; }
@@ -143,7 +158,22 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
         unsubscribeUrl,
         ...ctx.look,
       });
-      result = await email.send({ to: m.to_address, subject, html, text: `${body}\n\n—\nUnsubscribe: ${unsubscribeUrl}`, unsubscribeUrl });
+      const hosts = invite?.data.hosts ?? ctx.event.hosts ?? ctx.event.title;
+      const text = emailPlainText({
+        heading: invite ? `You're invited — ${hosts}` : hosts,
+        hosts,
+        details: invite ? [invite.data.dateText, invite.data.venue].filter(Boolean).join(" · ") : "",
+        message: body,
+        linkLabel: invite ? "Open your invitation" : "RSVP",
+        link: String(invite ? vars.invite_link : vars.rsvp_link),
+        unsubscribeUrl,
+      });
+      result = await email.send({
+        to: m.to_address, subject, html, text, unsubscribeUrl,
+        // Replies reach the couple, and guests see their names as the sender when the event has its own campaign.
+        replyTo: ctx.replyTo,
+        campaignId: ctx.event.sender_campaign_id ?? undefined,
+      });
       await sb.from("messages").update({ subject, body }).eq("id", m.id);
     } else if (!wa) {
       result = { ok: false, error: "WhatsApp is not configured", retryable: false };

@@ -30,6 +30,8 @@ export interface EventRow {
   photos_enabled: boolean;
   /** Guests get a QR entry pass on their RSVP page (check-in by scan). Missing before its migration: treat as on. */
   checkin_qr?: boolean;
+  /** Sender transactional campaign for this event's emails, so "From" shows the couple's name. Missing before its migration. */
+  sender_campaign_id?: string | null;
   created_at: string;
 }
 

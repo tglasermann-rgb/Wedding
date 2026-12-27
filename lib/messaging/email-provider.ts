@@ -5,6 +5,8 @@ export interface EmailSend {
   html: string;
   text?: string;
   replyTo?: string;
+  /** Sender transactional campaign to send through for this message (its sender name is what guests see as "From"). */
+  campaignId?: string;
   /** One-click unsubscribe URL (RFC 8058). */
   unsubscribeUrl?: string;
 }
