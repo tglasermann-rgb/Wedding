@@ -14,6 +14,7 @@ import { senderProvider } from "./sender";
 import { nextStatus, STATUS_TIMESTAMP } from "./status";
 import { sendWhatsAppTemplate } from "./whatsapp";
 import { sendSms, smsBody } from "./sms";
+import { smsLinks } from "./sms-text";
 
 const MAX_ATTEMPTS = 3;
 /** Stop claiming new sends after this long, so the function (maxDuration 60s) never dies mid-batch. */
@@ -132,6 +133,8 @@ export async function dispatchQueued(sb: SupabaseClient, batch = 50, budgetMs = 
     if (!ctx) { await sb.from("messages").update({ status: "failed", error: "Template was deleted" }).eq("id", m.id); failed++; continue; }
 
     const vars = await varsFor(sb, m, ctx.event);
+    // Texts use the short /i and /r links: every character counts towards one SMS.
+    if (m.channel === "sms") Object.assign(vars, smsLinks(app, String(vars.token || "") || null));
     const body = renderTemplate(ctx.tpl.body, vars);
     let result;
     if (m.channel === "email") {

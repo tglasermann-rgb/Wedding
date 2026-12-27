@@ -44,6 +44,8 @@ export default async function MessagesPage({ params, searchParams }: { params: P
     rsvp_link: `${app}/${event.slug}?i=${hh?.token ?? "…"}`,
     site_link: `${app}/${event.slug}`,
     invite_link: `${app}/${event.slug}/invite?i=${hh?.token ?? "…"}`,
+    // For text messages: the short /i and /r links use the token (same length for every invitation).
+    token: hh?.token ?? "x".repeat(24),
   };
   const tpls = (templates ?? []) as TemplateRow[];
   const providers = { email: env.sender() ? "Sender" : "test mode (console)", whatsapp: env.whatsapp() ? "Cloud API" : "not configured" };

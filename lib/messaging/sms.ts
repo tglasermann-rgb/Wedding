@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { MessageStatus } from "../types";
 import type { SendResult } from "./email-provider";
-export { SMS_OPT_OUT, smsBody, smsNumber, smsSegments } from "./sms-text";
+export { SMS_OPT_OUT, smsBody, smsNumber, smsSafe, smsSegments } from "./sms-text";
 
 /**
  * Text messages (SMS) through Twilio's Programmable Messaging REST API.

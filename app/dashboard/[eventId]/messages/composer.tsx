@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { PRESETS, type PresetStatus } from "@/lib/messaging/presets";
 import { countRecipients, sendComposed, sendComposedTest } from "./compose-actions";
 import { ManualWhatsApp } from "./manual-whatsapp";
-import { smsBody, smsSegments } from "@/lib/messaging/sms-text";
+import { SMS_LIMIT, SMS_PRESETS, smsBody, smsLinks, smsSafe } from "@/lib/messaging/sms-text";
 
 type Channel = "whatsapp" | "email" | "sms";
 type Status = PresetStatus;
@@ -84,7 +84,27 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
   }, [eventId, channel, rsvp, sessionId, kids, noEmail, picking, picked]);
 
   function pick(p: (typeof PRESETS)[number]) {
-    setPreset(p); setSubject(p.subject); setBody(p.body); setRsvp(p.audience);
+    setPreset(p); setSubject(p.subject); setBody(channel === "sms" ? SMS_PRESETS[p.id] ?? smsSafe(p.body) : p.body); setRsvp(p.audience);
+  }
+  function switchChannel(c: Channel) {
+    // Texts start from short words that fit one SMS; switching back restores the longer ones.
+    if (c === "sms" && channel !== "sms") setBody(SMS_PRESETS[preset.id] ?? smsSafe(preset.body));
+    else if (c !== "sms" && channel === "sms") setBody(preset.body);
+    setChannel(c);
+  }
+  // A text must fit one SMS for every invitation: checked with the longest invitation name and the short links.
+  const smsVars = useMemo(() => {
+    const longest = invitations.reduce((a, h) => (h.name.length > a.length ? h.name : a), sample.household ?? "");
+    const origin = (() => { try { return new URL(sample.site_link).origin; } catch { return ""; } })();
+    return { ...sample, household: longest, ...smsLinks(origin, sample.token) };
+  }, [invitations, sample]);
+  const smsFits = (text: string) => smsBody(renderTemplate(text, smsVars)).length <= SMS_LIMIT;
+  /** Text box edits for SMS: emoji are dropped, symbols made plain, and typing stops at one SMS. */
+  function editBody(next: string) {
+    if (channel !== "sms") return setBody(next);
+    const plain = smsSafe(next);
+    if (!smsFits(plain) && plain.length > body.length) return;
+    setBody(plain);
   }
   function insertVar(v: string) {
     const el = bodyRef.current;
@@ -92,6 +112,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
     if (!el) return setBody((b) => b + token);
     const [a, b] = [el.selectionStart, el.selectionEnd];
     const next = body.slice(0, a) + token + body.slice(b);
+    if (channel === "sms" && !smsFits(next)) return;
     setBody(next);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + token.length, a + token.length); });
   }
@@ -122,7 +143,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
         </div>
         <div className="flex rounded-full bg-stone-100 p-1 text-sm font-semibold">
           {(["whatsapp", "sms", "email"] as const).map((c) => (
-            <button key={c} type="button" onClick={() => setChannel(c)} className={`rounded-full px-4 py-1.5 transition ${channel === c ? "bg-aubergine text-linen shadow" : "text-stone-500 hover:text-stone-800"}`}>
+            <button key={c} type="button" onClick={() => switchChannel(c)} className={`rounded-full px-4 py-1.5 transition ${channel === c ? "bg-aubergine text-linen shadow" : "text-stone-500 hover:text-stone-800"}`}>
               {c === "whatsapp" ? "WhatsApp" : c === "sms" ? "Text" : "Email"}
             </button>
           ))}
@@ -157,7 +178,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
             {channel === "email" && (
               <input name="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="mb-2 w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm font-medium focus:border-aubergine focus:bg-white focus:outline-none" />
             )}
-            <textarea ref={bodyRef} name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={7} className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-relaxed focus:border-aubergine focus:bg-white focus:outline-none" />
+            <textarea ref={bodyRef} name="body" value={body} onChange={(e) => editBody(e.target.value)} rows={channel === "sms" ? 4 : 7} className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-relaxed focus:border-aubergine focus:bg-white focus:outline-none" />
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-stone-400">Insert:</span>
               {VARS.map(([v, l]) => (
@@ -203,20 +224,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 ))}
               </div>
             )}
-            {channel === "sms" && (() => {
-              const seg = smsSegments(smsBody(preview));
-              return (
-                <div className="mt-2 space-y-1 text-xs text-stone-500">
-                  <p>Sent from the Celebrate text number, so start with your names: guests don&rsquo;t have that number saved. &ldquo;{"Reply STOP to opt out."}&rdquo; is added at the end, and guests can answer yes, no or maybe to RSVP.</p>
-                  <p className={seg.segments > 3 ? "text-amber-700" : ""}>
-                    {seg.chars} characters · billed as {seg.segments} {seg.segments === 1 ? "text" : "texts"} per guest
-                    {seg.unicode && " (emoji or accents make each text shorter: 70 characters instead of 160)"}
-                  </p>
-                  <p>Only US and Canada (+1) numbers get texts.</p>
-                  {!smsReady && <p className="text-amber-700">Text messages aren&rsquo;t connected yet, so nothing can go out by text.</p>}
-                </div>
-              );
-            })()}
+            {channel === "sms" && !smsReady && (
+              <p className="mt-2 text-xs text-amber-700">Text messages aren&rsquo;t connected yet, so nothing can go out by text.</p>
+            )}
             {manual && (
               <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, so it feels personal and replies come straight to you. We open WhatsApp with each guest&rsquo;s message ready; you tap send.</p>
             )}
@@ -331,7 +341,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
               <div className="border-b border-stone-100 bg-stone-50 px-4 py-3 text-center text-xs text-stone-500">Text message · from the Celebrate number</div>
               <div className="min-h-64 p-3">
                 <div key={preset.id + channel} className="slide-up max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-stone-200 px-3 py-2 text-sm text-stone-900">
-                  {smsBody(preview).split(/(https?:\/\/\S+)/g).map((part, i) =>
+                  {smsBody(renderTemplate(body, { ...smsVars, household: sample.household })).split(/(https?:\/\/\S+)/g).map((part, i) =>
                     /^https?:\/\//.test(part) ? <span key={i} className="break-all text-[#027eb5] underline">{part}</span> : <span key={i}>{part}</span>)}
                 </div>
               </div>

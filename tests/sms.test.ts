@@ -12,7 +12,7 @@ describe("sms helpers", () => {
     expect(smsNumber("")).toBeNull();
   });
   it("adds the opt-out line once", () => {
-    expect(smsBody("Hi")).toBe("Hi\n\nReply STOP to opt out.");
+    expect(smsBody("Hi")).toBe("Hi\nReply STOP to opt out.");
     expect(smsBody("Hi. Reply STOP to stop")).toBe("Hi. Reply STOP to stop");
   });
   it("counts billed segments", () => {
@@ -82,5 +82,25 @@ describe("sms consent wording", () => {
     const { smsConsentText } = await import("@/lib/messaging/sms-text");
     const t = smsConsentText("Nicole & Tom");
     for (const w of ["Celebrate", "Nicole & Tom", "2 to 5", "Message and data rates may apply", "HELP", "STOP", "not required"]) expect(t).toContain(w);
+  });
+});
+
+describe("one-SMS texts", () => {
+  it("makes text plain: no emoji, plain quotes, dashes and accents", async () => {
+    const { smsSafe } = await import("@/lib/messaging/sms-text");
+    expect(smsSafe("You’re invited 💌 — April 1 – 3! Mónica & José…")).toBe("You're invited - April 1 - 3! Monica & José...");
+    expect(smsSegments(smsBody("Dear Martín 💛 you’re invited")).unicode).toBe(false);
+  });
+  it("every SMS preset fits one SMS for Nicole & Tom with short links", async () => {
+    const { SMS_PRESETS, SMS_LIMIT, smsLinks } = await import("@/lib/messaging/sms-text");
+    const { renderTemplate } = await import("@/lib/messaging/render-template");
+    const vars = { hosts: "Nicole & Tom", event_date: "April 1 – 3, 2027", household: "The Very Long Family Name Household", ...smsLinks("https://celebrate.host", "7b33047a10d4b05ffbfc4401") };
+    for (const [id, t] of Object.entries(SMS_PRESETS)) {
+      const text = smsBody(renderTemplate(t, vars));
+      expect(text.length, id).toBeLessThanOrEqual(SMS_LIMIT);
+      expect(smsSegments(text).segments, id).toBe(1);
+    }
+    expect(smsBody(renderTemplate(SMS_PRESETS.invite, vars))).toBe(
+      "Nicole & Tom invite you to celebrate with them, April 1 - 3, 2027! Your invitation: https://celebrate.host/i/7b33047a10d4b05ffbfc4401\nReply STOP to opt out.");
   });
 });
