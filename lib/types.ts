@@ -32,6 +32,8 @@ export interface EventRow {
   checkin_qr?: boolean;
   /** Sender transactional campaign for this event's emails, so "From" shows the couple's name. Missing before its migration. */
   sender_campaign_id?: string | null;
+  /** View-only RSVP link (/v/<token>) for family; null = off. Missing before its migration. */
+  viewer_token?: string | null;
   created_at: string;
 }
 

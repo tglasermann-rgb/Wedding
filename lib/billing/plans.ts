@@ -69,7 +69,7 @@ export function eventStatusFor(subscriptionStatus: string): "active" | "draft" {
   return ["active", "trialing", "past_due"].includes(subscriptionStatus) ? "active" : "draft";
 }
 
-const RESERVED = ["login", "dashboard", "admin", "api", "auth", "app", "www", "help", "plan", "pricing", "welcome", "start", "privacy", "terms", "account", "p"];
+const RESERVED = ["login", "dashboard", "admin", "api", "auth", "app", "www", "help", "plan", "pricing", "welcome", "start", "privacy", "terms", "account", "p", "v"];
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/;
 export const isReservedSlug = (slug: string) => RESERVED.includes(slug);
 
