@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       title="Privacy Policy"
       intro={
         <p>
-          {LEGAL.product} helps people host celebrations: an event website, RSVPs, invitations by email and WhatsApp, seating, check-in and a shared photo album.
+          {LEGAL.product} helps people host celebrations: an event website, RSVPs, invitations by email, WhatsApp and text message (SMS), seating, check-in and a shared photo album.
           This policy explains what personal information we handle when you use it, why, and the choices you have. It applies to hosts who use the dashboard,
           to guests who receive an invitation or visit an event page, and to anyone who contacts us.
         </p>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
                 <li>name, household, email address and phone number;</li>
                 <li>RSVP answers: whether you are coming, to which parts of the event, and any answers to the couple’s own questions;</li>
                 <li>table and seat assignments, and the time you checked in at the event;</li>
-                <li>delivery information for the invitations sent to you, such as whether an email was delivered, opened or a link clicked, and whether a WhatsApp message was delivered or read.</li>
+                <li>delivery information for the invitations sent to you, such as whether an email was delivered, opened or a link clicked, whether a WhatsApp message was delivered or read, and whether a text message was delivered and any reply you sent to it.</li>
               </ul>
               <p>
                 Answers to the couple’s questions can sometimes reveal health or religious information. Only share what you are comfortable with; it is used only to plan the event and is visible
@@ -87,10 +87,31 @@ export default function PrivacyPage() {
               <p>We do not sell personal information and we do not use it for advertising. We share it only:</p>
               <ul>
                 <li>with the hosts and co-hosts of the event it belongs to;</li>
-                <li>with service providers that run parts of {LEGAL.product} for us under contract: Supabase (database, login and file storage), Vercel (website hosting), Sender (email delivery) and Meta’s WhatsApp Business Platform (WhatsApp messages);</li>
+                <li>with service providers that run parts of {LEGAL.product} for us under contract: Supabase (database, login and file storage), Vercel (website hosting), Sender (email delivery), Meta’s WhatsApp Business Platform (WhatsApp messages) and Twilio (text messages);</li>
                 <li>when required by law, or to protect the rights and safety of our users or others.</li>
               </ul>
               <p>These providers may process information in the United States and other countries. Where required, transfers rely on appropriate safeguards such as standard contractual clauses.</p>
+            </>
+          ),
+        },
+        {
+          id: "sms",
+          title: "Text messages (SMS)",
+          body: (
+            <>
+              <p>
+                Hosts can send their guests invitations, reminders and updates about their event by text message from the {LEGAL.product} number.
+                A host only adds a guest&rsquo;s mobile number when the guest gave it to them to be contacted about the event.
+                Texts are only about that event: never advertising or promotions. How many you get depends on the host, usually a few per event.
+              </p>
+              <ul>
+                <li>Reply <strong>STOP</strong> to any text to stop getting them; you&rsquo;ll get one confirmation and nothing more. Reply <strong>HELP</strong> for help, or write to {mail}.</li>
+                <li>Message and data rates may apply. Carriers are not liable for delayed or undelivered messages.</li>
+                <li>
+                  <strong>Mobile numbers and text-message consent are never shared with or sold to third parties or affiliates for marketing or promotional purposes.</strong>{" "}
+                  They are only used to send the event&rsquo;s messages, through our text-message provider Twilio.
+                </li>
+              </ul>
             </>
           ),
         },

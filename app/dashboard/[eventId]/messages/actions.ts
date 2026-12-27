@@ -11,7 +11,7 @@ const path = (id: string) => `/dashboard/${id}/messages`;
 
 const templateSchema = z.object({
   id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
-  channel: z.enum(["email", "whatsapp"]),
+  channel: z.enum(["email", "whatsapp", "sms"]),
   name: z.string().min(1),
   subject: z.string().optional(),
   body: z.string().min(1),

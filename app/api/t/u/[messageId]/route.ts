@@ -18,7 +18,7 @@ async function lookup(messageId: string) {
     .from("messages")
     .select("guest_id,channel,event:events(title,hosts)")
     .eq("id", messageId)
-    .maybeSingle<{ guest_id: string; channel: "email" | "whatsapp"; event: { title: string; hosts: string | null } | null }>();
+    .maybeSingle<{ guest_id: string; channel: "email" | "whatsapp" | "sms"; event: { title: string; hosts: string | null } | null }>();
   return data ? { sb, ...data } : null;
 }
 
@@ -40,7 +40,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ messageId
   const { messageId } = await params;
   const m = await lookup(messageId);
   if (!m) return page("Link not valid", `<p style="color:#7b6c7e">This unsubscribe link is invalid or has expired.</p>`, 404);
-  const col = m.channel === "whatsapp" ? "whatsapp_opt_out" : "email_opt_out";
+  const col = m.channel === "whatsapp" ? "whatsapp_opt_out" : m.channel === "sms" ? "sms_opt_out" : "email_opt_out";
   await m.sb.from("guests").update({ [col]: true }).eq("id", m.guest_id);
   return page("You're unsubscribed", `<p style="color:#5b4d5e;margin:0">You won't receive more emails about this event.</p>`);
 }

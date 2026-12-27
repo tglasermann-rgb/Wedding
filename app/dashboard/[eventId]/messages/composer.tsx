@@ -8,8 +8,9 @@ import { Icon } from "@/components/icons";
 import { PRESETS, type PresetStatus } from "@/lib/messaging/presets";
 import { countRecipients, sendComposed, sendComposedTest } from "./compose-actions";
 import { ManualWhatsApp } from "./manual-whatsapp";
+import { smsBody, smsSegments } from "@/lib/messaging/sms-text";
 
-type Channel = "whatsapp" | "email";
+type Channel = "whatsapp" | "email" | "sms";
 type Status = PresetStatus;
 
 const VARS: [string, string][] = [
@@ -18,13 +19,15 @@ const VARS: [string, string][] = [
 ];
 const AUDIENCE: [Status, string][] = [["pending", "Not replied"], ["maybe", "Maybe"], ["yes", "Attending"], ["no", "Declined"]];
 
-export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, envelopePreview, myEmail = "", invitations = [] }: {
+export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = false, smsReady = false, envelopePreview, myEmail = "", invitations = [] }: {
   eventId: string;
   myEmail?: string;
   /** The event's invitations (households); a test email is sent as the chosen one. */
   invitations?: { id?: string; token: string; name: string }[];
   envelopePreview?: string;
   waAuto?: boolean;
+  /** Twilio is configured, so texts can go out. */
+  smsReady?: boolean;
   sessions: SessionRow[];
   sample: Record<string, string>;
   sendingEnabled: boolean;
@@ -74,7 +77,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
     } else {
       rsvp.forEach((s) => fd.append("rsvp", s));
       if (sessionId) fd.set("sessionId", sessionId);
-      if (channel === "whatsapp" && noEmail) fd.set("noEmail", "on");
+      if (channel !== "email" && noEmail) fd.set("noEmail", "on");
     }
     if (kids) fd.set("includeChildren", "on");
     startCount(async () => setCount(await countRecipients(eventId, fd)));
@@ -118,9 +121,9 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
           <p className="text-sm text-stone-500">Pick a moment, tweak the words, see exactly what your guests get.</p>
         </div>
         <div className="flex rounded-full bg-stone-100 p-1 text-sm font-semibold">
-          {(["whatsapp", "email"] as const).map((c) => (
+          {(["whatsapp", "sms", "email"] as const).map((c) => (
             <button key={c} type="button" onClick={() => setChannel(c)} className={`rounded-full px-4 py-1.5 transition ${channel === c ? "bg-aubergine text-linen shadow" : "text-stone-500 hover:text-stone-800"}`}>
-              {c === "whatsapp" ? "WhatsApp" : "Email"}
+              {c === "whatsapp" ? "WhatsApp" : c === "sms" ? "Text" : "Email"}
             </button>
           ))}
         </div>
@@ -135,7 +138,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
           ? picked.map((id) => <input key={id} type="hidden" name="householdId" value={id} />)
           : rsvp.map((s) => <input key={s} type="hidden" name="rsvp" value={s} />)}
         {kids && <input type="hidden" name="includeChildren" value="on" />}
-        {!picking && channel === "whatsapp" && noEmail && <input type="hidden" name="noEmail" value="on" />}
+        {!picking && channel !== "email" && noEmail && <input type="hidden" name="noEmail" value="on" />}
 
         <div className="space-y-5 p-6">
           <div>
@@ -200,6 +203,20 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 ))}
               </div>
             )}
+            {channel === "sms" && (() => {
+              const seg = smsSegments(smsBody(preview));
+              return (
+                <div className="mt-2 space-y-1 text-xs text-stone-500">
+                  <p>Sent from the Celebrate text number, so start with your names: guests don&rsquo;t have that number saved. &ldquo;{"Reply STOP to opt out."}&rdquo; is added at the end, and guests can answer yes, no or maybe to RSVP.</p>
+                  <p className={seg.segments > 3 ? "text-amber-700" : ""}>
+                    {seg.chars} characters · billed as {seg.segments} {seg.segments === 1 ? "text" : "texts"} per guest
+                    {seg.unicode && " (emoji or accents make each text shorter: 70 characters instead of 160)"}
+                  </p>
+                  <p>Only US and Canada (+1) numbers get texts.</p>
+                  {!smsReady && <p className="text-amber-700">Text messages aren&rsquo;t connected yet, so nothing can go out by text.</p>}
+                </div>
+              );
+            })()}
             {manual && (
               <p className="mt-2 text-xs text-stone-500">Guests get it from your own number, so it feels personal and replies come straight to you. We open WhatsApp with each guest&rsquo;s message ready; you tap send.</p>
             )}
@@ -257,18 +274,18 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 </select>
               )}
               <label className="flex items-center gap-2"><input type="checkbox" checked={kids} onChange={(e) => setKids(e.target.checked)} className="accent-[#2e1f3a]" /> Include children with their own contact</label>
-              {channel === "whatsapp" && (
+              {channel !== "email" && (
                 <label className="flex items-center gap-2"><input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} className="accent-[#2e1f3a]" /> Only invitations with no email</label>
               )}
             </div>}
-            {!picking && channel === "whatsapp" && noEmail && <p className="mt-2 text-xs text-stone-500">Invitations where someone has an email are left out, so they don&rsquo;t get it twice.</p>}
+            {!picking && channel !== "email" && noEmail && <p className="mt-2 text-xs text-stone-500">Invitations where someone has an email are left out, so they don&rsquo;t get it twice.</p>}
           </div>
 
           <div className="rounded-2xl bg-linen p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
                 {count === null ? "Counting…" : <><b className="font-display text-2xl tabular-nums">{count.recipients}</b> <span className="text-stone-600">{count.recipients === 1 ? "person" : "people"} will get it</span></>}
-                {count && count.skipped > 0 && <span className="block text-xs text-stone-500">{count.skipped} skipped: no {channel === "email" ? "email" : "phone"} on file</span>}
+                {count && count.skipped > 0 && <span className="block text-xs text-stone-500">{count.skipped} skipped: no {channel === "email" ? "email" : channel === "sms" ? "US/Canada mobile" : "phone"} on file</span>}
               </p>
               {!manual && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-[#2e1f3a]" /> Schedule for later</label>}
             </div>
@@ -280,7 +297,7 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
 {manual ? (
               <ManualWhatsApp eventId={eventId} count={count?.recipients ?? 0} consent={consent} buildForm={() => new FormData(formRef.current!)} />
             ) : (
-                        <button disabled={sending || !count?.recipients || !consent} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
+                        <button disabled={sending || !count?.recipients || !consent || (channel === "sms" && !smsReady)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-aubergine px-6 py-3 font-semibold text-linen transition hover:bg-stone-800 active:scale-[.98] disabled:opacity-40">
               <Icon name="send" width={18} height={18} />
               {sending ? "Sending…" : schedule ? "Schedule message" : `Send to ${count?.recipients ?? 0}`}
             </button>
@@ -307,6 +324,16 @@ export function Composer({ eventId, sessions, sample, sendingEnabled, waAuto = f
                 {!manual && <div className="mt-1 grid max-w-[88%] grid-cols-3 gap-1">
                   {["Yes", "No", "Maybe"].map((b) => <span key={b} className="rounded-lg bg-white py-1.5 text-center text-sm font-semibold text-[#128c7e] shadow-sm">{b}</span>)}
                 </div>}
+              </div>
+            </div>
+          ) : channel === "sms" ? (
+            <div className="mx-auto max-w-sm overflow-hidden rounded-[28px] bg-white shadow-lg ring-1 ring-stone-200">
+              <div className="border-b border-stone-100 bg-stone-50 px-4 py-3 text-center text-xs text-stone-500">Text message · from the Celebrate number</div>
+              <div className="min-h-64 p-3">
+                <div key={preset.id + channel} className="slide-up max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-stone-200 px-3 py-2 text-sm text-stone-900">
+                  {smsBody(preview).split(/(https?:\/\/\S+)/g).map((part, i) =>
+                    /^https?:\/\//.test(part) ? <span key={i} className="break-all text-[#027eb5] underline">{part}</span> : <span key={i}>{part}</span>)}
+                </div>
               </div>
             </div>
           ) : (

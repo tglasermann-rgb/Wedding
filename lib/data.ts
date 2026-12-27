@@ -41,7 +41,7 @@ export interface EventStats {
   /** Invitations (households) where nobody has an email or phone, so the invitation can't be sent. */
   noContact: number;
   dietary: { name: string; value: string }[];
-  messages: { channel: "email" | "whatsapp"; total: number; sent: number; delivered: number; opened: number; failed: number; replied: number }[];
+  messages: { channel: "email" | "whatsapp" | "sms"; total: number; sent: number; delivered: number; opened: number; failed: number; replied: number }[];
 }
 
 const emptyCounts = (): Record<RsvpStatus, number> => ({ pending: 0, yes: 0, no: 0, maybe: 0 });
@@ -63,7 +63,7 @@ export function computeStats(guests: GuestWithContext[], sessions: SessionRow[],
     }
     return { session, byStatus: c, attendingAdults, attendingChildren };
   });
-  const msgs = (["email", "whatsapp"] as const).map((channel) => {
+  const msgs = (["email", "whatsapp", "sms"] as const).map((channel) => {
     const m = messages.filter((x) => x.channel === channel);
     return {
       channel,
