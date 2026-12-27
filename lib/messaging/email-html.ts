@@ -70,7 +70,25 @@ export function buildEnvelopeEmailHtml(opts: {
 <p style="margin:30px 0 0"><a href="${link}" style="display:inline-block;background:${opts.accent};color:${opts.onAccent};padding:15px 36px;border-radius:999px;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:600;letter-spacing:.06em">Open your invitation</a></p>
 ${details ? `<p style="margin:22px 0 0;font-size:15px;color:${opts.fg};opacity:.8">${details}</p>` : ""}
 ${msg}
+<p style="margin:26px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:${opts.fg};opacity:.75">If the button doesn't work, open this link:<br><a href="${link}" style="color:${opts.fg};text-decoration:underline;word-break:break-all">${esc(opts.inviteUrl)}</a></p>
 </td></tr></table>
-<p style="margin:36px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:${opts.fg};opacity:.55">Sent with <span style="font-weight:600">celebra<span style="color:#f29e38">te</span></span>${opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:${opts.fg};text-decoration:underline">Unsubscribe</a>` : ""}</p>
+<p style="margin:36px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:${opts.fg};opacity:.55">${esc(opts.hosts)} added you to their guest list and sent you this invitation. Just reply to this email to write to them.</p>
+<p style="margin:10px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:${opts.fg};opacity:.55">Sent with <span style="font-weight:600">celebra<span style="color:#f29e38">te</span></span>${opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:${opts.fg};text-decoration:underline">Unsubscribe</a>` : ""}</p>
 </td></tr></table><img src="${esc(opts.pixelUrl)}" width="1" height="1" alt="" style="display:none"></body></html>`;
+}
+
+/**
+ * Plain-text part of an invitation email. It carries the same words and link as the HTML: a text part without
+ * the link (or very different from the HTML) is one of the signals spam filters weigh.
+ */
+export function emailPlainText(p: { heading: string; hosts: string; details: string; message: string; linkLabel: string; link: string; unsubscribeUrl: string }) {
+  const message = p.message.trim();
+  return [
+    p.heading,
+    p.details,
+    message,
+    message.includes(p.link) ? "" : `${p.linkLabel}: ${p.link}`,
+    `${p.hosts} added you to their guest list. Reply to this email to write to them.`,
+    `—\nUnsubscribe: ${p.unsubscribeUrl}`,
+  ].filter(Boolean).join("\n\n");
 }
