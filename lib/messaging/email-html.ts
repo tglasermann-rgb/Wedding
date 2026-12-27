@@ -89,6 +89,6 @@ export function emailPlainText(p: { heading: string; hosts: string; details: str
     message,
     message.includes(p.link) ? "" : `${p.linkLabel}: ${p.link}`,
     `${p.hosts} added you to their guest list. Reply to this email to write to them.`,
-    `—\nUnsubscribe: ${p.unsubscribeUrl}`,
+    p.unsubscribeUrl ? `—\nUnsubscribe: ${p.unsubscribeUrl}` : "",
   ].filter(Boolean).join("\n\n");
 }

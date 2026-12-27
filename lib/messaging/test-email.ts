@@ -5,7 +5,7 @@ import { rsvpLink } from "../data";
 import type { EventRow } from "../types";
 import { emailColors, invHash } from "../invitation";
 import { envelopeImageUrl, loadInvitation } from "../invitation-data";
-import { buildEmailHtml, buildEnvelopeEmailHtml } from "./email-html";
+import { buildEmailHtml, buildEnvelopeEmailHtml, emailPlainText } from "./email-html";
 import { emailLook } from "./email-look";
 import { renderTemplate } from "./render-template";
 
@@ -53,5 +53,12 @@ export async function buildTestEmail(
     const { data: site } = await sb.from("event_sites").select("theme_id, style").eq("event_id", event.id).maybeSingle<{ theme_id: string | null; style: unknown }>();
     html = buildEmailHtml({ title: event.hosts ?? event.title, bodyText: body, ctaUrl: vars.rsvp_link, trackClick: same, pixelUrl, ...emailLook(site, app) });
   }
-  return { ok: true, subject, html, text: body, household: hh?.name ?? null };
+  const hosts = p.layout === "envelope" ? d.data.hosts : event.hosts ?? event.title;
+  const text = emailPlainText({
+    heading: p.layout === "envelope" ? `You're invited — ${hosts}` : hosts, hosts,
+    details: p.layout === "envelope" ? [d.data.dateText, d.data.venue].filter(Boolean).join(" · ") : "",
+    message: body, linkLabel: p.layout === "envelope" ? "Open your invitation" : "RSVP",
+    link: p.layout === "envelope" ? vars.invite_link : vars.rsvp_link, unsubscribeUrl: "",
+  });
+  return { ok: true, subject, html, text, household: hh?.name ?? null };
 }
