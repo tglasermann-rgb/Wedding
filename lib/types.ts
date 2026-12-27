@@ -41,6 +41,8 @@ export interface SessionRow {
   venue_name: string | null;
   address: string | null;
   map_url: string | null;
+  /** What guests should wear, e.g. "Black tie". Shown on the website. */
+  dress_code: string | null;
   sort: number;
   /** Everyone is invited; when false, only the guests in session_invites. */
   invite_all: boolean;

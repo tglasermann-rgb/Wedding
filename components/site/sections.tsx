@@ -557,6 +557,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                           {day && <p className="eyebrow mt-2">{day}</p>}
                           {x.venue_name && <p className="mt-4 text-lg">{x.venue_name}</p>}
                           {x.address && <p className="opacity-70">{x.address}</p>}
+                          {x.dress_code && <p className="mt-4"><span className="eyebrow mr-2">Dress code</span>{x.dress_code}</p>}
                         </div>
                         {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="btn btn-ghost self-start !px-5 !py-2.5">Map ↗</a>}
                       </div>
@@ -568,6 +569,7 @@ export function SiteSections({ event, sessions, sections, style, rsvp, invalidTo
                         {(x.venue_name || x.address) && <div className="mx-auto my-6 h-px w-12" style={{ background: "var(--site-accent)" }} />}
                         {x.venue_name && <p className="text-lg font-medium">{x.venue_name}</p>}
                         {x.address && <p className="mt-1 text-sm opacity-70">{x.address}</p>}
+                        {x.dress_code && <p className="mt-5"><span className="eyebrow block">Dress code</span><span className="mt-1 block text-base">{x.dress_code}</span></p>}
                         {x.map_url && <a href={x.map_url} target="_blank" rel="noreferrer" className="mt-6 inline-block text-sm uppercase tracking-[.2em] underline" style={{ color: "var(--site-accent)" }}>Directions</a>}
                       </div>
                     );

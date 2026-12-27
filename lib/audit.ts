@@ -20,7 +20,7 @@ const FIELDS: Record<string, string> = {
   whatsapp_opt_out: "WhatsApp opt-out", checked_in_at: "check-in", max_plus_ones: "plus-ones", done_at: "done", due_date: "due date",
   start_time: "start time", end_time: "end time", event_date: "date", rsvp_deadline: "RSVP deadline", final_count: "final count",
   final_count_at: "final count date", final_count_due: "final count due", photos_enabled: "photos", checkin_qr: "QR check-in", meal_options: "meal options",
-  table_id: "table", household_id: "household", starts_at: "start", venue_name: "venue", map_url: "map link", per_guest: "per guest",
+  table_id: "table", household_id: "household", starts_at: "start", venue_name: "venue", map_url: "map link", dress_code: "dress code", per_guest: "per guest",
   wa_template_name: "WhatsApp template", scheduled_at: "schedule", days_before: "days before", share_enabled: "sharing",
   theme_id: "theme", seat_index: "seat", paid_on: "paid", contact_name: "contact",
 };

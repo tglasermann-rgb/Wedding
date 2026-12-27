@@ -69,6 +69,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
                 </div>
                 <Field label="Address"><Input name="address" defaultValue={s?.address ?? ""} /></Field>
                 <Field label="Google Maps / Waze link"><Input name="map_url" defaultValue={s?.map_url ?? ""} /></Field>
+                <Field label="Dress code" hint="Shown on the website under this event. Leave empty to hide it."><Input name="dress_code" placeholder="Black tie, cocktail, all white…" defaultValue={s?.dress_code ?? ""} /></Field>
                 <Field label="Who’s invited" hint="For chosen guests, tick this event on each invitation in Guests. Only they see it on the website and in their RSVP.">
                   <Select name="invite_all" defaultValue={s && !s.invite_all ? "chosen" : "all"}>
                     <option value="all">Everyone on the guest list</option>
